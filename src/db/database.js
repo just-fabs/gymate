@@ -1,0 +1,303 @@
+import Dexie from 'dexie'
+import { DEFAULT_PLATE_COUNTS } from '../logic/plateCalculator'
+
+export const db = new Dexie('SBSLinearProgression')
+
+db.version(1).stores({
+  exercises: 'id, type, mainLift',
+  workoutLogs: '++id, week, day, date, completed',
+  appState: 'key'
+})
+
+// ─── Seed Data ────────────────────────────────────────────────────────────────
+// Aktueller Stand: Woche 6, Februar 2026
+
+const EXERCISES_SEED = [
+  // === HAUPTHEBUNGEN ===
+  {
+    id: 'squat',
+    name: 'Squat',
+    type: 'main',
+    mainLift: null,
+    trainingMax: 50,
+    intensity: 0.875,
+    repsPerSet: 3,
+    setGoal: 3,
+    lastSetRIRTarget: 0,
+    dayAssignment: [1],
+    order: 1,
+    rounding: 2.5
+  },
+  {
+    id: 'bench_press',
+    name: 'Bench Press',
+    type: 'main',
+    mainLift: null,
+    trainingMax: 50,
+    intensity: 0.875,
+    repsPerSet: 3,
+    setGoal: 3,
+    lastSetRIRTarget: 0,
+    dayAssignment: [2],
+    order: 1,
+    rounding: 2.5
+  },
+  {
+    id: 'deadlift',
+    name: 'Deadlift',
+    type: 'main',
+    mainLift: null,
+    trainingMax: 60,
+    intensity: 0.875,
+    repsPerSet: 3,
+    setGoal: 3,
+    lastSetRIRTarget: 0,
+    dayAssignment: [3],
+    order: 1,
+    rounding: 2.5
+  },
+  {
+    id: 'push_press',
+    name: 'Push Press',
+    type: 'main',
+    mainLift: null,
+    trainingMax: 25,
+    intensity: 0.875,
+    repsPerSet: 3,
+    setGoal: 3,
+    lastSetRIRTarget: 0,
+    dayAssignment: [1],
+    order: 2,
+    rounding: 2.5
+  },
+
+  // === VARIATIONEN ===
+  {
+    id: 'front_squat',
+    name: 'Front Squat',
+    type: 'variation',
+    mainLift: 'squat',
+    trainingMax: 30,
+    intensity: 0.825,
+    repsPerSet: 5,
+    setGoal: 3,
+    lastSetRIRTarget: 0,
+    dayAssignment: [2],
+    order: 2,
+    rounding: 2.5
+  },
+  {
+    id: 'squat_variation',
+    name: 'Squat (Variation)',
+    type: 'variation',
+    mainLift: 'squat',
+    trainingMax: 40,
+    intensity: 0.75,
+    repsPerSet: 8,
+    setGoal: 3,
+    lastSetRIRTarget: 0,
+    dayAssignment: [3],
+    order: 2,
+    rounding: 2.5
+  },
+  {
+    id: 'close_grip_bench',
+    name: 'Close Grip Bench',
+    type: 'variation',
+    mainLift: 'bench_press',
+    trainingMax: 30,
+    intensity: 0.825,
+    repsPerSet: 5,
+    setGoal: 3,
+    lastSetRIRTarget: 0,
+    dayAssignment: [3],
+    order: 3,
+    rounding: 2.5
+  },
+  {
+    id: 'db_bench',
+    name: 'DB Bench',
+    type: 'variation',
+    mainLift: 'bench_press',
+    trainingMax: 20,
+    intensity: 0.75,
+    repsPerSet: 8,
+    setGoal: 3,
+    lastSetRIRTarget: 0,
+    dayAssignment: [1],
+    order: 3,
+    rounding: 2.5
+  },
+  {
+    id: 'rdl',
+    name: 'Romanian Deadlift',
+    type: 'variation',
+    mainLift: 'deadlift',
+    trainingMax: 50,
+    intensity: 0.75,
+    repsPerSet: 8,
+    setGoal: 3,
+    lastSetRIRTarget: 0,
+    dayAssignment: [1],
+    order: 4,
+    rounding: 2.5
+  },
+  {
+    id: 'db_ohp',
+    name: 'DB OHP',
+    type: 'variation',
+    mainLift: 'push_press',
+    trainingMax: 10,
+    intensity: 0.75,
+    repsPerSet: 8,
+    setGoal: 3,
+    lastSetRIRTarget: 0,
+    dayAssignment: [2],
+    order: 3,
+    rounding: 2.5
+  },
+  {
+    id: 'barbell_rows',
+    name: 'Barbell Rows',
+    type: 'variation',
+    mainLift: null,
+    trainingMax: 20,
+    intensity: 0.75,
+    repsPerSet: 8,
+    setGoal: 3,
+    lastSetRIRTarget: 0,
+    dayAssignment: [2],
+    order: 4,
+    rounding: 2.5
+  },
+  {
+    id: 'cs_rows',
+    name: 'Chest Supported Rows',
+    type: 'variation',
+    mainLift: null,
+    trainingMax: 30,
+    intensity: 0.75,
+    repsPerSet: 8,
+    setGoal: 3,
+    lastSetRIRTarget: 0,
+    dayAssignment: [3],
+    order: 4,
+    rounding: 2.5
+  },
+  {
+    id: 'pulldowns',
+    name: 'Pull-downs',
+    type: 'variation',
+    mainLift: null,
+    trainingMax: 40,
+    intensity: 0.75,
+    repsPerSet: 8,
+    setGoal: 3,
+    lastSetRIRTarget: 0,
+    dayAssignment: [1],
+    order: 5,
+    rounding: 2.5
+  },
+
+  // === ACCESSORIES ===
+  {
+    id: 'trizeps_pushdowns',
+    name: 'Trizeps Pushdowns',
+    type: 'accessory',
+    mainLift: null,
+    trainingMax: 15,
+    intensity: 1.0,
+    repsPerSet: 15,
+    setGoal: 3,
+    lastSetRIRTarget: 2,
+    dayAssignment: [1],
+    order: 6,
+    rounding: 2.5
+  },
+  {
+    id: 'face_pulls',
+    name: 'Face Pulls',
+    type: 'accessory',
+    mainLift: null,
+    trainingMax: 15,
+    intensity: 1.0,
+    repsPerSet: 15,
+    setGoal: 3,
+    lastSetRIRTarget: 2,
+    dayAssignment: [1, 3],
+    order: 7,
+    rounding: 2.5
+  },
+  {
+    id: 'bizep_curls',
+    name: 'Bizep Curls',
+    type: 'accessory',
+    mainLift: null,
+    trainingMax: 10,
+    intensity: 1.0,
+    repsPerSet: 12,
+    setGoal: 3,
+    lastSetRIRTarget: 2,
+    dayAssignment: [2],
+    order: 6,
+    rounding: 2.5
+  },
+  {
+    id: 'cable_crunch',
+    name: 'Cable Crunch',
+    type: 'accessory',
+    mainLift: null,
+    trainingMax: 25,
+    intensity: 1.0,
+    repsPerSet: 20,
+    setGoal: 3,
+    lastSetRIRTarget: 2,
+    dayAssignment: [2],
+    order: 7,
+    rounding: 2.5
+  },
+  {
+    id: 'seitheben',
+    name: 'Seitheben DB',
+    type: 'accessory',
+    mainLift: null,
+    trainingMax: 5,
+    intensity: 1.0,
+    repsPerSet: 15,
+    setGoal: 3,
+    lastSetRIRTarget: 2,
+    dayAssignment: [3],
+    order: 5,
+    rounding: 2.5
+  }
+]
+
+// ─── Init / Seed ──────────────────────────────────────────────────────────────
+export async function initDB() {
+  const count = await db.exercises.count()
+  if (count === 0) {
+    await db.exercises.bulkAdd(EXERCISES_SEED)
+    await db.appState.put({ key: 'currentWeek', value: 6 })
+    await db.appState.put({ key: 'currentDay', value: 1 })
+    await db.appState.put({ key: 'frequency', value: 3 })
+    await db.appState.put({ key: 'barbellWeight', value: 20 })
+    await db.appState.put({ key: 'plateCounts', value: DEFAULT_PLATE_COUNTS })
+    console.log('DB seeded with initial data')
+  }
+}
+
+// ─── Helper: Arbeitsgewicht berechnen ─────────────────────────────────────────
+export function calcWeight(trainingMax, intensity, rounding) {
+  const raw = trainingMax * intensity
+  return Math.round(raw / rounding) * rounding
+}
+
+// ─── AppState helpers ─────────────────────────────────────────────────────────
+export async function getState(key) {
+  const entry = await db.appState.get(key)
+  return entry?.value
+}
+
+export async function setState(key, value) {
+  await db.appState.put({ key, value })
+}

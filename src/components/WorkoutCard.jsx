@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { db } from '../db/database'
 import { calcPlatesPerSide, platesToList, PLATE_COLORS } from '../logic/plateCalculator'
+import { calcWarmupSets } from '../logic/warmup'
 
 // ─── Stepper ─────────────────────────────────────────────────────────────────
 function Stepper({ value, onChange, min = 0, max = 10, label }) {
@@ -8,188 +9,172 @@ function Stepper({ value, onChange, min = 0, max = 10, label }) {
     <div className="flex flex-col items-center gap-1">
       <span className="label-sm">{label}</span>
       <div className="flex items-center gap-2">
-        <button
-          className="stepper-btn"
-          onClick={() => onChange(Math.max(min, (value ?? 0) - 1))}
-        >−</button>
-        <span className={`w-8 text-center text-xl font-bold
-          ${value === null ? 'text-slate-500' : 'text-white'}`}>
+        <button className="stepper-btn" onClick={() => onChange(Math.max(min, (value ?? 0) - 1))}>−</button>
+        <span className={`w-8 text-center text-xl font-bold ${value === null ? 'text-slate-500' : 'text-white'}`}>
           {value === null ? '–' : value}
         </span>
-        <button
-          className="stepper-btn"
-          onClick={() => onChange(Math.min(max, (value ?? 0) + 1))}
-        >+</button>
+        <button className="stepper-btn" onClick={() => onChange(Math.min(max, (value ?? 0) + 1))}>+</button>
       </div>
     </div>
   )
 }
 
-// ─── Visuelle Stangen-Darstellung ─────────────────────────────────────────────
+// ─── Stangen-Visualisierung ───────────────────────────────────────────────────
 function BarbellView({ plates, barbellWeight, perSide, possible, remainder }) {
   const plateList = platesToList(plates)
-
   return (
-    <div className="mt-3 bg-surface-3 rounded-xl p-3">
-      <div className="flex items-center justify-between mb-2">
-        <span className="text-xs text-slate-400 font-medium uppercase tracking-wider">
-          je Seite {perSide} kg
-        </span>
-        {!possible && (
-          <span className="text-xs text-orange-400">
-            ⚠ {remainder} kg nicht darstellbar
-          </span>
-        )}
+    <div className="mt-2 bg-surface-2 rounded-xl p-2">
+      <div className="flex items-center justify-between mb-1">
+        <span className="text-xs text-slate-400">je Seite {perSide} kg</span>
+        {!possible && <span className="text-xs text-orange-400">⚠ {remainder} kg offen</span>}
       </div>
-
-      {/* Stangen-Visualisierung */}
-      <div className="flex items-center justify-center gap-0.5 overflow-x-auto py-2">
-        {/* Linke Seite (gespiegelt) */}
+      <div className="flex items-center justify-center gap-0.5 overflow-x-auto py-1">
         {[...plateList].reverse().map((size, i) => {
           const c = PLATE_COLORS[size]
-          const h = plateHeight(size)
           return (
-            <div
-              key={`l-${i}`}
-              className="rounded-sm flex items-center justify-center text-center
-                         shadow-md flex-shrink-0"
-              style={{
-                backgroundColor: c.bg,
-                color: c.text,
-                width: plateWidth(size),
-                height: h,
-                fontSize: size <= 2.5 ? '7px' : '9px',
-                fontWeight: 'bold',
-                lineHeight: '1',
-              }}
-            >
+            <div key={`l-${i}`} className="rounded-sm flex items-center justify-center flex-shrink-0"
+              style={{ backgroundColor: c.bg, color: c.text, width: plateWidth(size), height: plateHeight(size),
+                       fontSize: size <= 2.5 ? '7px' : '9px', fontWeight: 'bold' }}>
               {size}
             </div>
           )
         })}
-
-        {/* Stange (Mitte) */}
-        <div
-          className="rounded-sm bg-slate-500 flex-shrink-0 flex items-center
-                     justify-center text-center"
-          style={{ width: 40, height: 14, fontSize: '8px', color: '#e2e8f0' }}
-        >
+        <div className="rounded-sm bg-slate-500 flex-shrink-0 flex items-center justify-center"
+          style={{ width: 36, height: 12, fontSize: '8px', color: '#e2e8f0' }}>
           {barbellWeight}kg
         </div>
-
-        {/* Rechte Seite */}
         {plateList.map((size, i) => {
           const c = PLATE_COLORS[size]
           return (
-            <div
-              key={`r-${i}`}
-              className="rounded-sm flex items-center justify-center text-center
-                         shadow-md flex-shrink-0"
-              style={{
-                backgroundColor: c.bg,
-                color: c.text,
-                width: plateWidth(size),
-                height: plateHeight(size),
-                fontSize: size <= 2.5 ? '7px' : '9px',
-                fontWeight: 'bold',
-                lineHeight: '1',
-              }}
-            >
+            <div key={`r-${i}`} className="rounded-sm flex items-center justify-center flex-shrink-0"
+              style={{ backgroundColor: c.bg, color: c.text, width: plateWidth(size), height: plateHeight(size),
+                       fontSize: size <= 2.5 ? '7px' : '9px', fontWeight: 'bold' }}>
               {size}
             </div>
           )
         })}
       </div>
-
-      {/* Scheiben-Liste als Text */}
-      {plates.length > 0 ? (
-        <div className="flex flex-wrap gap-1.5 mt-2 justify-center">
+      {plates.length > 0 && (
+        <div className="flex flex-wrap gap-1 mt-1 justify-center">
           {plates.map(({ size, count }) => {
             const c = PLATE_COLORS[size]
             return (
-              <span
-                key={size}
-                className="text-xs px-2 py-0.5 rounded-full font-semibold"
-                style={{ backgroundColor: c.bg + '30', color: c.bg === '#e2e8f0' ? '#94a3b8' : c.bg,
-                         border: `1px solid ${c.bg}50` }}
-              >
-                {count}× {size} kg
+              <span key={size} className="text-xs px-1.5 py-0.5 rounded-full font-semibold"
+                style={{ backgroundColor: c.bg + '25', color: c.bg === '#e2e8f0' ? '#94a3b8' : c.bg,
+                         border: `1px solid ${c.bg}40` }}>
+                {count}× {size}
               </span>
             )
           })}
         </div>
-      ) : (
-        <div className="text-center text-xs text-slate-500 mt-1">
-          Nur Stange ({barbellWeight} kg)
-        </div>
+      )}
+      {plates.length === 0 && (
+        <div className="text-center text-xs text-slate-500">Nur Stange</div>
       )}
     </div>
   )
 }
 
 function plateHeight(size) {
-  if (size >= 20) return 52
-  if (size >= 15) return 44
-  if (size >= 10) return 36
-  if (size >= 5)  return 28
-  if (size >= 2.5) return 22
-  return 18
+  if (size >= 20) return 52; if (size >= 15) return 44; if (size >= 10) return 36
+  if (size >= 5) return 28;  if (size >= 2.5) return 22; return 18
+}
+function plateWidth(size) {
+  if (size >= 20) return 14; if (size >= 10) return 12; if (size >= 5) return 10; return 8
 }
 
-function plateWidth(size) {
-  if (size >= 20) return 14
-  if (size >= 10) return 12
-  if (size >= 5)  return 10
-  return 8
+// ─── Aufwärmsatz-Reihe ────────────────────────────────────────────────────────
+function WarmupRow({ set, checked, onCheck, barbellWeight }) {
+  const [showPlates, setShowPlates] = useState(false)
+  return (
+    <div className={`rounded-xl border transition-all ${checked ? 'border-green-700/40 bg-green-900/10' : 'border-white/5 bg-surface-2'}`}>
+      <div className="flex items-center gap-2 px-3 py-2">
+        {/* Checkbox */}
+        <button
+          onClick={onCheck}
+          className={`w-6 h-6 rounded-lg border-2 flex-shrink-0 flex items-center justify-center transition-all active:scale-90
+            ${checked ? 'bg-green-600 border-green-600' : 'border-slate-600'}`}
+        >
+          {checked && <span className="text-white text-xs font-bold">✓</span>}
+        </button>
+
+        {/* Info */}
+        <div className="flex-1 min-w-0">
+          <div className={`text-sm font-semibold ${checked ? 'line-through text-slate-500' : 'text-white'}`}>
+            {set.label} <span className="text-slate-400 font-normal">({set.description})</span>
+          </div>
+          <div className="text-xs text-slate-500">
+            {set.weight} kg{set.reps ? ` × ${set.reps} Wdh.` : ' – freie Wdh.'}
+          </div>
+        </div>
+
+        {/* Scheiben-Toggle */}
+        <button
+          onClick={() => setShowPlates(p => !p)}
+          className="text-slate-600 hover:text-indigo-400 transition-colors text-sm px-1"
+        >
+          🏋️
+        </button>
+      </div>
+
+      {showPlates && set.plates && (
+        <div className="px-3 pb-2">
+          <BarbellView
+            plates={set.plates.plates}
+            barbellWeight={barbellWeight}
+            perSide={set.plates.perSide}
+            possible={set.plates.possible}
+            remainder={set.plates.remainder}
+          />
+        </div>
+      )}
+    </div>
+  )
 }
 
 // ─── WorkoutCard ─────────────────────────────────────────────────────────────
 export default function WorkoutCard({ exerciseLog, exercise, logId, onUpdate }) {
-  const [showNotes, setShowNotes] = useState(false)
+  const [showNotes, setShowNotes]   = useState(false)
   const [showPlates, setShowPlates] = useState(false)
-  const [plateData, setPlateData] = useState(null)
+  const [showWarmup, setShowWarmup] = useState(false)
+  const [warmupChecked, setWarmupChecked] = useState([false, false, false, false, false])
+  const [plateData, setPlateData]   = useState(null)
+  const [warmupSets, setWarmupSets] = useState(null)
 
   useEffect(() => {
-    async function loadPlates() {
+    async function load() {
       const bw = await db.appState.get('barbellWeight')
       const pc = await db.appState.get('plateCounts')
       const barbellWeight = bw?.value ?? 20
       const plateCounts   = pc?.value ?? {}
-      const result = calcPlatesPerSide(exerciseLog.weight, barbellWeight, plateCounts)
-      setPlateData({ ...result, barbellWeight })
+      const rounding      = exercise?.rounding ?? 2.5
+
+      setPlateData({ ...calcPlatesPerSide(exerciseLog.weight, barbellWeight, plateCounts), barbellWeight })
+      setWarmupSets(calcWarmupSets(exerciseLog.weight, barbellWeight, rounding, plateCounts))
     }
-    loadPlates()
-  }, [exerciseLog.weight])
+    load()
+  }, [exerciseLog.weight, exercise])
 
   if (!exercise) return null
 
   const weight = exerciseLog.weight
   const isDone = exerciseLog.setsCompleted !== null && exerciseLog.rirOnLastSet !== null
+  const warmupDone = warmupChecked.filter(Boolean).length
 
   async function updateField(field, value) {
     const log = await db.workoutLogs.get(logId)
-    const updatedExercises = log.exercises.map(e =>
+    const updated = log.exercises.map(e =>
       e.exerciseId === exerciseLog.exerciseId ? { ...e, [field]: value } : e
     )
-    await db.workoutLogs.update(logId, { exercises: updatedExercises })
+    await db.workoutLogs.update(logId, { exercises: updated })
     onUpdate()
   }
 
-  const badgeClass = {
-    main: 'badge-main',
-    variation: 'badge-variation',
-    accessory: 'badge-accessory'
-  }[exercise.type]
-
-  const typeLabel = {
-    main: 'Haupthebung',
-    variation: 'Variation',
-    accessory: 'Accessory'
-  }[exercise.type]
+  const badgeClass  = { main: 'badge-main', variation: 'badge-variation', accessory: 'badge-accessory' }[exercise.type]
+  const typeLabel   = { main: 'Haupthebung', variation: 'Variation', accessory: 'Accessory' }[exercise.type]
 
   return (
-    <div className={`card border-l-4 transition-all
-      ${isDone ? 'border-l-green-500 opacity-80' : 'border-l-primary'}`}>
+    <div className={`card border-l-4 transition-all ${isDone ? 'border-l-green-500 opacity-80' : 'border-l-primary'}`}>
 
       {/* Header */}
       <div className="flex items-start justify-between mb-3">
@@ -201,7 +186,7 @@ export default function WorkoutCard({ exerciseLog, exercise, logId, onUpdate }) 
       </div>
 
       {/* Gewicht + Ziel */}
-      <div className="grid grid-cols-3 gap-2 mb-4 bg-surface-3 rounded-xl p-3">
+      <div className="grid grid-cols-3 gap-2 mb-3 bg-surface-3 rounded-xl p-3">
         <div className="text-center">
           <div className="label-sm">Gewicht</div>
           <div className="value-lg text-primary">{weight} kg</div>
@@ -216,20 +201,47 @@ export default function WorkoutCard({ exerciseLog, exercise, logId, onUpdate }) 
         </div>
       </div>
 
-      {/* Scheiben-Toggle */}
+      {/* ─── Aufwärmsätze ──────────────────────────────────────────────── */}
       <button
-        onClick={() => setShowPlates(!showPlates)}
-        className={`w-full flex items-center justify-between px-3 py-2 rounded-xl
-                    text-sm transition-all mb-3
-                    ${showPlates
-                      ? 'bg-indigo-900/40 text-indigo-300'
-                      : 'bg-surface-3 text-slate-400 active:text-slate-200'}`}
+        onClick={() => setShowWarmup(p => !p)}
+        className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm transition-all mb-2
+          ${showWarmup ? 'bg-amber-900/30 text-amber-300' : 'bg-surface-3 text-slate-400'}`}
+      >
+        <span>
+          🔥 Aufwärmsätze
+          {warmupDone > 0 && (
+            <span className="ml-2 text-xs bg-amber-700/40 text-amber-300 px-1.5 py-0.5 rounded-full">
+              {warmupDone}/5
+            </span>
+          )}
+        </span>
+        <span>{showWarmup ? '▲' : '▼'}</span>
+      </button>
+
+      {showWarmup && warmupSets && plateData && (
+        <div className="space-y-1.5 mb-3">
+          {warmupSets.map((set, i) => (
+            <WarmupRow
+              key={i}
+              set={set}
+              checked={warmupChecked[i]}
+              onCheck={() => setWarmupChecked(prev => prev.map((v, j) => j === i ? !v : v))}
+              barbellWeight={plateData.barbellWeight}
+            />
+          ))}
+        </div>
+      )}
+
+      {/* ─── Scheibenrechner ───────────────────────────────────────────── */}
+      <button
+        onClick={() => setShowPlates(p => !p)}
+        className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm transition-all mb-3
+          ${showPlates ? 'bg-indigo-900/40 text-indigo-300' : 'bg-surface-3 text-slate-400'}`}
       >
         <span>🏋️ Scheibenrechner</span>
         <span>{showPlates ? '▲' : '▼'}</span>
       </button>
 
-      {/* Scheiben-Anzeige */}
       {showPlates && plateData && (
         <BarbellView
           plates={plateData.plates}
@@ -240,38 +252,25 @@ export default function WorkoutCard({ exerciseLog, exercise, logId, onUpdate }) 
         />
       )}
 
-      {/* Eingabe */}
-      <div className="flex justify-around items-start py-2">
-        <Stepper
-          label="Sets"
-          value={exerciseLog.setsCompleted}
-          min={0}
-          max={exercise.setGoal + 2}
-          onChange={v => updateField('setsCompleted', v)}
-        />
+      {/* ─── Eingabe ───────────────────────────────────────────────────── */}
+      <div className="flex justify-around items-start py-2 mt-1">
+        <Stepper label="Sets" value={exerciseLog.setsCompleted} min={0} max={exercise.setGoal + 2}
+          onChange={v => updateField('setsCompleted', v)} />
         <div className="w-px bg-white/10 self-stretch" />
-        <Stepper
-          label="RIR letzter Satz"
-          value={exerciseLog.rirOnLastSet}
-          min={0}
-          max={10}
-          onChange={v => updateField('rirOnLastSet', v)}
-        />
+        <Stepper label="RIR letzter Satz" value={exerciseLog.rirOnLastSet} min={0} max={10}
+          onChange={v => updateField('rirOnLastSet', v)} />
       </div>
 
       {/* Notiz */}
-      <button
-        onClick={() => setShowNotes(!showNotes)}
-        className="text-xs text-slate-500 mt-2 flex items-center gap-1 hover:text-slate-300"
-      >
+      <button onClick={() => setShowNotes(p => !p)}
+        className="text-xs text-slate-500 mt-2 flex items-center gap-1 hover:text-slate-300">
         <span>{showNotes ? '▲' : '▼'}</span> Notiz
       </button>
       {showNotes && (
         <textarea
           className="mt-2 w-full bg-surface-3 rounded-xl p-2 text-sm text-slate-300
                      border border-white/10 resize-none outline-none focus:border-primary/50"
-          rows={2}
-          placeholder="Optionale Notiz..."
+          rows={2} placeholder="Optionale Notiz..."
           value={exerciseLog.notes || ''}
           onChange={e => updateField('notes', e.target.value)}
         />

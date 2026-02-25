@@ -125,6 +125,33 @@ export async function getOrCreateActiveLog(week, day) {
 }
 
 /**
+ * Überspringt eine Trainingseinheit – rückt Tag/Woche vor, ohne Log zu erstellen.
+ * Löscht einen evtl. vorhandenen unfertigen Log für diesen Tag.
+ */
+export async function skipWorkout(week, day, frequency) {
+  // Unfertigen Log löschen falls vorhanden
+  const logs = await db.workoutLogs.toArray()
+  const existing = logs.find(l => l.week === week && l.day === day && !l.completed)
+  if (existing) await db.workoutLogs.delete(existing.id)
+
+  const nextDay  = day >= frequency ? 1 : day + 1
+  const nextWeek = nextDay === 1 ? week + 1 : week
+
+  await db.appState.put({ key: 'currentWeek', value: nextWeek })
+  await db.appState.put({ key: 'currentDay',  value: nextDay })
+
+  return { nextWeek, nextDay }
+}
+
+/**
+ * Markiert eine Einheit als erledigt ohne alle Daten ausgefüllt zu haben.
+ * Fehlende Werte werden NICHT für die Autoregulation verwendet (übersprungen).
+ */
+export async function forceCompleteWorkout(logId, frequency) {
+  return completeWorkout(logId, frequency) // completeWorkout überspringt bereits null-Werte
+}
+
+/**
  * Beschreibung der TM-Anpassung für die UI.
  */
 export function getAdjustmentLabel(adjustment) {

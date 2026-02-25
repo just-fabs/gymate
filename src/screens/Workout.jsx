@@ -2,16 +2,20 @@ import React, { useEffect, useState, useCallback } from 'react'
 import { db } from '../db/database'
 import { useLiveQuery } from 'dexie-react-hooks'
 import WorkoutCard from '../components/WorkoutCard'
-import { completeWorkout, getOrCreateActiveLog } from '../logic/autoregulation'
+import PauseTimer from '../components/PauseTimer'
+import { completeWorkout, skipWorkout, forceCompleteWorkout, getOrCreateActiveLog } from '../logic/autoregulation'
 
 const DAY_NAMES = { 1: 'Tag A', 2: 'Tag B', 3: 'Tag C' }
 
 export default function Workout({ onNavigate }) {
-  const [week, setWeek] = useState(6)
-  const [day, setDay] = useState(1)
-  const [logId, setLogId] = useState(null)
+  const [week, setWeek]           = useState(6)
+  const [day, setDay]             = useState(1)
+  const [logId, setLogId]         = useState(null)
   const [completing, setCompleting] = useState(false)
-  const [done, setDone] = useState(false)
+  const [done, setDone]           = useState(false)
+  const [skipped, setSkipped]     = useState(false)
+  const [showSkipConfirm, setShowSkipConfirm] = useState(false)
+  const [showForceConfirm, setShowForceConfirm] = useState(false)
   const [refreshTick, setRefreshTick] = useState(0)
 
   useEffect(() => {
@@ -19,10 +23,9 @@ export default function Workout({ onNavigate }) {
       const w = await db.appState.get('currentWeek')
       const d = await db.appState.get('currentDay')
       const currentWeek = w?.value ?? 6
-      const currentDay = d?.value ?? 1
+      const currentDay  = d?.value ?? 1
       setWeek(currentWeek)
       setDay(currentDay)
-
       const log = await getOrCreateActiveLog(currentWeek, currentDay)
       setLogId(log.id)
     }
@@ -30,7 +33,6 @@ export default function Workout({ onNavigate }) {
   }, [])
 
   const log = useLiveQuery(() => logId ? db.workoutLogs.get(logId) : null, [logId, refreshTick])
-
   const exercises = useLiveQuery(async () => {
     const all = await db.exercises.toArray()
     return all.reduce((acc, e) => { acc[e.id] = e; return acc }, {})
@@ -38,24 +40,39 @@ export default function Workout({ onNavigate }) {
 
   const refresh = useCallback(() => setRefreshTick(t => t + 1), [])
 
-  const allDone = log?.exercises?.every(e =>
-    e.setsCompleted !== null && e.rirOnLastSet !== null
-  )
+  const filledCount = log?.exercises?.filter(e => e.setsCompleted !== null && e.rirOnLastSet !== null).length ?? 0
+  const totalCount  = log?.exercises?.length ?? 0
+  const allDone     = totalCount > 0 && filledCount === totalCount
 
   async function handleComplete() {
     if (!logId || completing) return
     setCompleting(true)
     try {
       const freq = (await db.appState.get('frequency'))?.value ?? 3
-      const result = await completeWorkout(logId, freq)
+      await completeWorkout(logId, freq)
       setDone(true)
-      // Nach kurzer Pause zu Dashboard navigieren
       setTimeout(() => onNavigate('dashboard'), 2000)
-    } catch (e) {
-      console.error(e)
-    } finally {
-      setCompleting(false)
-    }
+    } catch (e) { console.error(e) }
+    finally { setCompleting(false) }
+  }
+
+  async function handleSkip() {
+    const freq = (await db.appState.get('frequency'))?.value ?? 3
+    await skipWorkout(week, day, freq)
+    setSkipped(true)
+    setTimeout(() => onNavigate('dashboard'), 1500)
+  }
+
+  async function handleForceComplete() {
+    if (!logId || completing) return
+    setCompleting(true)
+    try {
+      const freq = (await db.appState.get('frequency'))?.value ?? 3
+      await forceCompleteWorkout(logId, freq)
+      setDone(true)
+      setTimeout(() => onNavigate('dashboard'), 2000)
+    } catch (e) { console.error(e) }
+    finally { setCompleting(false) }
   }
 
   if (done) {
@@ -65,7 +82,17 @@ export default function Workout({ onNavigate }) {
           <div className="text-6xl mb-4">🎉</div>
           <h2 className="text-2xl font-bold text-white mb-2">Einheit abgeschlossen!</h2>
           <p className="text-slate-400">Training Maxes wurden angepasst.</p>
-          <p className="text-slate-500 text-sm mt-2">Weiter zu Dashboard...</p>
+        </div>
+      </div>
+    )
+  }
+  if (skipped) {
+    return (
+      <div className="screen items-center justify-center">
+        <div className="text-center px-8">
+          <div className="text-6xl mb-4">⏭</div>
+          <h2 className="text-2xl font-bold text-white mb-2">Training übersprungen</h2>
+          <p className="text-slate-400">Weiter zum nächsten Tag.</p>
         </div>
       </div>
     )
@@ -73,38 +100,25 @@ export default function Workout({ onNavigate }) {
 
   return (
     <div className="screen">
-      {/* Header */}
       <div className="px-4 pt-4 pb-2 flex justify-between items-center">
         <div>
-          <h1 className="text-xl font-bold text-white">
-            Woche {week} — {DAY_NAMES[day]}
-          </h1>
-          <p className="text-xs text-slate-500">
-            {log?.exercises?.filter(e => e.setsCompleted !== null).length ?? 0} /
-            {log?.exercises?.length ?? 0} Übungen eingetragen
-          </p>
+          <h1 className="text-xl font-bold text-white">Woche {week} — {DAY_NAMES[day]}</h1>
+          <p className="text-xs text-slate-500">{filledCount}/{totalCount} Übungen eingetragen</p>
         </div>
         <div className="text-sm text-slate-400">{log?.date}</div>
       </div>
 
-      {/* Fortschrittsbalken */}
       {log && (
         <div className="px-4 mb-2">
           <div className="h-1 bg-surface-3 rounded-full overflow-hidden">
-            <div
-              className="h-full bg-primary rounded-full transition-all duration-500"
-              style={{
-                width: `${log.exercises.length
-                  ? (log.exercises.filter(e => e.setsCompleted !== null).length /
-                     log.exercises.length * 100)
-                  : 0}%`
-              }}
-            />
+            <div className="h-full bg-primary rounded-full transition-all duration-500"
+              style={{ width: `${totalCount ? (filledCount / totalCount * 100) : 0}%` }} />
           </div>
         </div>
       )}
 
-      {/* Cards */}
+      <PauseTimer />
+
       <div className="screen-content">
         {log && exercises ? (
           <>
@@ -118,19 +132,53 @@ export default function Workout({ onNavigate }) {
               />
             ))}
 
-            {/* Abschließen-Button */}
-            <div className="mt-2">
-              {allDone ? (
-                <button
-                  className="btn-primary bg-green-600 hover:bg-green-700"
-                  onClick={handleComplete}
-                  disabled={completing}
-                >
+            <div className="mt-2 space-y-2 pb-4">
+              {allDone && (
+                <button className="btn-primary bg-green-600 hover:bg-green-700"
+                  onClick={handleComplete} disabled={completing}>
                   {completing ? 'Wird gespeichert...' : '✓ Einheit abschließen'}
                 </button>
+              )}
+
+              {!allDone && (
+                !showForceConfirm ? (
+                  <button className="btn-secondary w-full py-3 text-center"
+                    onClick={() => setShowForceConfirm(true)}>
+                    ☑ Als erledigt abhaken
+                  </button>
+                ) : (
+                  <div className="card border border-amber-800/50">
+                    <p className="text-sm text-amber-300 mb-3">
+                      Einheit als erledigt markieren? Nicht ausgefüllte Übungen werden für die Autoregulation übersprungen.
+                    </p>
+                    <div className="flex gap-2">
+                      <button className="flex-1 py-2 rounded-xl bg-surface-3 text-slate-300 text-sm"
+                        onClick={() => setShowForceConfirm(false)}>Abbrechen</button>
+                      <button className="flex-1 py-2 rounded-xl bg-amber-700 text-white text-sm font-semibold"
+                        onClick={handleForceComplete} disabled={completing}>
+                        {completing ? '...' : 'Abhaken'}
+                      </button>
+                    </div>
+                  </div>
+                )
+              )}
+
+              {!showSkipConfirm ? (
+                <button className="w-full py-2 text-slate-500 text-sm hover:text-slate-300 transition-colors"
+                  onClick={() => setShowSkipConfirm(true)}>
+                  ⏭ Training überspringen
+                </button>
               ) : (
-                <div className="text-center text-slate-500 text-sm py-4">
-                  Alle Übungen eintragen, um die Einheit abzuschließen.
+                <div className="card border border-red-900/50">
+                  <p className="text-sm text-slate-300 mb-3">
+                    Tag überspringen? Woche/Tag rückt vor – ohne TM-Anpassung.
+                  </p>
+                  <div className="flex gap-2">
+                    <button className="flex-1 py-2 rounded-xl bg-surface-3 text-slate-300 text-sm"
+                      onClick={() => setShowSkipConfirm(false)}>Abbrechen</button>
+                    <button className="flex-1 py-2 rounded-xl bg-red-800 text-white text-sm font-semibold"
+                      onClick={handleSkip}>Überspringen</button>
+                  </div>
                 </div>
               )}
             </div>

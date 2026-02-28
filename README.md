@@ -1,6 +1,6 @@
 # SBS Linear Progression PWA
 
-Fabian Schmidts persönlicher Trainings-Tracker basierend auf dem **Stronger By Science (SBS) Linear Progression** Programm.
+Trainings-Tracker basierend auf dem **Stronger By Science (SBS) Linear Progression** Programm.
 
 ## Quick Start
 
@@ -65,11 +65,3 @@ sbs-pwa/
 | RIR 1 über Ziel | +1% |
 | RIR 2 über Ziel | +2% |
 | RIR 3+ über Ziel | +3% |
-
-## Initialer Datensatz
-
-App startet mit **Woche 6** (Stand Februar 2026):
-- Squat: TM 50 kg → 52.5 kg Arbeitsgewicht
-- Bench Press: TM 50 kg → 52.5 kg
-- Deadlift: TM 60 kg → 65 kg
-- Push Press: TM 25 kg → 27.5 kg

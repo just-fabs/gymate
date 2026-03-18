@@ -17,6 +17,7 @@ export default function Workout({ onNavigate }) {
   const [showSkipConfirm, setShowSkipConfirm] = useState(false)
   const [showForceConfirm, setShowForceConfirm] = useState(false)
   const [refreshTick, setRefreshTick] = useState(0)
+  const [activeCardId, setActiveCardId] = useState(null)
 
   useEffect(() => {
     async function init() {
@@ -39,6 +40,13 @@ export default function Workout({ onNavigate }) {
   })
 
   const refresh = useCallback(() => setRefreshTick(t => t + 1), [])
+
+  useEffect(() => {
+    if (log && !activeCardId) {
+      const first = log.exercises.find(e => e.setsCompleted === null || e.rirOnLastSet === null)
+      setActiveCardId((first ?? log.exercises[0])?.exerciseId ?? null)
+    }
+  }, [log])
 
   const filledCount = log?.exercises?.filter(e => e.setsCompleted !== null && e.rirOnLastSet !== null).length ?? 0
   const totalCount  = log?.exercises?.length ?? 0
@@ -129,6 +137,8 @@ export default function Workout({ onNavigate }) {
                 exercise={exercises[exLog.exerciseId]}
                 logId={logId}
                 onUpdate={refresh}
+                isActive={activeCardId === exLog.exerciseId}
+                onActivate={() => setActiveCardId(exLog.exerciseId)}
               />
             ))}
 

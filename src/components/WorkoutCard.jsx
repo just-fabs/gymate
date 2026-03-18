@@ -133,14 +133,13 @@ function WarmupRow({ set, checked, onCheck, barbellWeight }) {
 }
 
 // ─── WorkoutCard ─────────────────────────────────────────────────────────────
-export default function WorkoutCard({ exerciseLog, exercise, logId, onUpdate }) {
+export default function WorkoutCard({ exerciseLog, exercise, logId, onUpdate, isActive, onActivate }) {
   const [showNotes, setShowNotes]   = useState(false)
   const [showPlates, setShowPlates] = useState(false)
   const [showWarmup, setShowWarmup] = useState(false)
   const [warmupChecked, setWarmupChecked] = useState([false, false, false, false, false])
   const [plateData, setPlateData]   = useState(null)
   const [warmupSets, setWarmupSets] = useState(null)
-  const [collapsed, setCollapsed]   = useState(false)
 
   useEffect(() => {
     async function load() {
@@ -155,11 +154,6 @@ export default function WorkoutCard({ exerciseLog, exercise, logId, onUpdate }) 
     }
     load()
   }, [exerciseLog.weight, exercise])
-
-  useEffect(() => {
-    const isComplete = (exerciseLog.setsCompleted ?? -1) >= exercise?.setGoal && exerciseLog.rirOnLastSet !== null
-    setCollapsed(isComplete)
-  }, [exerciseLog.setsCompleted, exerciseLog.rirOnLastSet, exercise?.setGoal])
 
   if (!exercise) return null
 
@@ -188,11 +182,12 @@ export default function WorkoutCard({ exerciseLog, exercise, logId, onUpdate }) 
     ? { ...activeWarmupSet.plates, barbellWeight: plateData.barbellWeight }
     : plateData
 
-  if (collapsed) {
+  if (!isActive) {
     return (
       <div
-        className="card border-l-4 border-l-green-500 flex items-center gap-3 cursor-pointer active:opacity-70 transition-all"
-        onClick={() => setCollapsed(false)}
+        className={`card border-l-4 flex items-center gap-3 cursor-pointer active:opacity-70 transition-all
+          ${isComplete ? 'border-l-green-500' : 'border-l-primary/40'}`}
+        onClick={onActivate}
       >
         <span className="text-green-400 text-xl flex-shrink-0">✓</span>
         <div className="flex-1 min-w-0">
@@ -201,7 +196,7 @@ export default function WorkoutCard({ exerciseLog, exercise, logId, onUpdate }) 
             {weight} kg · {exerciseLog.setsCompleted}/{exercise.setGoal} Sätze · RIR {exerciseLog.rirOnLastSet}
           </div>
         </div>
-        <span className="text-slate-500 text-sm flex-shrink-0">▼</span>
+        <span className="text-slate-500 text-sm flex-shrink-0">▶</span>
       </div>
     )
   }

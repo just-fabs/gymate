@@ -65,3 +65,17 @@ sbs-pwa/
 | RIR 1 über Ziel | +1% |
 | RIR 2 über Ziel | +2% |
 | RIR 3+ über Ziel | +3% |
+
+## Screenshots
+
+### Trainingscockpit
+
+<img width="528" height="1202" alt="image" src="https://github.com/user-attachments/assets/96842977-6ecd-43f4-b614-fa8e0b02dfa2" />
+
+### Einstellungen für Hantelscheibenrechner und Ersatzübungen
+<img width="587" height="1279" alt="image" src="https://github.com/user-attachments/assets/dc60208e-6840-4140-8ed7-bf1ee22f593c" />
+
+### Fortschrittstracker
+<img width="606" height="1280" alt="image" src="https://github.com/user-attachments/assets/6beebca4-aa6e-4ca6-9a1a-e98594f583bc" />
+
+

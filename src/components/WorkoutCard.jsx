@@ -180,6 +180,14 @@ export default function WorkoutCard({ exerciseLog, exercise, logId, onUpdate }) 
   const badgeClass  = { main: 'badge-main', variation: 'badge-variation', accessory: 'badge-accessory' }[exercise.type]
   const typeLabel   = { main: 'Haupthebung', variation: 'Variation', accessory: 'Accessory' }[exercise.type]
 
+  // Scheibenrechner: nächsten offenen Aufwärmsatz anzeigen, wenn Warmup aktiv
+  const warmupActive = showWarmup || warmupChecked.some(Boolean)
+  const nextWarmupIdx = warmupActive ? warmupChecked.findIndex(v => !v) : -1
+  const activeWarmupSet = warmupSets && nextWarmupIdx !== -1 ? warmupSets[nextWarmupIdx] : null
+  const displayPlateData = activeWarmupSet && plateData
+    ? { ...activeWarmupSet.plates, barbellWeight: plateData.barbellWeight }
+    : plateData
+
   if (collapsed) {
     return (
       <div
@@ -263,17 +271,24 @@ export default function WorkoutCard({ exerciseLog, exercise, logId, onUpdate }) 
         className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm transition-all mb-3
           ${showPlates ? 'bg-indigo-900/40 text-indigo-300' : 'bg-surface-3 text-slate-400'}`}
       >
-        <span>🏋️ Scheibenrechner</span>
+        <span>
+          🏋️ Scheibenrechner
+          {activeWarmupSet && (
+            <span className="ml-2 text-xs bg-amber-700/40 text-amber-300 px-1.5 py-0.5 rounded-full">
+              {activeWarmupSet.description} · {activeWarmupSet.weight} kg
+            </span>
+          )}
+        </span>
         <span>{showPlates ? '▲' : '▼'}</span>
       </button>
 
-      {showPlates && plateData && (
+      {showPlates && displayPlateData && (
         <BarbellView
-          plates={plateData.plates}
-          barbellWeight={plateData.barbellWeight}
-          perSide={plateData.perSide}
-          possible={plateData.possible}
-          remainder={plateData.remainder}
+          plates={displayPlateData.plates}
+          barbellWeight={displayPlateData.barbellWeight}
+          perSide={displayPlateData.perSide}
+          possible={displayPlateData.possible}
+          remainder={displayPlateData.remainder}
         />
       )}
 

@@ -140,6 +140,7 @@ export default function WorkoutCard({ exerciseLog, exercise, logId, onUpdate }) 
   const [warmupChecked, setWarmupChecked] = useState([false, false, false, false, false])
   const [plateData, setPlateData]   = useState(null)
   const [warmupSets, setWarmupSets] = useState(null)
+  const [collapsed, setCollapsed]   = useState(false)
 
   useEffect(() => {
     async function load() {
@@ -155,10 +156,16 @@ export default function WorkoutCard({ exerciseLog, exercise, logId, onUpdate }) 
     load()
   }, [exerciseLog.weight, exercise])
 
+  useEffect(() => {
+    const isComplete = (exerciseLog.setsCompleted ?? -1) >= exercise?.setGoal && exerciseLog.rirOnLastSet !== null
+    setCollapsed(isComplete)
+  }, [exerciseLog.setsCompleted, exerciseLog.rirOnLastSet, exercise?.setGoal])
+
   if (!exercise) return null
 
   const weight = exerciseLog.weight
   const isDone = exerciseLog.setsCompleted !== null && exerciseLog.rirOnLastSet !== null
+  const isComplete = (exerciseLog.setsCompleted ?? -1) >= exercise.setGoal && exerciseLog.rirOnLastSet !== null
   const warmupDone = warmupChecked.filter(Boolean).length
 
   async function updateField(field, value) {
@@ -173,8 +180,26 @@ export default function WorkoutCard({ exerciseLog, exercise, logId, onUpdate }) 
   const badgeClass  = { main: 'badge-main', variation: 'badge-variation', accessory: 'badge-accessory' }[exercise.type]
   const typeLabel   = { main: 'Haupthebung', variation: 'Variation', accessory: 'Accessory' }[exercise.type]
 
+  if (collapsed) {
+    return (
+      <div
+        className="card border-l-4 border-l-green-500 flex items-center gap-3 cursor-pointer active:opacity-70 transition-all"
+        onClick={() => setCollapsed(false)}
+      >
+        <span className="text-green-400 text-xl flex-shrink-0">✓</span>
+        <div className="flex-1 min-w-0">
+          <div className="font-semibold text-white text-sm leading-tight truncate">{exercise.name}</div>
+          <div className="text-xs text-slate-400 mt-0.5">
+            {weight} kg · {exerciseLog.setsCompleted}/{exercise.setGoal} Sätze · RIR {exerciseLog.rirOnLastSet}
+          </div>
+        </div>
+        <span className="text-slate-500 text-sm flex-shrink-0">▼</span>
+      </div>
+    )
+  }
+
   return (
-    <div className={`card border-l-4 transition-all ${isDone ? 'border-l-green-500 opacity-80' : 'border-l-primary'}`}>
+    <div className={`card border-l-4 transition-all ${isComplete ? 'border-l-green-500 opacity-80' : 'border-l-primary'}`}>
 
       {/* Header */}
       <div className="flex items-start justify-between mb-3">
@@ -182,7 +207,7 @@ export default function WorkoutCard({ exerciseLog, exercise, logId, onUpdate }) 
           <h3 className="font-bold text-white text-base leading-tight">{exercise.name}</h3>
           <span className={`${badgeClass} mt-1 inline-block`}>{typeLabel}</span>
         </div>
-        {isDone && <span className="text-green-400 text-xl">✓</span>}
+        {isComplete && <span className="text-green-400 text-xl">✓</span>}
       </div>
 
       {/* Gewicht + Ziel */}

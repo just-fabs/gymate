@@ -1,10 +1,9 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useMemo } from 'react'
 import { db } from '../db/database'
 import { calcPlatesPerSide, platesToList, PLATE_COLORS } from '../logic/plateCalculator'
-import { calcWarmupSets } from '../logic/warmup'
 
 // ─── Stepper ─────────────────────────────────────────────────────────────────
-function Stepper({ value, onChange, min = 0, max = 10, label }) {
+function Stepper({ value, onChange, min = 0, max = 10, label, extra }) {
   return (
     <div className="flex flex-col items-center gap-1">
       <span className="label-sm">{label}</span>
@@ -14,6 +13,7 @@ function Stepper({ value, onChange, min = 0, max = 10, label }) {
           {value === null ? '–' : value}
         </span>
         <button className="stepper-btn" onClick={() => onChange(Math.min(max, (value ?? 0) + 1))}>+</button>
+        {extra}
       </div>
     </div>
   )
@@ -133,34 +133,27 @@ function WarmupRow({ set, checked, onCheck, barbellWeight }) {
 }
 
 // ─── WorkoutCard ─────────────────────────────────────────────────────────────
-export default function WorkoutCard({ exerciseLog, exercise, logId, onUpdate, isActive, onActivate }) {
+export default function WorkoutCard({
+  exerciseLog, exercise, logId, onUpdate, onConfirmRIR, isActive, onActivate,
+  warmupChecked, onWarmupCheck, warmupSets, barbellWeight, plateCounts
+}) {
   const [showNotes, setShowNotes]   = useState(false)
   const [showPlates, setShowPlates] = useState(false)
   const [showWarmup, setShowWarmup] = useState(false)
-  const [warmupChecked, setWarmupChecked] = useState([false, false, false, false, false])
-  const [plateData, setPlateData]   = useState(null)
-  const [warmupSets, setWarmupSets] = useState(null)
 
-  useEffect(() => {
-    async function load() {
-      const bw = await db.appState.get('barbellWeight')
-      const pc = await db.appState.get('plateCounts')
-      const barbellWeight = bw?.value ?? 20
-      const plateCounts   = pc?.value ?? {}
-      const rounding      = exercise?.rounding ?? 2.5
-
-      setPlateData({ ...calcPlatesPerSide(exerciseLog.weight, barbellWeight, plateCounts), barbellWeight })
-      setWarmupSets(calcWarmupSets(exerciseLog.weight, barbellWeight, rounding, plateCounts))
-    }
-    load()
-  }, [exerciseLog.weight, exercise])
+  const plateData = useMemo(() => {
+    if (exerciseLog.weight == null || barbellWeight == null || plateCounts == null) return null
+    return { ...calcPlatesPerSide(exerciseLog.weight, barbellWeight, plateCounts), barbellWeight }
+  }, [exerciseLog.weight, barbellWeight, plateCounts])
 
   if (!exercise) return null
 
   const weight = exerciseLog.weight
-  const isDone = exerciseLog.setsCompleted !== null && exerciseLog.rirOnLastSet !== null
-  const isComplete = (exerciseLog.setsCompleted ?? -1) >= exercise.setGoal && exerciseLog.rirOnLastSet !== null
-  const warmupDone = warmupChecked.filter(Boolean).length
+  const manuallyClosed = exerciseLog.manuallyClosed ?? false
+  const isDone = manuallyClosed || (exerciseLog.setsCompleted !== null && exerciseLog.rirOnLastSet !== null)
+  const isComplete = manuallyClosed || ((exerciseLog.setsCompleted ?? -1) >= exercise.setGoal && exerciseLog.rirOnLastSet !== null)
+  const checked = warmupChecked ?? [false, false, false, false, false]
+  const warmupDone = checked.filter(Boolean).length
 
   async function updateField(field, value) {
     const log = await db.workoutLogs.get(logId)
@@ -171,29 +164,55 @@ export default function WorkoutCard({ exerciseLog, exercise, logId, onUpdate, is
     onUpdate()
   }
 
+  async function handleManualClose() {
+    const log = await db.workoutLogs.get(logId)
+    const updated = log.exercises.map(e =>
+      e.exerciseId === exerciseLog.exerciseId ? { ...e, manuallyClosed: true } : e
+    )
+    await db.workoutLogs.update(logId, { exercises: updated })
+    onUpdate()
+    onConfirmRIR?.()
+  }
+
+  async function handleConfirmRIR() {
+    const log = await db.workoutLogs.get(logId)
+    const updated = log.exercises.map(e =>
+      e.exerciseId === exerciseLog.exerciseId
+        ? { ...e, rirOnLastSet: e.rirOnLastSet ?? 0 }
+        : e
+    )
+    await db.workoutLogs.update(logId, { exercises: updated })
+    onUpdate()
+    onConfirmRIR?.()
+  }
+
   const badgeClass  = { main: 'badge-main', variation: 'badge-variation', accessory: 'badge-accessory' }[exercise.type]
   const typeLabel   = { main: 'Haupthebung', variation: 'Variation', accessory: 'Accessory' }[exercise.type]
 
-  // Scheibenrechner: nächsten offenen Aufwärmsatz anzeigen, wenn Warmup aktiv
-  const warmupActive = showWarmup || warmupChecked.some(Boolean)
-  const nextWarmupIdx = warmupActive ? warmupChecked.findIndex(v => !v) : -1
+  // Für Scheibenrechner: nächsten offenen Aufwärmsatz anzeigen wenn Warmup aktiv
+  const warmupActive = showWarmup || checked.some(Boolean)
+  const nextWarmupIdx = warmupActive ? checked.findIndex(v => !v) : -1
   const activeWarmupSet = warmupSets && nextWarmupIdx !== -1 ? warmupSets[nextWarmupIdx] : null
   const displayPlateData = activeWarmupSet && plateData
-    ? { ...activeWarmupSet.plates, barbellWeight: plateData.barbellWeight }
+    ? { ...activeWarmupSet.plates, barbellWeight }
     : plateData
 
   if (!isActive) {
     return (
       <div
         className={`card border-l-4 flex items-center gap-3 cursor-pointer active:opacity-70 transition-all
-          ${isComplete ? 'border-l-green-500' : 'border-l-primary/40'}`}
+          ${isComplete ? 'border-l-green-500' : isDone ? 'border-l-amber-600/60' : 'border-l-primary/40'}`}
         onClick={onActivate}
       >
-        <span className="text-green-400 text-xl flex-shrink-0">✓</span>
+        <span className={`text-xl flex-shrink-0 ${manuallyClosed ? 'text-amber-500' : 'text-green-400'}`}>
+          {manuallyClosed ? '⏹' : '✓'}
+        </span>
         <div className="flex-1 min-w-0">
           <div className="font-semibold text-white text-sm leading-tight truncate">{exercise.name}</div>
           <div className="text-xs text-slate-400 mt-0.5">
-            {weight} kg · {exerciseLog.setsCompleted}/{exercise.setGoal} Sätze · RIR {exerciseLog.rirOnLastSet}
+            {manuallyClosed
+              ? `Manuell beendet · ${exerciseLog.setsCompleted ?? 0}/${exercise.setGoal} Sätze`
+              : `${weight} kg · ${exerciseLog.setsCompleted}/${exercise.setGoal} Sätze · RIR ${exerciseLog.rirOnLastSet}`}
           </div>
         </div>
         <span className="text-slate-500 text-sm flex-shrink-0">▶</span>
@@ -206,12 +225,30 @@ export default function WorkoutCard({ exerciseLog, exercise, logId, onUpdate, is
 
       {/* Header */}
       <div className="flex items-start justify-between mb-3">
-        <div>
+        <div className="flex-1 min-w-0 mr-2">
           <h3 className="font-bold text-white text-base leading-tight">{exercise.name}</h3>
           <span className={`${badgeClass} mt-1 inline-block`}>{typeLabel}</span>
         </div>
-        {isComplete && <span className="text-green-400 text-xl">✓</span>}
+        <div className="flex items-center gap-2 flex-shrink-0">
+          {!manuallyClosed && (
+            <button
+              onClick={handleManualClose}
+              className="text-slate-500 hover:text-orange-400 transition-colors text-xs px-2 py-1 rounded-lg bg-surface-3 active:scale-95"
+              title="Übung manuell beenden"
+            >
+              ⏹
+            </button>
+          )}
+          {isComplete && <span className="text-green-400 text-xl">{manuallyClosed ? '' : '✓'}</span>}
+        </div>
       </div>
+
+      {/* Manuell beendet Banner */}
+      {manuallyClosed && (
+        <div className="mb-3 px-3 py-2 rounded-xl bg-amber-900/20 border border-amber-700/30 text-xs text-amber-400">
+          Manuell beendet – kein TM-Update (außer alle Sätze + RIR gesetzt)
+        </div>
+      )}
 
       {/* Gewicht + Ziel */}
       <div className="grid grid-cols-3 gap-2 mb-3 bg-surface-3 rounded-xl p-3">
@@ -252,9 +289,9 @@ export default function WorkoutCard({ exerciseLog, exercise, logId, onUpdate, is
             <WarmupRow
               key={i}
               set={set}
-              checked={warmupChecked[i]}
-              onCheck={() => setWarmupChecked(prev => prev.map((v, j) => j === i ? !v : v))}
-              barbellWeight={plateData.barbellWeight}
+              checked={checked[i]}
+              onCheck={() => onWarmupCheck(i)}
+              barbellWeight={barbellWeight}
             />
           ))}
         </div>
@@ -292,8 +329,23 @@ export default function WorkoutCard({ exerciseLog, exercise, logId, onUpdate, is
         <Stepper label="Sets" value={exerciseLog.setsCompleted} min={0} max={exercise.setGoal + 2}
           onChange={v => updateField('setsCompleted', v)} />
         <div className="w-px bg-white/10 self-stretch" />
-        <Stepper label="RIR letzter Satz" value={exerciseLog.rirOnLastSet} min={0} max={10}
-          onChange={v => updateField('rirOnLastSet', v)} />
+        <Stepper
+          label="RIR letzter Satz"
+          value={exerciseLog.rirOnLastSet}
+          min={0} max={10}
+          onChange={v => updateField('rirOnLastSet', v)}
+          extra={
+            (exerciseLog.setsCompleted ?? 0) >= exercise.setGoal && !manuallyClosed && exerciseLog.rirOnLastSet === null
+              ? (
+                <button
+                  onClick={handleConfirmRIR}
+                  className="w-8 h-8 rounded-lg bg-green-600 text-white text-sm font-bold active:scale-90 transition-all flex items-center justify-center flex-shrink-0"
+                >
+                  ✓
+                </button>
+              ) : null
+          }
+        />
       </div>
 
       {/* Notiz */}

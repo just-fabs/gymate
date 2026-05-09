@@ -4,6 +4,17 @@ import { db } from '../db/database'
 
 const DAY_NAMES = { 1: 'Tag A', 2: 'Tag B', 3: 'Tag C' }
 
+function formatDuration(ms) {
+  if (!ms || ms <= 0) return null
+  const totalSecs = Math.floor(ms / 1000)
+  const h = Math.floor(totalSecs / 3600)
+  const m = Math.floor((totalSecs % 3600) / 60)
+  const s = totalSecs % 60
+  if (h > 0) return `${h}h ${String(m).padStart(2, '0')}min`
+  if (m > 0) return `${m}min ${String(s).padStart(2, '0')}s`
+  return `${s}s`
+}
+
 function RIRDot({ value, target }) {
   if (value === null || value === undefined) return <span className="text-slate-600">–</span>
   const diff = value - target
@@ -108,6 +119,11 @@ export default function Verlauf() {
                         <span className="text-xs text-slate-400">
                           {log.exercises?.length} Übungen
                         </span>
+                        {formatDuration(log.endedAt - log.startedAt) && (
+                          <span className="text-xs text-slate-500 font-mono">
+                            ⏱ {formatDuration(log.endedAt - log.startedAt)}
+                          </span>
+                        )}
                         <span className="text-slate-500">
                           {expandedLog === log.id ? '▲' : '▼'}
                         </span>

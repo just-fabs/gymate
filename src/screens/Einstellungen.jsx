@@ -68,20 +68,26 @@ function PlateRow({ size, count, onChange }) {
 }
 
 export default function Einstellungen() {
-  const [frequency, setFrequency] = useState(3)
+  const [frequency, setFrequency]         = useState(3)
   const [barbellWeight, setBarbellWeight] = useState(20)
-  const [plateCounts, setPlateCounts] = useState(DEFAULT_PLATE_COUNTS)
+  const [plateCounts, setPlateCounts]     = useState(DEFAULT_PLATE_COUNTS)
+  const [pauseEnabled, setPauseEnabled]   = useState(true)
+  const [pauseDurations, setPauseDurations] = useState({ main: 180, variation: 150, accessory: 90 })
   const [saved, setSaved] = useState(false)
-  const [tick, setTick] = useState(0)
+  const [tick, setTick]   = useState(0)
 
   useEffect(() => {
     async function load() {
       const f  = await db.appState.get('frequency')
       const bw = await db.appState.get('barbellWeight')
       const pc = await db.appState.get('plateCounts')
+      const pe = await db.appState.get('pauseTimerEnabled')
+      const pd = await db.appState.get('pauseTimerDurations')
       if (f)  setFrequency(f.value)
       if (bw) setBarbellWeight(bw.value)
       if (pc) setPlateCounts(pc.value)
+      if (pe) setPauseEnabled(pe.value)
+      if (pd) setPauseDurations(pd.value)
     }
     load()
   }, [])
@@ -113,6 +119,24 @@ export default function Einstellungen() {
     const updated = { ...plateCounts, [size]: count }
     setPlateCounts(updated)
     await db.appState.put({ key: 'plateCounts', value: updated })
+    flash()
+  }
+
+  async function togglePauseEnabled() {
+    const val = !pauseEnabled
+    setPauseEnabled(val)
+    await db.appState.put({ key: 'pauseTimerEnabled', value: val })
+    flash()
+  }
+
+  function updatePauseDuration(key, rawVal) {
+    const num = parseInt(rawVal)
+    if (isNaN(num) || num < 0) return
+    setPauseDurations(prev => ({ ...prev, [key]: num }))
+  }
+
+  async function savePauseDurations() {
+    await db.appState.put({ key: 'pauseTimerDurations', value: pauseDurations })
     flash()
   }
 
@@ -223,6 +247,57 @@ export default function Einstellungen() {
                 count={plateCounts[size] ?? 0}
                 onChange={count => savePlateCount(size, count)}
               />
+            ))}
+          </div>
+        </div>
+
+        {/* Pausentimer */}
+        <div className="card mb-3">
+          <h2 className="text-sm font-semibold text-slate-300 mb-3">⏸ Pausentimer</h2>
+
+          {/* Toggle */}
+          <div className="flex items-center justify-between mb-3">
+            <div>
+              <div className="text-sm text-white">Automatisch starten</div>
+              <div className="text-xs text-slate-500">Startet nach jedem Arbeitssatz</div>
+            </div>
+            <button
+              onClick={togglePauseEnabled}
+              className={`w-12 h-6 rounded-full transition-all relative flex-shrink-0
+                ${pauseEnabled ? 'bg-primary' : 'bg-surface-3'}`}
+            >
+              <div className={`absolute top-1 w-4 h-4 rounded-full bg-white transition-all
+                ${pauseEnabled ? 'left-7' : 'left-1'}`}
+              />
+            </button>
+          </div>
+
+          {/* Zeiten */}
+          <div className="space-y-2">
+            {[
+              { key: 'main',      label: 'Haupthebungen',  hint: 'empf. 3–5 min' },
+              { key: 'variation', label: 'Variationen',    hint: 'empf. 2–3 min' },
+              { key: 'accessory', label: 'Accessories',    hint: 'empf. 1–2 min' },
+            ].map(({ key, label, hint }) => (
+              <div key={key} className="flex items-center justify-between bg-surface-3 rounded-xl px-3 py-2">
+                <div>
+                  <div className="text-sm text-white">{label}</div>
+                  <div className="text-xs text-slate-500">{hint}</div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    value={pauseDurations[key]}
+                    onChange={e => updatePauseDuration(key, e.target.value)}
+                    onBlur={savePauseDurations}
+                    className="w-16 bg-surface-2 text-white text-right px-2 py-1 rounded-lg
+                               border border-white/10 text-sm outline-none focus:border-primary/50"
+                    step="15"
+                    min="0"
+                  />
+                  <span className="text-slate-500 text-sm">s</span>
+                </div>
+              </div>
             ))}
           </div>
         </div>

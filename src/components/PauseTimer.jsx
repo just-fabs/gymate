@@ -1,48 +1,21 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useEffect } from 'react'
 
-const PRESETS = [30, 60, 90]
-
-export default function PauseTimer() {
-  const [selected, setSelected] = useState(60)   // vorgewählte Zeit
-  const [remaining, setRemaining] = useState(null) // null = nicht aktiv
-  const [running, setRunning] = useState(false)
-  const intervalRef = useRef(null)
-
-  // Countdown-Tick
+/**
+ * Kontrollierter Pausentimer.
+ * Eigener State lebt in Workout.jsx (lifted up).
+ * Props: remaining (null = inaktiv, 0 = fertig), total, running, onStart(secs), onReset, presets
+ */
+export default function PauseTimer({ remaining, total, running, onStart, onReset, presets }) {
+  // Vibration wenn Timer abgelaufen
   useEffect(() => {
-    if (running && remaining > 0) {
-      intervalRef.current = setInterval(() => {
-        setRemaining(r => {
-          if (r <= 1) {
-            clearInterval(intervalRef.current)
-            setRunning(false)
-            // Vibration wenn fertig
-            if (navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 400])
-            return 0
-          }
-          return r - 1
-        })
-      }, 1000)
+    if (remaining === 0 && navigator.vibrate) {
+      navigator.vibrate([200, 100, 200, 100, 400])
     }
-    return () => clearInterval(intervalRef.current)
-  }, [running])
+  }, [remaining === 0])
 
-  function start(seconds) {
-    clearInterval(intervalRef.current)
-    setSelected(seconds)
-    setRemaining(seconds)
-    setRunning(true)
-  }
-
-  function reset() {
-    clearInterval(intervalRef.current)
-    setRunning(false)
-    setRemaining(null)
-  }
-
-  const progress = remaining !== null ? (remaining / selected) : 1
-  const isDone = remaining === 0
-  const isActive = running || isDone
+  const isDone    = remaining === 0
+  const isActive  = running || isDone
+  const progress  = (total > 0 && remaining !== null) ? remaining / total : 1
 
   return (
     <div className={`mx-4 mb-3 rounded-2xl px-4 py-3 transition-all
@@ -53,14 +26,14 @@ export default function PauseTimer() {
         : 'bg-surface-2 border border-white/5'}`}>
 
       <div className="flex items-center justify-between gap-3">
-        {/* Preset-Buttons */}
+        {/* Manuelle Preset-Buttons */}
         <div className="flex gap-2">
-          {PRESETS.map(s => (
+          {presets.map(s => (
             <button
               key={s}
-              onClick={() => start(s)}
+              onClick={() => onStart(s)}
               className={`px-3 py-1.5 rounded-xl text-sm font-bold transition-all active:scale-90
-                ${selected === s && isActive
+                ${total === s && isActive
                   ? 'bg-primary text-white shadow-lg'
                   : 'bg-surface-3 text-slate-400 hover:text-white'}`}
             >
@@ -69,30 +42,26 @@ export default function PauseTimer() {
           ))}
         </div>
 
-        {/* Countdown-Anzeige */}
+        {/* Anzeige */}
         {isActive ? (
           <div className="flex items-center gap-3 flex-1 justify-end">
             {isDone ? (
-              <span className="text-green-400 font-bold text-sm animate-pulse">
-                ✓ Los geht's!
-              </span>
+              <span className="text-green-400 font-bold text-sm animate-pulse">✓ Los geht's!</span>
             ) : (
               <>
-                {/* Fortschrittsbalken */}
                 <div className="flex-1 h-2 bg-surface-3 rounded-full overflow-hidden">
                   <div
                     className="h-full bg-primary rounded-full transition-all duration-1000"
                     style={{ width: `${progress * 100}%` }}
                   />
                 </div>
-                {/* Zeit */}
                 <span className="text-white font-bold text-lg w-10 text-right tabular-nums">
                   {remaining}s
                 </span>
               </>
             )}
             <button
-              onClick={reset}
+              onClick={onReset}
               className="text-slate-500 hover:text-slate-300 text-lg active:scale-90 transition-all"
             >
               ✕

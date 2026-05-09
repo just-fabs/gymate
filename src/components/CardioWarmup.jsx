@@ -1,0 +1,84 @@
+import React, { useState, useEffect } from 'react'
+
+const DURATION = 5 * 60 // 300 Sekunden
+
+export default function CardioWarmup() {
+  const [secondsLeft, setSecondsLeft] = useState(DURATION)
+  const [running, setRunning] = useState(false)
+  const [done, setDone] = useState(false)
+
+  useEffect(() => {
+    if (!running) return
+    const id = setInterval(() => {
+      setSecondsLeft(s => {
+        if (s <= 1) {
+          setRunning(false)
+          setDone(true)
+          return 0
+        }
+        return s - 1
+      })
+    }, 1000)
+    return () => clearInterval(id)
+  }, [running])
+
+  function skip() {
+    setRunning(false)
+    setDone(true)
+  }
+
+  const mins = Math.floor(secondsLeft / 60)
+  const secs = secondsLeft % 60
+  const progress = (DURATION - secondsLeft) / DURATION
+
+  if (done) {
+    return (
+      <div className="card border-l-4 border-l-green-500 opacity-80 flex items-center gap-3">
+        <span className="text-green-400 text-xl flex-shrink-0">✓</span>
+        <div className="flex-1 min-w-0">
+          <div className="font-semibold text-white text-sm">Cardio Warmup</div>
+          <div className="text-xs text-slate-400">Abgeschlossen</div>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="card border-l-4 border-l-amber-500">
+      <div className="flex items-start justify-between mb-3">
+        <div>
+          <h3 className="font-bold text-white text-base">🏃 Cardio Warmup</h3>
+          <span className="text-xs text-amber-400">5 Minuten vor dem Training</span>
+        </div>
+        <button
+          onClick={skip}
+          className="text-slate-500 hover:text-slate-300 text-xs px-2 py-1 rounded-lg bg-surface-3 active:scale-95 transition-all"
+        >
+          Überspringen
+        </button>
+      </div>
+
+      <div className="text-center py-3">
+        <div className="text-5xl font-bold text-white font-mono tracking-widest">
+          {String(mins).padStart(2, '0')}:{String(secs).padStart(2, '0')}
+        </div>
+        <div className="text-xs text-slate-500 mt-1">verbleibend</div>
+      </div>
+
+      <div className="h-1.5 bg-surface-3 rounded-full overflow-hidden mb-3">
+        <div
+          className="h-full bg-amber-500 rounded-full transition-all duration-1000"
+          style={{ width: `${progress * 100}%` }}
+        />
+      </div>
+
+      <button
+        onClick={() => setRunning(r => !r)}
+        className={`w-full py-3 rounded-xl font-semibold text-white active:scale-95 transition-all
+          ${running ? 'bg-surface-3 text-slate-300' : 'bg-amber-600'}`}
+      >
+        {running ? '⏸ Pause' : secondsLeft === DURATION ? '▶ Starten' : '▶ Weiter'}
+      </button>
+    </div>
+  )
+}

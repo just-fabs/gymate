@@ -1,12 +1,47 @@
 import { db, calcWeight } from '../db/database'
 
+function buildExerciseLogs(exercises) {
+  return exercises.map(e => ({
+    exerciseId: e.id,
+    weight: calcWeight(e.trainingMax, e.intensity, e.rounding),
+    repsPerSet: e.repsPerSet,
+    setGoal: e.setGoal,
+    setsCompleted: null,
+    rirOnLastSet: null,
+    lastSetRIRTarget: e.lastSetRIRTarget,
+    notes: ''
+  }))
+}
+
+export async function findActiveLog(week, day) {
+  let log = await db.workoutLogs
+    .where('[week+day]')
+    .equals([week, day])
+    .filter(l => !l.completed)
+    .first()
+    .catch(() => null)
+
+  // Fallback ohne compound index
+  if (!log) {
+    const logs = await db.workoutLogs.toArray()
+    log = logs.find(l => l.week === week && l.day === day && !l.completed) ?? null
+  }
+
+  return log
+}
+
 /**
  * Berechnet den neuen Training Max nach einer abgeschlossenen Übung.
  * Exakt gemäß SBS-Spezifikation.
  */
 export function calculateNewTrainingMax(exercise, log) {
-  // Accessories haben keine Autoregulation
-  if (exercise.type === 'accessory') return exercise.trainingMax
+  // Accessories: einfache progressive Overload, kein negativer Einbruch
+  if (exercise.type === 'accessory') {
+    const rirDiff = log.rirOnLastSet - log.lastSetRIRTarget
+    if (rirDiff >= 2) return exercise.trainingMax + 2.5
+    if (rirDiff === 1) return exercise.trainingMax + 1.25
+    return exercise.trainingMax // halten, nie senken
+  }
 
   const diff = log.setsCompleted - log.setGoal
   const rirDiff = log.rirOnLastSet - log.lastSetRIRTarget
@@ -43,6 +78,8 @@ export async function completeWorkout(logId, frequency) {
   // Training Maxes updaten
   for (const exerciseLog of log.exercises) {
     if (exerciseLog.setsCompleted === null || exerciseLog.rirOnLastSet === null) continue
+    // Manuell beendete Übungen: TM nur anpassen wenn alle Zielsätze erreicht wurden (SBS-konform)
+    if (exerciseLog.manuallyClosed && exerciseLog.setsCompleted < exerciseLog.setGoal) continue
 
     const exercise = await db.exercises.get(exerciseLog.exerciseId)
     if (!exercise || exercise.type === 'accessory') continue
@@ -60,8 +97,10 @@ export async function completeWorkout(logId, frequency) {
   }
 
   // Log als abgeschlossen markieren
+  // endedAt nur setzen wenn noch nicht gesetzt (allDone-Effect setzt es früher)
   await db.workoutLogs.update(logId, {
     completed: true,
+    ...(!log.endedAt ? { endedAt: Date.now() } : {}),
     exercises: log.exercises
   })
 
@@ -73,6 +112,8 @@ export async function completeWorkout(logId, frequency) {
   await db.appState.put({ key: 'currentWeek', value: nextWeek })
   await db.appState.put({ key: 'currentDay', value: nextDay })
 
+  await checkDeloadSuggestions()
+
   return { nextWeek, nextDay }
 }
 
@@ -81,18 +122,7 @@ export async function completeWorkout(logId, frequency) {
  */
 export async function getOrCreateActiveLog(week, day) {
   // Existierenden unvollständigen Log suchen
-  let log = await db.workoutLogs
-    .where('[week+day]')
-    .equals([week, day])
-    .filter(l => !l.completed)
-    .first()
-    .catch(() => null)
-
-  // Fallback: einfache Suche ohne compound index
-  if (!log) {
-    const logs = await db.workoutLogs.toArray()
-    log = logs.find(l => l.week === week && l.day === day && !l.completed)
-  }
+  const log = await findActiveLog(week, day)
 
   if (log) return log
 
@@ -102,21 +132,52 @@ export async function getOrCreateActiveLog(week, day) {
     .filter(e => e.dayAssignment.includes(day))
     .sort((a, b) => a.order - b.order)
 
-  const exerciseLogs = dayExercises.map(e => ({
-    exerciseId: e.id,
-    weight: calcWeight(e.trainingMax, e.intensity, e.rounding),
-    repsPerSet: e.repsPerSet,
-    setGoal: e.setGoal,
-    setsCompleted: null,
-    rirOnLastSet: null,
-    lastSetRIRTarget: e.lastSetRIRTarget,
-    notes: ''
-  }))
+  const exerciseLogs = buildExerciseLogs(dayExercises)
 
   const id = await db.workoutLogs.add({
     week,
     day,
     date: new Date().toISOString().split('T')[0],
+    startedAt: Date.now(),
+    exercises: exerciseLogs,
+    completed: false
+  })
+
+  return await db.workoutLogs.get(id)
+}
+
+export async function createActiveLogWithSelections(week, day, accessoryExerciseIds = []) {
+  const existing = await findActiveLog(week, day)
+  if (existing) return existing
+
+  const allExercises = await db.exercises.toArray()
+  const dayExercises = allExercises
+    .filter(e => e.dayAssignment.includes(day))
+    .sort((a, b) => a.order - b.order)
+
+  const fixedExercises = dayExercises.filter(e => e.type !== 'accessory')
+  const accessoryPool = dayExercises.filter(e => e.type === 'accessory')
+  const accessoryById = Object.fromEntries(accessoryPool.map(e => [e.id, e]))
+
+  const uniqueAccessoryIds = [...new Set(accessoryExerciseIds)]
+  const selectedAccessories = uniqueAccessoryIds
+    .map(id => accessoryById[id])
+    .filter(Boolean)
+
+  const selectedById = new Set(selectedAccessories.map(e => e.id))
+  const fallbackAccessories = accessoryPool.filter(e => !selectedById.has(e.id))
+  const neededFallbackCount = Math.max(0, accessoryPool.length - selectedAccessories.length)
+  const finalAccessories = [...selectedAccessories, ...fallbackAccessories.slice(0, neededFallbackCount)]
+
+  const finalExercises = [...fixedExercises, ...finalAccessories]
+    .sort((a, b) => a.order - b.order)
+  const exerciseLogs = buildExerciseLogs(finalExercises)
+
+  const id = await db.workoutLogs.add({
+    week,
+    day,
+    date: new Date().toISOString().split('T')[0],
+    startedAt: Date.now(),
     exercises: exerciseLogs,
     completed: false
   })
@@ -149,6 +210,56 @@ export async function skipWorkout(week, day, frequency) {
  */
 export async function forceCompleteWorkout(logId, frequency) {
   return completeWorkout(logId, frequency) // completeWorkout überspringt bereits null-Werte
+}
+
+/**
+ * Prüft nach jedem Workout ob eine Haupthebung 2× hintereinander TM-Absenkung hatte.
+ * Speichert Vorschläge in appState['deloadSuggestions'].
+ */
+export async function checkDeloadSuggestions() {
+  const allLogs = await db.workoutLogs.toArray()
+  const completedLogs = allLogs
+    .filter(l => l.completed)
+    .sort((a, b) => (a.week * 10 + a.day) - (b.week * 10 + b.day))
+
+  const mainExercises = await db.exercises.filter(e => e.type === 'main').toArray()
+  const suggestions = []
+
+  for (const exercise of mainExercises) {
+    const exerciseLogs = completedLogs
+      .map(log => log.exercises.find(e => e.exerciseId === exercise.id))
+      .filter(el => el?.newTrainingMax != null)
+
+    if (exerciseLogs.length < 3) continue
+
+    const last     = exerciseLogs[exerciseLogs.length - 1]
+    const prev     = exerciseLogs[exerciseLogs.length - 2]
+    const prevPrev = exerciseLogs[exerciseLogs.length - 3]
+
+    if (last.newTrainingMax < prev.newTrainingMax && prev.newTrainingMax < prevPrev.newTrainingMax) {
+      suggestions.push({
+        exerciseId:   exercise.id,
+        exerciseName: exercise.name,
+        suggestedTM:  Math.round((exercise.trainingMax * 0.9) / exercise.rounding) * exercise.rounding,
+      })
+    }
+  }
+
+  await db.appState.put({ key: 'deloadSuggestions', value: suggestions })
+  return suggestions
+}
+
+/**
+ * Wendet Deload (−10% TM) auf die angegebenen Übungen an und löscht die Vorschläge.
+ */
+export async function applyDeload(exerciseIds) {
+  for (const id of exerciseIds) {
+    const exercise = await db.exercises.get(id)
+    if (!exercise) continue
+    const newTM = Math.round((exercise.trainingMax * 0.9) / exercise.rounding) * exercise.rounding
+    await db.exercises.update(id, { trainingMax: newTM })
+  }
+  await db.appState.put({ key: 'deloadSuggestions', value: [] })
 }
 
 /**

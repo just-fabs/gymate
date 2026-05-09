@@ -16,8 +16,19 @@ const MAIN_LIFTS = [
   { id: 'push_press',  label: 'Push Press',  color: '#10b981' },
 ]
 
+const CHART_MODES = [
+  { key: 'weight', label: 'Gewicht' },
+  { key: 'tm',     label: 'Training Max' },
+  { key: 'e1rm',   label: 'Est. 1RM' },
+]
+
+function epley1RM(weight, reps) {
+  return Math.round(weight * (1 + reps / 30) * 10) / 10
+}
+
 export default function Fortschritt() {
   const [selectedLift, setSelectedLift] = useState('squat')
+  const [chartMode, setChartMode]       = useState('weight')
 
   const logs = useLiveQuery(async () => {
     const all = await db.workoutLogs.toArray()
@@ -31,7 +42,6 @@ export default function Fortschritt() {
     return all.reduce((acc, e) => { acc[e.id] = e; return acc }, {})
   })
 
-  // Gewichtsverlauf für ausgewählte Übung
   const chartData = React.useMemo(() => {
     if (!logs || !exercises) return null
 
@@ -39,19 +49,31 @@ export default function Fortschritt() {
       .map(log => {
         const el = log.exercises.find(e => e.exerciseId === selectedLift)
         if (!el) return null
-        return { week: log.week, day: log.day, weight: el.weight, date: log.date }
+        let value
+        if (chartMode === 'weight') {
+          value = el.weight
+        } else if (chartMode === 'tm') {
+          value = el.newTrainingMax ?? null
+        } else {
+          value = epley1RM(el.weight, el.repsPerSet)
+        }
+        if (value === null) return null
+        return { week: log.week, day: log.day, value, date: log.date }
       })
       .filter(Boolean)
 
     if (liftLogs.length === 0) return null
 
     const lift = MAIN_LIFTS.find(l => l.id === selectedLift)
+    const modeLabel = chartMode === 'weight' ? 'Arbeitsgewicht (kg)'
+      : chartMode === 'tm' ? 'Training Max (kg)'
+      : 'Est. 1RM (kg)'
 
     return {
-      labels: liftLogs.map(l => `W${l.week} ${['A','B','C'][l.day-1]}`),
+      labels: liftLogs.map(l => `W${l.week}${['A','B','C'][l.day - 1]}`),
       datasets: [{
-        label: `${lift.label} (kg)`,
-        data: liftLogs.map(l => l.weight),
+        label: `${lift.label} — ${modeLabel}`,
+        data: liftLogs.map(l => l.value),
         borderColor: lift.color,
         backgroundColor: lift.color + '20',
         fill: true,
@@ -61,7 +83,7 @@ export default function Fortschritt() {
         pointHoverRadius: 7,
       }]
     }
-  }, [logs, exercises, selectedLift])
+  }, [logs, exercises, selectedLift, chartMode])
 
   const chartOptions = {
     responsive: true,
@@ -92,16 +114,23 @@ export default function Fortschritt() {
     }
   }
 
-  // Aktuelle Gewichte der Haupthebungen
   const currentWeights = MAIN_LIFTS.map(lift => {
     const ex = exercises?.[lift.id]
-    if (!ex) return { ...lift, weight: null, tm: null }
+    if (!ex) return { ...lift, weight: null, tm: null, e1rm: null }
+    const weight = calcWeight(ex.trainingMax, ex.intensity, ex.rounding)
     return {
       ...lift,
-      weight: calcWeight(ex.trainingMax, ex.intensity, ex.rounding),
-      tm: ex.trainingMax
+      weight,
+      tm:   Math.round(ex.trainingMax * 10) / 10,
+      e1rm: epley1RM(weight, ex.repsPerSet),
     }
   })
+
+  const selectedLiftData = MAIN_LIFTS.find(l => l.id === selectedLift)
+  const chartTitle = `${selectedLiftData?.label} — ${
+    chartMode === 'weight' ? 'Arbeitsgewicht' :
+    chartMode === 'tm'     ? 'Training Max'   : 'Geschätzter 1RM'
+  }`
 
   return (
     <div className="screen">
@@ -123,24 +152,38 @@ export default function Fortschritt() {
               <div className="text-xl font-bold" style={{ color: lift.color }}>
                 {lift.weight ?? '–'} kg
               </div>
-              <div className="text-xs text-slate-500">
-                TM: {lift.tm ? Math.round(lift.tm * 10) / 10 : '–'} kg
-              </div>
+              <div className="text-xs text-slate-500">TM: {lift.tm ?? '–'} kg</div>
+              <div className="text-xs text-slate-600">1RM~ {lift.e1rm ?? '–'} kg</div>
             </div>
           ))}
         </div>
 
         {/* Chart */}
         <div className="card">
-          <h2 className="font-semibold text-white mb-3">
-            {MAIN_LIFTS.find(l => l.id === selectedLift)?.label} — Gewichtsverlauf
-          </h2>
+          <h2 className="font-semibold text-white mb-3">{chartTitle}</h2>
+
+          {/* Modus-Toggle */}
+          <div className="flex gap-1 bg-surface-3 rounded-xl p-1 mb-3">
+            {CHART_MODES.map(({ key, label }) => (
+              <button
+                key={key}
+                onClick={() => setChartMode(key)}
+                className={`flex-1 py-1.5 rounded-lg text-xs font-semibold transition-all
+                  ${chartMode === key ? 'bg-primary text-white shadow' : 'text-slate-400'}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
           <div className="h-52">
             {chartData ? (
               <Line data={chartData} options={chartOptions} />
             ) : (
               <div className="flex items-center justify-center h-full text-slate-500 text-sm">
-                Noch keine Daten für diese Übung.
+                {chartMode === 'tm'
+                  ? 'Noch keine TM-Daten (erst nach dem ersten abgeschlossenen Workout verfügbar).'
+                  : 'Noch keine Daten für diese Übung.'}
               </div>
             )}
           </div>

@@ -284,6 +284,17 @@ export async function initDB() {
     await db.appState.put({ key: 'plateCounts', value: DEFAULT_PLATE_COUNTS })
     console.log('DB seeded with initial data')
   }
+
+  // Neue appState-Keys für neue Features (immer prüfen, damit bestehende DBs aktualisiert werden)
+  const newKeys = [
+    { key: 'deloadSuggestions',   value: [] },
+    { key: 'pauseTimerEnabled',   value: true },
+    { key: 'pauseTimerDurations', value: { main: 180, variation: 150, accessory: 90 } },
+  ]
+  for (const { key, value } of newKeys) {
+    const existing = await db.appState.get(key)
+    if (!existing) await db.appState.put({ key, value })
+  }
 }
 
 // ─── Helper: Arbeitsgewicht berechnen ─────────────────────────────────────────

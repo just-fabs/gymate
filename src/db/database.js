@@ -204,6 +204,7 @@ const EXERCISES_SEED = [
     id: 'trizeps_pushdowns',
     name: 'Trizeps Pushdowns',
     type: 'accessory',
+    muscleGroup: 'triceps',
     mainLift: null,
     trainingMax: 15,
     intensity: 1.0,
@@ -218,6 +219,7 @@ const EXERCISES_SEED = [
     id: 'face_pulls',
     name: 'Face Pulls',
     type: 'accessory',
+    muscleGroup: 'rear_delts_upper_back',
     mainLift: null,
     trainingMax: 15,
     intensity: 1.0,
@@ -232,6 +234,7 @@ const EXERCISES_SEED = [
     id: 'bizep_curls',
     name: 'Bizep Curls',
     type: 'accessory',
+    muscleGroup: 'biceps',
     mainLift: null,
     trainingMax: 10,
     intensity: 1.0,
@@ -246,6 +249,7 @@ const EXERCISES_SEED = [
     id: 'cable_crunch',
     name: 'Cable Crunch',
     type: 'accessory',
+    muscleGroup: 'core',
     mainLift: null,
     trainingMax: 25,
     intensity: 1.0,
@@ -260,6 +264,7 @@ const EXERCISES_SEED = [
     id: 'seitheben',
     name: 'Seitheben DB',
     type: 'accessory',
+    muscleGroup: 'side_delts',
     mainLift: null,
     trainingMax: 5,
     intensity: 1.0,
@@ -268,6 +273,81 @@ const EXERCISES_SEED = [
     lastSetRIRTarget: 2,
     dayAssignment: [3],
     order: 5,
+    rounding: 2.5
+  },
+  {
+    id: 'oh_triceps_extension',
+    name: 'Overhead Triceps Extension',
+    type: 'accessory',
+    muscleGroup: 'triceps',
+    mainLift: null,
+    trainingMax: 12.5,
+    intensity: 1.0,
+    repsPerSet: 12,
+    setGoal: 3,
+    lastSetRIRTarget: 2,
+    dayAssignment: [1, 2, 3],
+    order: 8,
+    rounding: 2.5
+  },
+  {
+    id: 'hammer_curls',
+    name: 'Hammer Curls',
+    type: 'accessory',
+    muscleGroup: 'biceps',
+    mainLift: null,
+    trainingMax: 12.5,
+    intensity: 1.0,
+    repsPerSet: 12,
+    setGoal: 3,
+    lastSetRIRTarget: 2,
+    dayAssignment: [1, 2, 3],
+    order: 8,
+    rounding: 2.5
+  },
+  {
+    id: 'reverse_flys',
+    name: 'Reverse Flys',
+    type: 'accessory',
+    muscleGroup: 'rear_delts_upper_back',
+    mainLift: null,
+    trainingMax: 7.5,
+    intensity: 1.0,
+    repsPerSet: 15,
+    setGoal: 3,
+    lastSetRIRTarget: 2,
+    dayAssignment: [1, 2, 3],
+    order: 8,
+    rounding: 2.5
+  },
+  {
+    id: 'hanging_leg_raise',
+    name: 'Hanging Leg Raise',
+    type: 'accessory',
+    muscleGroup: 'core',
+    mainLift: null,
+    trainingMax: 10,
+    intensity: 1.0,
+    repsPerSet: 15,
+    setGoal: 3,
+    lastSetRIRTarget: 2,
+    dayAssignment: [1, 2, 3],
+    order: 8,
+    rounding: 2.5
+  },
+  {
+    id: 'cable_lateral_raise',
+    name: 'Cable Lateral Raise',
+    type: 'accessory',
+    muscleGroup: 'side_delts',
+    mainLift: null,
+    trainingMax: 5,
+    intensity: 1.0,
+    repsPerSet: 15,
+    setGoal: 3,
+    lastSetRIRTarget: 2,
+    dayAssignment: [1, 2, 3],
+    order: 8,
     rounding: 2.5
   }
 ]
@@ -283,6 +363,33 @@ export async function initDB() {
     await db.appState.put({ key: 'barbellWeight', value: 20 })
     await db.appState.put({ key: 'plateCounts', value: DEFAULT_PLATE_COUNTS })
     console.log('DB seeded with initial data')
+  }
+  if (count > 0) {
+    const existing = await db.exercises.toArray()
+    const byId = Object.fromEntries(existing.map(e => [e.id, e]))
+    const missing = EXERCISES_SEED.filter(e => !byId[e.id])
+    if (missing.length > 0) await db.exercises.bulkAdd(missing)
+
+    const ACCESSORY_GROUPS = {
+      trizeps_pushdowns: 'triceps',
+      oh_triceps_extension: 'triceps',
+      face_pulls: 'rear_delts_upper_back',
+      reverse_flys: 'rear_delts_upper_back',
+      bizep_curls: 'biceps',
+      hammer_curls: 'biceps',
+      cable_crunch: 'core',
+      hanging_leg_raise: 'core',
+      seitheben: 'side_delts',
+      cable_lateral_raise: 'side_delts',
+    }
+    for (const exercise of existing) {
+      if (exercise.type !== 'accessory') continue
+      const group = exercise.muscleGroup ?? ACCESSORY_GROUPS[exercise.id] ?? null
+      if (!group) continue
+      if (exercise.muscleGroup !== group) {
+        await db.exercises.update(exercise.id, { muscleGroup: group })
+      }
+    }
   }
 
   // Neue appState-Keys für neue Features (immer prüfen, damit bestehende DBs aktualisiert werden)

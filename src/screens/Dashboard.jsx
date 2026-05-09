@@ -5,6 +5,13 @@ import { applyDeload } from '../logic/autoregulation'
 import { createActiveLogWithSelections, findActiveLog } from '../logic/autoregulation'
 
 const DAY_NAMES = { 1: 'Tag A', 2: 'Tag B', 3: 'Tag C' }
+const MUSCLE_GROUP_LABELS = {
+  triceps: 'Trizeps',
+  biceps: 'Bizeps',
+  rear_delts_upper_back: 'Hintere Schulter / oberer Ruecken',
+  core: 'Core',
+  side_delts: 'Seitliche Schulter',
+}
 
 export default function Dashboard({ onNavigate }) {
   const [week, setWeek] = useState(6)
@@ -202,9 +209,11 @@ export default function Dashboard({ onNavigate }) {
               <div className="text-xs uppercase tracking-wider text-slate-500">Zusatzübungen wählen</div>
               {accessoryPool.map((_, idx) => {
                 const selected = selectedAccessories[idx] ?? ''
+                const selectedExercise = accessoryById[selected]
+                const groupLabel = MUSCLE_GROUP_LABELS[selectedExercise?.muscleGroup] ?? 'Assistenz'
                 return (
                   <div key={`slot-${idx}`} className="bg-surface-3 rounded-xl px-3 py-2">
-                    <div className="text-xs text-slate-500 mb-1">Accessory Slot {idx + 1}</div>
+                    <div className="text-xs text-slate-500 mb-1">Slot {idx + 1}: {groupLabel} (Austausch)</div>
                     <select
                       value={selected}
                       onChange={e => handleAccessoryChange(idx, e.target.value)}

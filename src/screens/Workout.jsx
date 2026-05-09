@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react'
-import { db, calcWeight } from '../db/database'
+import { db } from '../db/database'
 import { useLiveQuery } from 'dexie-react-hooks'
 import WorkoutCard from '../components/WorkoutCard'
 import CardioWarmup from '../components/CardioWarmup'
@@ -10,13 +10,6 @@ import { calcWarmupSets } from '../logic/warmup'
 
 const DAY_NAMES = { 1: 'Tag A', 2: 'Tag B', 3: 'Tag C' }
 const WARMUP_COUNT = 5
-const MUSCLE_GROUP_LABELS = {
-  triceps: 'Trizeps',
-  biceps: 'Bizeps',
-  rear_delts_upper_back: 'Hintere Schulter / oberer Ruecken',
-  core: 'Core',
-  side_delts: 'Seitliche Schulter',
-}
 
 function computeCurrentSet(activeCardId, log, exercises, warmupCheckedMap, warmupSetsMap) {
   if (!activeCardId || !log || !exercises) return null
@@ -238,22 +231,6 @@ export default function Workout({ onNavigate }) {
     () => computeCurrentSet(activeCardId, log, exercises, warmupCheckedMap, warmupSetsMap),
     [activeCardId, log, exercises, warmupCheckedMap, warmupSetsMap]
   )
-  const accessoryOptions = useMemo(() => {
-    if (!exercises) return []
-    return Object.values(exercises)
-      .filter(e => e.type === 'accessory')
-      .sort((a, b) => a.name.localeCompare(b.name))
-  }, [exercises])
-  const accessorySlotIds = useMemo(() => {
-    if (!log || !exercises) return []
-    return log.exercises
-      .filter(exLog => exercises[exLog.exerciseId]?.type === 'accessory')
-      .map(exLog => exLog.exerciseId)
-  }, [log, exercises])
-  const accessoryGroupBySlot = useMemo(() => {
-    if (!exercises || accessorySlotIds.length === 0) return []
-    return accessorySlotIds.map(id => exercises[id]?.muscleGroup ?? null)
-  }, [accessorySlotIds, exercises])
 
   // StickyBar auto-aufklappen wenn alle Sätze erledigt aber RIR fehlt
   useEffect(() => {
@@ -308,52 +285,6 @@ export default function Workout({ onNavigate }) {
            (e.setsCompleted === null || e.rirOnLastSet === null)
     )
     if (nextEx) setActiveCardId(nextEx.exerciseId)
-  }
-
-  async function handleAccessorySwap(slotIdx, nextExerciseId) {
-    if (!logId || !exercises || !nextExerciseId) return
-    const currentAccessoryId = accessorySlotIds[slotIdx]
-    if (!currentAccessoryId || currentAccessoryId === nextExerciseId) return
-    if (accessorySlotIds.some((id, idx) => idx !== slotIdx && id === nextExerciseId)) return
-
-    const selectedExercise = exercises[nextExerciseId]
-    if (!selectedExercise) return
-
-    const logData = await db.workoutLogs.get(logId)
-    if (!logData) return
-    let accessorySeen = -1
-    const updated = logData.exercises.map(exLog => {
-      const ex = exercises[exLog.exerciseId]
-      if (ex?.type !== 'accessory') return exLog
-      accessorySeen += 1
-      if (accessorySeen !== slotIdx) return exLog
-      return {
-        exerciseId: selectedExercise.id,
-        weight: calcWeight(selectedExercise.trainingMax, selectedExercise.intensity, selectedExercise.rounding),
-        repsPerSet: selectedExercise.repsPerSet,
-        setGoal: selectedExercise.setGoal,
-        setsCompleted: null,
-        rirOnLastSet: null,
-        lastSetRIRTarget: selectedExercise.lastSetRIRTarget,
-        notes: '',
-        manuallyClosed: false,
-      }
-    })
-
-    await db.workoutLogs.update(logId, { exercises: updated })
-    setWarmupCheckedMap(prev => {
-      const next = { ...prev }
-      delete next[currentAccessoryId]
-      next[nextExerciseId] = Array(WARMUP_COUNT).fill(false)
-      return next
-    })
-    setWarmupSetsMap(prev => {
-      const next = { ...prev }
-      delete next[currentAccessoryId]
-      return next
-    })
-    if (activeCardId === currentAccessoryId) setActiveCardId(nextExerciseId)
-    refresh()
   }
 
   function formatElapsed(s) {
@@ -567,42 +498,6 @@ export default function Workout({ onNavigate }) {
         </div>
       )}
 
-      {!isWorkoutPaused && log && exercises && accessorySlotIds.length > 0 && (
-        <div className="mx-4 mb-3 card">
-          <div className="text-xs uppercase tracking-wider text-slate-500 mb-2">Assistenzübungen wechseln</div>
-          <div className="space-y-2">
-            {accessorySlotIds.map((selectedId, idx) => {
-              const targetGroup = accessoryGroupBySlot[idx]
-              const groupLabel = MUSCLE_GROUP_LABELS[targetGroup] ?? 'Assistenz'
-              return (
-                <div key={`workout-accessory-slot-${idx}`}>
-                  <div className="text-xs text-slate-500 mb-1">
-                    Slot {idx + 1}: {groupLabel} (Austausch)
-                  </div>
-                  <select
-                    value={selectedId}
-                    onChange={e => handleAccessorySwap(idx, e.target.value)}
-                    className="w-full bg-surface-2 text-white px-3 py-2 rounded-lg border border-white/10 text-sm outline-none focus:border-primary/50"
-                  >
-                    {accessoryOptions
-                      .filter(option => !targetGroup || option.muscleGroup === targetGroup)
-                      .map(option => {
-                        const chosenElsewhere = accessorySlotIds.some((id, idIdx) => idIdx !== idx && id === option.id)
-                        const isCurrent = selectedId === option.id
-                        return (
-                          <option key={option.id} value={option.id} disabled={chosenElsewhere && !isCurrent}>
-                            {option.name}
-                          </option>
-                        )
-                      })}
-                  </select>
-                </div>
-              )
-            })}
-          </div>
-        </div>
-      )}
-
       <PauseTimer
         remaining={pauseRemaining}
         total={pauseTotal}
@@ -627,7 +522,7 @@ export default function Workout({ onNavigate }) {
         />
       )}
 
-      <div className={`screen-content ${isWorkoutPaused ? 'opacity-70 pointer-events-none select-none' : ''}`}>
+      <div className={`screen-content ${isWorkoutPaused ? 'opacity-70' : ''}`}>
         {log && exercises ? (
           <>
             <CardioWarmup />

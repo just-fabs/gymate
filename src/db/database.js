@@ -287,6 +287,7 @@ const EXERCISES_SEED = [
     setGoal: 3,
     lastSetRIRTarget: 2,
     dayAssignment: [1, 2, 3],
+    isSwapOption: true,
     order: 8,
     rounding: 2.5
   },
@@ -302,6 +303,7 @@ const EXERCISES_SEED = [
     setGoal: 3,
     lastSetRIRTarget: 2,
     dayAssignment: [1, 2, 3],
+    isSwapOption: true,
     order: 8,
     rounding: 2.5
   },
@@ -317,6 +319,7 @@ const EXERCISES_SEED = [
     setGoal: 3,
     lastSetRIRTarget: 2,
     dayAssignment: [1, 2, 3],
+    isSwapOption: true,
     order: 8,
     rounding: 2.5
   },
@@ -332,6 +335,7 @@ const EXERCISES_SEED = [
     setGoal: 3,
     lastSetRIRTarget: 2,
     dayAssignment: [1, 2, 3],
+    isSwapOption: true,
     order: 8,
     rounding: 2.5
   },
@@ -347,6 +351,7 @@ const EXERCISES_SEED = [
     setGoal: 3,
     lastSetRIRTarget: 2,
     dayAssignment: [1, 2, 3],
+    isSwapOption: true,
     order: 8,
     rounding: 2.5
   }
@@ -382,12 +387,20 @@ export async function initDB() {
       seitheben: 'side_delts',
       cable_lateral_raise: 'side_delts',
     }
+    const SWAP_OPTION_IDS = new Set([
+      'oh_triceps_extension',
+      'hammer_curls',
+      'reverse_flys',
+      'hanging_leg_raise',
+      'cable_lateral_raise',
+    ])
     for (const exercise of existing) {
       if (exercise.type !== 'accessory') continue
       const group = exercise.muscleGroup ?? ACCESSORY_GROUPS[exercise.id] ?? null
       if (!group) continue
-      if (exercise.muscleGroup !== group) {
-        await db.exercises.update(exercise.id, { muscleGroup: group })
+      const shouldSwap = SWAP_OPTION_IDS.has(exercise.id)
+      if (exercise.muscleGroup !== group || Boolean(exercise.isSwapOption) !== shouldSwap) {
+        await db.exercises.update(exercise.id, { muscleGroup: group, isSwapOption: shouldSwap })
       }
     }
   }

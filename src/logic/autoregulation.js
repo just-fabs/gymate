@@ -156,18 +156,26 @@ export async function createActiveLogWithSelections(week, day, accessoryExercise
     .sort((a, b) => a.order - b.order)
 
   const fixedExercises = dayExercises.filter(e => e.type !== 'accessory')
-  const accessoryPool = dayExercises.filter(e => e.type === 'accessory')
-  const accessoryById = Object.fromEntries(accessoryPool.map(e => [e.id, e]))
+  const accessorySlots = dayExercises.filter(e => e.type === 'accessory' && !e.isSwapOption)
+  const allAccessories = allExercises.filter(e => e.type === 'accessory')
+  const accessoryById = Object.fromEntries(allAccessories.map(e => [e.id, e]))
 
-  const uniqueAccessoryIds = [...new Set(accessoryExerciseIds)]
-  const selectedAccessories = uniqueAccessoryIds
-    .map(id => accessoryById[id])
-    .filter(Boolean)
+  const selectedIds = [...new Set(accessoryExerciseIds)]
+  const usedIds = new Set()
+  const finalAccessories = accessorySlots.map((slotExercise, idx) => {
+    const wanted = accessoryById[selectedIds[idx]]
+    if (wanted && wanted.muscleGroup === slotExercise.muscleGroup && !usedIds.has(wanted.id)) {
+      usedIds.add(wanted.id)
+      return wanted
+    }
 
-  const selectedById = new Set(selectedAccessories.map(e => e.id))
-  const fallbackAccessories = accessoryPool.filter(e => !selectedById.has(e.id))
-  const neededFallbackCount = Math.max(0, accessoryPool.length - selectedAccessories.length)
-  const finalAccessories = [...selectedAccessories, ...fallbackAccessories.slice(0, neededFallbackCount)]
+    const sameGroupFallback = allAccessories.find(
+      e => e.muscleGroup === slotExercise.muscleGroup && !usedIds.has(e.id)
+    )
+    const resolved = sameGroupFallback ?? slotExercise
+    usedIds.add(resolved.id)
+    return resolved
+  })
 
   const finalExercises = [...fixedExercises, ...finalAccessories]
     .sort((a, b) => a.order - b.order)

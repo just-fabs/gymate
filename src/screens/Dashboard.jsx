@@ -50,24 +50,39 @@ export default function Dashboard({ onNavigate }) {
   })
   const activeLog = useLiveQuery(() => findActiveLog(week, day), [week, day])
 
-  const accessoryPool = exercises?.filter(e => e.type === 'accessory') ?? []
+  const allAccessories = useLiveQuery(async () => {
+    const all = await db.exercises.toArray()
+    return all
+      .filter(e => e.type === 'accessory')
+      .sort((a, b) => a.name.localeCompare(b.name))
+  }, [day])
+  const accessorySlots = exercises?.filter(e => e.type === 'accessory' && !e.isSwapOption) ?? []
   const fixedExercises = exercises?.filter(e => e.type !== 'accessory') ?? []
 
   useEffect(() => {
-    if (!exercises) return
-    const accessoryIds = accessoryPool.map(e => e.id)
+    if (!exercises || !allAccessories) return
+    const slotIds = accessorySlots.map(e => e.id)
+    const accessoryByIdForInit = Object.fromEntries(allAccessories.map(e => [e.id, e]))
     setSelectedAccessories(prev => {
-      const previousValid = prev.filter(id => accessoryIds.includes(id))
-      const withDefaults = [...previousValid]
-      for (const id of accessoryIds) {
-        if (withDefaults.length >= accessoryIds.length) break
-        if (!withDefaults.includes(id)) withDefaults.push(id)
+      const next = []
+      for (let idx = 0; idx < slotIds.length; idx++) {
+        const slotExercise = accessorySlots[idx]
+        const current = prev[idx]
+        const currentEx = current ? accessoryByIdForInit[current] : null
+        if (currentEx && currentEx.muscleGroup === slotExercise.muscleGroup && !next.includes(current)) {
+          next.push(current)
+          continue
+        }
+        const fallback = allAccessories.find(opt =>
+          opt.muscleGroup === slotExercise.muscleGroup && !next.includes(opt.id)
+        )
+        next.push(fallback?.id ?? slotExercise.id)
       }
-      return withDefaults.slice(0, accessoryIds.length)
+      return next
     })
-  }, [day, exercises])
+  }, [day, exercises, allAccessories])
 
-  const accessoryById = Object.fromEntries(accessoryPool.map(e => [e.id, e]))
+  const accessoryById = Object.fromEntries((allAccessories ?? []).map(e => [e.id, e]))
   const selectedAccessoryExercises = selectedAccessories
     .map(id => accessoryById[id])
     .filter(Boolean)
@@ -204,13 +219,13 @@ export default function Dashboard({ onNavigate }) {
             <div className="mb-4 text-xs text-indigo-300 bg-indigo-900/20 border border-indigo-700/30 rounded-xl px-3 py-2">
               Aktive Einheit erkannt. Beim Starten wird diese Einheit fortgesetzt.
             </div>
-          ) : accessoryPool.length > 0 && (
+          ) : accessorySlots.length > 0 && (
             <div className="mb-4 space-y-2">
               <div className="text-xs uppercase tracking-wider text-slate-500">Zusatzübungen wählen</div>
-              {accessoryPool.map((_, idx) => {
+              {accessorySlots.map((slotExercise, idx) => {
                 const selected = selectedAccessories[idx] ?? ''
                 const selectedExercise = accessoryById[selected]
-                const groupLabel = MUSCLE_GROUP_LABELS[selectedExercise?.muscleGroup] ?? 'Assistenz'
+                const groupLabel = MUSCLE_GROUP_LABELS[slotExercise?.muscleGroup] ?? 'Assistenz'
                 return (
                   <div key={`slot-${idx}`} className="bg-surface-3 rounded-xl px-3 py-2">
                     <div className="text-xs text-slate-500 mb-1">Slot {idx + 1}: {groupLabel} (Austausch)</div>
@@ -219,7 +234,9 @@ export default function Dashboard({ onNavigate }) {
                       onChange={e => handleAccessoryChange(idx, e.target.value)}
                       className="w-full bg-surface-2 text-white px-3 py-2 rounded-lg border border-white/10 text-sm outline-none focus:border-primary/50"
                     >
-                      {accessoryPool.map(option => {
+                      {(allAccessories ?? [])
+                        .filter(option => option.muscleGroup === slotExercise.muscleGroup)
+                        .map(option => {
                         const chosenElsewhere = selectedAccessories.some((id, idIdx) => idIdx !== idx && id === option.id)
                         const isCurrent = selected === option.id
                         return (

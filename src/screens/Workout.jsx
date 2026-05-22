@@ -84,6 +84,8 @@ export default function Workout({ onNavigate }) {
   const timerIntervalRef                        = useRef(null)
   const pauseIntervalRef                        = useRef(null)
   const allDoneRef                              = useRef(false)
+  const pauseStartedAtRef                       = useRef(null) // timestamp when pause-between-sets timer started
+  const pauseTotalRef                           = useRef(null) // total seconds for current pause-between-sets timer
 
   useEffect(() => {
     async function init() {
@@ -127,24 +129,39 @@ export default function Workout({ onNavigate }) {
     init()
   }, [])
 
-  // Pause-Countdown
+  // Pause-Countdown — timestamp-basiert, läuft korrekt im Hintergrund
   useEffect(() => {
     if (!pauseRunning) return
-    pauseIntervalRef.current = setInterval(() => {
-      setPauseRemaining(r => {
-        if (r <= 1) {
-          clearInterval(pauseIntervalRef.current)
-          setPauseRunning(false)
-          return 0
-        }
-        return r - 1
-      })
-    }, 1000)
-    return () => clearInterval(pauseIntervalRef.current)
+
+    function tick() {
+      if (!pauseStartedAtRef.current || !pauseTotalRef.current) return
+      const elapsed = Math.floor((Date.now() - pauseStartedAtRef.current) / 1000)
+      const remaining = Math.max(0, pauseTotalRef.current - elapsed)
+      setPauseRemaining(remaining)
+      if (remaining <= 0) {
+        clearInterval(pauseIntervalRef.current)
+        setPauseRunning(false)
+      }
+    }
+
+    tick()
+    pauseIntervalRef.current = setInterval(tick, 1000)
+
+    function onVisibility() {
+      if (document.visibilityState === 'visible') tick()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+
+    return () => {
+      clearInterval(pauseIntervalRef.current)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
   }, [pauseRunning])
 
   function startPauseTimer(duration) {
     clearInterval(pauseIntervalRef.current)
+    pauseStartedAtRef.current = Date.now()
+    pauseTotalRef.current = duration
     setPauseTotal(duration)
     setPauseRemaining(duration)
     setPauseRunning(true)
@@ -152,21 +169,35 @@ export default function Workout({ onNavigate }) {
 
   function resetPauseTimer() {
     clearInterval(pauseIntervalRef.current)
+    pauseStartedAtRef.current = null
+    pauseTotalRef.current = null
     setPauseRunning(false)
     setPauseRemaining(null)
     setPauseTotal(null)
   }
 
-  // Globaler Workout-Timer
+  // Globaler Workout-Timer — berechnet aus Timestamp, korrekt nach Hintergrund-Rückkehr
   useEffect(() => {
     if (!logId) return
-    timerIntervalRef.current = setInterval(() => {
+
+    function tick() {
       if (!startRef.current) return
       const livePausedMs = pausedStartedRef.current ? Math.max(0, Date.now() - pausedStartedRef.current) : 0
       const elapsedMs = Date.now() - startRef.current - pausedTotalRef.current - livePausedMs
       setElapsedSecs(Math.max(0, Math.floor(elapsedMs / 1000)))
-    }, 1000)
-    return () => clearInterval(timerIntervalRef.current)
+    }
+
+    timerIntervalRef.current = setInterval(tick, 1000)
+
+    function onVisibility() {
+      if (document.visibilityState === 'visible') tick()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+
+    return () => {
+      clearInterval(timerIntervalRef.current)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
   }, [logId])
 
   const log = useLiveQuery(() => logId ? db.workoutLogs.get(logId) : null, [logId, refreshTick])

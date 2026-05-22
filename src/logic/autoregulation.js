@@ -35,12 +35,10 @@ export async function findActiveLog(week, day) {
  * Exakt gemäß SBS-Spezifikation.
  */
 export function calculateNewTrainingMax(exercise, log) {
-  // Accessories: einfache progressive Overload, kein negativer Einbruch
+  // Accessories: +1,25 wenn RIR ≥ 2, sonst halten — nie absenken
   if (exercise.type === 'accessory') {
-    const rirDiff = log.rirOnLastSet - log.lastSetRIRTarget
-    if (rirDiff >= 2) return exercise.trainingMax + 2.5
-    if (rirDiff === 1) return exercise.trainingMax + 1.25
-    return exercise.trainingMax // halten, nie senken
+    if (log.rirOnLastSet >= 2) return exercise.trainingMax + 1.25
+    return exercise.trainingMax
   }
 
   const diff = log.setsCompleted - log.setGoal
@@ -82,7 +80,7 @@ export async function completeWorkout(logId, frequency) {
     if (exerciseLog.manuallyClosed && exerciseLog.setsCompleted < exerciseLog.setGoal) continue
 
     const exercise = await db.exercises.get(exerciseLog.exerciseId)
-    if (!exercise || exercise.type === 'accessory') continue
+    if (!exercise) continue
 
     const newTM = calculateNewTrainingMax(exercise, exerciseLog)
     const newWeight = calcWeight(newTM, exercise.intensity, exercise.rounding)

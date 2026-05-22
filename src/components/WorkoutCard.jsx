@@ -137,9 +137,11 @@ export default function WorkoutCard({
   exerciseLog, exercise, logId, onUpdate, onConfirmRIR, isActive, onActivate,
   warmupChecked, onWarmupCheck, warmupSets, barbellWeight, plateCounts
 }) {
-  const [showNotes, setShowNotes]   = useState(false)
-  const [showPlates, setShowPlates] = useState(false)
-  const [showWarmup, setShowWarmup] = useState(false)
+  const [showNotes, setShowNotes]     = useState(false)
+  const [showPlates, setShowPlates]   = useState(false)
+  const [showWarmup, setShowWarmup]   = useState(false)
+  const [editingWeight, setEditingWeight] = useState(false)
+  const [weightInput, setWeightInput]     = useState('')
 
   const plateData = useMemo(() => {
     if (exerciseLog.weight == null || barbellWeight == null || plateCounts == null) return null
@@ -154,6 +156,20 @@ export default function WorkoutCard({
   const isComplete = manuallyClosed || ((exerciseLog.setsCompleted ?? -1) >= exercise.setGoal && exerciseLog.rirOnLastSet !== null)
   const checked = warmupChecked ?? [false, false, false, false, false]
   const warmupDone = checked.filter(Boolean).length
+
+  async function handleWeightChange() {
+    const newWeight = parseFloat(weightInput)
+    setEditingWeight(false)
+    if (isNaN(newWeight) || newWeight <= 0) return
+    const log = await db.workoutLogs.get(logId)
+    const updatedExercises = log.exercises.map(e =>
+      e.exerciseId === exerciseLog.exerciseId ? { ...e, weight: newWeight } : e
+    )
+    await db.workoutLogs.update(logId, { exercises: updatedExercises })
+    const newTM = newWeight / exercise.intensity
+    await db.exercises.update(exercise.id, { trainingMax: newTM })
+    onUpdate()
+  }
 
   async function updateField(field, value) {
     const log = await db.workoutLogs.get(logId)
@@ -252,9 +268,27 @@ export default function WorkoutCard({
 
       {/* Gewicht + Ziel */}
       <div className="grid grid-cols-3 gap-2 mb-3 bg-surface-3 rounded-xl p-3">
-        <div className="text-center">
-          <div className="label-sm">Gewicht</div>
-          <div className="value-lg text-primary">{weight} kg</div>
+        <div
+          className="text-center cursor-pointer active:opacity-70"
+          onClick={() => { setWeightInput(String(weight)); setEditingWeight(true) }}
+        >
+          <div className="label-sm">Gewicht ✎</div>
+          {editingWeight ? (
+            <input
+              type="number"
+              value={weightInput}
+              onChange={e => setWeightInput(e.target.value)}
+              onBlur={handleWeightChange}
+              onKeyDown={e => { if (e.key === 'Enter') e.target.blur() }}
+              className="w-20 bg-surface-2 text-primary text-center text-xl font-bold px-2 py-0.5 rounded-lg border border-primary/50 outline-none"
+              step={exercise.rounding ?? 2.5}
+              min={0}
+              autoFocus
+              onClick={e => e.stopPropagation()}
+            />
+          ) : (
+            <div className="value-lg text-primary">{weight} kg</div>
+          )}
         </div>
         <div className="text-center">
           <div className="label-sm">Reps × Sätze</div>
@@ -267,34 +301,40 @@ export default function WorkoutCard({
       </div>
 
       {/* ─── Aufwärmsätze ──────────────────────────────────────────────── */}
-      <button
-        onClick={() => setShowWarmup(p => !p)}
-        className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm transition-all mb-2
-          ${showWarmup ? 'bg-amber-900/30 text-amber-300' : 'bg-surface-3 text-slate-400'}`}
-      >
-        <span>
-          🔥 Aufwärmsätze
-          {warmupDone > 0 && (
-            <span className="ml-2 text-xs bg-amber-700/40 text-amber-300 px-1.5 py-0.5 rounded-full">
-              {warmupDone}/5
+      {warmupDone < checked.length && (
+        <>
+          <button
+            onClick={() => setShowWarmup(p => !p)}
+            className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm transition-all mb-2
+              ${showWarmup ? 'bg-amber-900/30 text-amber-300' : 'bg-surface-3 text-slate-400'}`}
+          >
+            <span>
+              🔥 Aufwärmsätze
+              {warmupDone > 0 && (
+                <span className="ml-2 text-xs bg-amber-700/40 text-amber-300 px-1.5 py-0.5 rounded-full">
+                  {warmupDone}/5
+                </span>
+              )}
             </span>
-          )}
-        </span>
-        <span>{showWarmup ? '▲' : '▼'}</span>
-      </button>
+            <span>{showWarmup ? '▲' : '▼'}</span>
+          </button>
 
-      {showWarmup && warmupSets && plateData && (
-        <div className="space-y-1.5 mb-3">
-          {warmupSets.map((set, i) => (
-            <WarmupRow
-              key={i}
-              set={set}
-              checked={checked[i]}
-              onCheck={() => onWarmupCheck(i)}
-              barbellWeight={barbellWeight}
-            />
-          ))}
-        </div>
+          {showWarmup && warmupSets && plateData && (
+            <div className="space-y-1.5 mb-3">
+              {warmupSets.map((set, i) =>
+                checked[i] ? null : (
+                  <WarmupRow
+                    key={i}
+                    set={set}
+                    checked={false}
+                    onCheck={() => onWarmupCheck(i)}
+                    barbellWeight={barbellWeight}
+                  />
+                )
+              )}
+            </div>
+          )}
+        </>
       )}
 
       {/* ─── Scheibenrechner ───────────────────────────────────────────── */}

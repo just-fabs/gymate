@@ -1,25 +1,44 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 
-const DURATION = 5 * 60 // 300 Sekunden
+const DURATION = 5 * 60
 
 export default function CardioWarmup() {
   const [secondsLeft, setSecondsLeft] = useState(DURATION)
   const [running, setRunning] = useState(false)
   const [done, setDone] = useState(false)
+  const startedAtRef   = useRef(null) // wall-clock timestamp when current segment started
+  const accumulatedRef = useRef(0)    // total elapsed seconds across all previous segments
 
   useEffect(() => {
     if (!running) return
-    const id = setInterval(() => {
-      setSecondsLeft(s => {
-        if (s <= 1) {
-          setRunning(false)
-          setDone(true)
-          return 0
-        }
-        return s - 1
-      })
-    }, 1000)
-    return () => clearInterval(id)
+
+    startedAtRef.current = Date.now()
+
+    function tick() {
+      const elapsed = accumulatedRef.current + Math.floor((Date.now() - startedAtRef.current) / 1000)
+      const left = Math.max(0, DURATION - elapsed)
+      setSecondsLeft(left)
+      if (left <= 0) {
+        setRunning(false)
+        setDone(true)
+      }
+    }
+
+    const id = setInterval(tick, 1000)
+
+    function onVisibility() {
+      if (document.visibilityState === 'visible') tick()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+
+    return () => {
+      clearInterval(id)
+      document.removeEventListener('visibilitychange', onVisibility)
+      if (startedAtRef.current) {
+        accumulatedRef.current += Math.floor((Date.now() - startedAtRef.current) / 1000)
+        startedAtRef.current = null
+      }
+    }
   }, [running])
 
   function skip() {

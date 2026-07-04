@@ -9,6 +9,13 @@ db.version(1).stores({
   appState: 'key'
 })
 
+// v2: Compound-Index für findActiveLog (vorher lief jede Abfrage in den Fallback)
+db.version(2).stores({
+  exercises: 'id, type, mainLift',
+  workoutLogs: '++id, week, day, date, completed, [week+day]',
+  appState: 'key'
+})
+
 // ─── Seed Data ────────────────────────────────────────────────────────────────
 // Aktueller Stand: Woche 6, Februar 2026
 
@@ -19,6 +26,7 @@ const EXERCISES_SEED = [
     name: 'Squat',
     type: 'main',
     mainLift: null,
+    swapGroup: 'squat',
     trainingMax: 50,
     intensity: 0.875,
     repsPerSet: 3,
@@ -33,6 +41,7 @@ const EXERCISES_SEED = [
     name: 'Bench Press',
     type: 'main',
     mainLift: null,
+    swapGroup: 'bench',
     trainingMax: 50,
     intensity: 0.875,
     repsPerSet: 3,
@@ -47,6 +56,7 @@ const EXERCISES_SEED = [
     name: 'Deadlift',
     type: 'main',
     mainLift: null,
+    swapGroup: 'deadlift',
     trainingMax: 60,
     intensity: 0.875,
     repsPerSet: 3,
@@ -61,6 +71,7 @@ const EXERCISES_SEED = [
     name: 'Push Press',
     type: 'main',
     mainLift: null,
+    swapGroup: 'press',
     trainingMax: 25,
     intensity: 0.875,
     repsPerSet: 3,
@@ -77,6 +88,7 @@ const EXERCISES_SEED = [
     name: 'Front Squat',
     type: 'variation',
     mainLift: 'squat',
+    swapGroup: 'squat',
     trainingMax: 30,
     intensity: 0.825,
     repsPerSet: 5,
@@ -91,6 +103,7 @@ const EXERCISES_SEED = [
     name: 'Squat (Variation)',
     type: 'variation',
     mainLift: 'squat',
+    swapGroup: 'squat',
     trainingMax: 40,
     intensity: 0.75,
     repsPerSet: 8,
@@ -105,6 +118,7 @@ const EXERCISES_SEED = [
     name: 'Close Grip Bench',
     type: 'variation',
     mainLift: 'bench_press',
+    swapGroup: 'bench',
     trainingMax: 30,
     intensity: 0.825,
     repsPerSet: 5,
@@ -119,6 +133,7 @@ const EXERCISES_SEED = [
     name: 'DB Bench',
     type: 'variation',
     mainLift: 'bench_press',
+    swapGroup: 'bench',
     trainingMax: 20,
     intensity: 0.75,
     repsPerSet: 8,
@@ -133,6 +148,7 @@ const EXERCISES_SEED = [
     name: 'Romanian Deadlift',
     type: 'variation',
     mainLift: 'deadlift',
+    swapGroup: 'deadlift',
     trainingMax: 50,
     intensity: 0.75,
     repsPerSet: 8,
@@ -147,6 +163,7 @@ const EXERCISES_SEED = [
     name: 'DB OHP',
     type: 'variation',
     mainLift: 'push_press',
+    swapGroup: 'press',
     trainingMax: 10,
     intensity: 0.75,
     repsPerSet: 8,
@@ -161,6 +178,7 @@ const EXERCISES_SEED = [
     name: 'Barbell Rows',
     type: 'variation',
     mainLift: null,
+    swapGroup: 'pull',
     trainingMax: 20,
     intensity: 0.75,
     repsPerSet: 8,
@@ -175,6 +193,7 @@ const EXERCISES_SEED = [
     name: 'Chest Supported Rows',
     type: 'variation',
     mainLift: null,
+    swapGroup: 'pull',
     trainingMax: 30,
     intensity: 0.75,
     repsPerSet: 8,
@@ -189,6 +208,7 @@ const EXERCISES_SEED = [
     name: 'Pull-downs',
     type: 'variation',
     mainLift: null,
+    swapGroup: 'pull',
     trainingMax: 40,
     intensity: 0.75,
     repsPerSet: 8,
@@ -403,6 +423,16 @@ export async function initDB() {
         await db.exercises.update(exercise.id, { muscleGroup: group, isSwapOption: shouldSwap })
       }
     }
+
+    // swapGroup für Haupt-/Variationsübungen nachziehen (Übungstausch-Feature)
+    const seedById = Object.fromEntries(EXERCISES_SEED.map(e => [e.id, e]))
+    for (const exercise of existing) {
+      if (exercise.type === 'accessory') continue
+      const group = seedById[exercise.id]?.swapGroup ?? exercise.swapGroup ?? null
+      if (group && exercise.swapGroup !== group) {
+        await db.exercises.update(exercise.id, { swapGroup: group })
+      }
+    }
   }
 
   // Neue appState-Keys für neue Features (immer prüfen, damit bestehende DBs aktualisiert werden)
@@ -410,6 +440,7 @@ export async function initDB() {
     { key: 'deloadSuggestions',   value: [] },
     { key: 'pauseTimerEnabled',   value: true },
     { key: 'pauseTimerDurations', value: { main: 180, variation: 150, accessory: 90 } },
+    { key: 'lastSelections',      value: {} },
   ]
   for (const { key, value } of newKeys) {
     const existing = await db.appState.get(key)

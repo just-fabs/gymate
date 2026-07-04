@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
+import { IconCheck, IconRun, IconPlay, IconPause } from './Icons'
 
 const DURATION = 5 * 60
 
@@ -53,7 +54,7 @@ export default function CardioWarmup() {
   if (done) {
     return (
       <div className="card border-l-4 border-l-green-500 opacity-80 flex items-center gap-3">
-        <span className="text-green-400 text-xl flex-shrink-0">✓</span>
+        <span className="text-green-400 flex-shrink-0"><IconCheck size={18} /></span>
         <div className="flex-1 min-w-0">
           <div className="font-semibold text-white text-sm">Cardio Warmup</div>
           <div className="text-xs text-slate-400">Abgeschlossen</div>
@@ -66,7 +67,7 @@ export default function CardioWarmup() {
     <div className="card border-l-4 border-l-amber-500">
       <div className="flex items-start justify-between mb-3">
         <div>
-          <h3 className="font-bold text-white text-base">🏃 Cardio Warmup</h3>
+          <h3 className="font-bold text-white text-base flex items-center gap-2"><IconRun size={17} /> Cardio Warmup</h3>
           <span className="text-xs text-amber-400">5 Minuten vor dem Training</span>
         </div>
         <button
@@ -94,9 +95,12 @@ export default function CardioWarmup() {
       <button
         onClick={() => setRunning(r => !r)}
         className={`w-full py-3 rounded-xl font-semibold text-white active:scale-95 transition-all
+                    flex items-center justify-center gap-2
           ${running ? 'bg-surface-3 text-slate-300' : 'bg-amber-600'}`}
       >
-        {running ? '⏸ Pause' : secondsLeft === DURATION ? '▶ Starten' : '▶ Weiter'}
+        {running
+          ? <><IconPause size={13} /> Pause</>
+          : <><IconPlay size={13} /> {secondsLeft === DURATION ? 'Starten' : 'Weiter'}</>}
       </button>
     </div>
   )

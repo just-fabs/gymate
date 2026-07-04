@@ -89,6 +89,7 @@ export async function completeWorkout(logId, frequency) {
     })
 
     // Update weight in log for reference
+    exerciseLog.prevTrainingMax = exercise.trainingMax
     exerciseLog.newTrainingMax = newTM
     exerciseLog.nextWeight = newWeight
   }
@@ -143,40 +144,54 @@ export async function getOrCreateActiveLog(week, day) {
   return await db.workoutLogs.get(id)
 }
 
-export async function createActiveLogWithSelections(week, day, accessoryExerciseIds = []) {
+/**
+ * Liefert alle tauschbaren Alternativen für einen Übungs-Slot:
+ * Accessories über die Muskelgruppe, Haupt-/Variationsübungen über die swapGroup.
+ */
+export function getSwapCandidates(slotExercise, allExercises) {
+  if (slotExercise.type === 'accessory') {
+    return allExercises.filter(e => e.type === 'accessory' && e.muscleGroup === slotExercise.muscleGroup)
+  }
+  if (!slotExercise.swapGroup) return [slotExercise]
+  return allExercises.filter(e => e.type !== 'accessory' && e.swapGroup === slotExercise.swapGroup)
+}
+
+/** Die Slots eines Trainingstags: alle zugewiesenen Übungen außer reinen Tausch-Optionen. */
+export function getDaySlots(allExercises, day) {
+  return allExercises
+    .filter(e => e.dayAssignment.includes(day) && !(e.type === 'accessory' && e.isSwapOption))
+    .sort((a, b) => a.order - b.order)
+}
+
+/**
+ * Erstellt den Log für eine Einheit. `selections` ist eine Map
+ * Slot-Übungs-ID → gewählte Übungs-ID (jede Übung ist tauschbar).
+ * Die getauschte Übung nutzt ihren eigenen TM / Intensität / Schema,
+ * behält aber die Position des Slots im Tagesplan.
+ */
+export async function createActiveLogWithSelections(week, day, selections = {}) {
   const existing = await findActiveLog(week, day)
   if (existing) return existing
 
   const allExercises = await db.exercises.toArray()
-  const dayExercises = allExercises
-    .filter(e => e.dayAssignment.includes(day))
-    .sort((a, b) => a.order - b.order)
+  const slots = getDaySlots(allExercises, day)
 
-  const fixedExercises = dayExercises.filter(e => e.type !== 'accessory')
-  const accessorySlots = dayExercises.filter(e => e.type === 'accessory' && !e.isSwapOption)
-  const allAccessories = allExercises.filter(e => e.type === 'accessory')
-  const accessoryById = Object.fromEntries(allAccessories.map(e => [e.id, e]))
-
-  const selectedIds = [...new Set(accessoryExerciseIds)]
   const usedIds = new Set()
-  const finalAccessories = accessorySlots.map((slotExercise, idx) => {
-    const wanted = accessoryById[selectedIds[idx]]
-    if (wanted && wanted.muscleGroup === slotExercise.muscleGroup && !usedIds.has(wanted.id)) {
-      usedIds.add(wanted.id)
-      return wanted
-    }
-
-    const sameGroupFallback = allAccessories.find(
-      e => e.muscleGroup === slotExercise.muscleGroup && !usedIds.has(e.id)
-    )
-    const resolved = sameGroupFallback ?? slotExercise
+  const finalExercises = slots.map(slot => {
+    const candidates = getSwapCandidates(slot, allExercises)
+    const wanted = candidates.find(e => e.id === selections[slot.id] && !usedIds.has(e.id))
+    const resolved =
+      wanted ??
+      (!usedIds.has(slot.id) ? slot : null) ??
+      candidates.find(e => !usedIds.has(e.id)) ??
+      slot
     usedIds.add(resolved.id)
-    return resolved
+    return { exercise: resolved, order: slot.order }
   })
 
-  const finalExercises = [...fixedExercises, ...finalAccessories]
-    .sort((a, b) => a.order - b.order)
-  const exerciseLogs = buildExerciseLogs(finalExercises)
+  const exerciseLogs = buildExerciseLogs(
+    finalExercises.sort((a, b) => a.order - b.order).map(f => f.exercise)
+  )
 
   const id = await db.workoutLogs.add({
     week,

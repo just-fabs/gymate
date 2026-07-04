@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { db, calcWeight } from '../db/database'
+import { db, calcWeight, getState, setState } from '../db/database'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { applyDeload } from '../logic/autoregulation'
-import { createActiveLogWithSelections, findActiveLog } from '../logic/autoregulation'
+import { applyDeload, createActiveLogWithSelections, findActiveLog, getSwapCandidates, getDaySlots } from '../logic/autoregulation'
+import { IconAlert, IconPlay, IconSwap, IconChevronDown, IconChevronUp } from '../components/Icons'
 
 const DAY_NAMES = { 1: 'Tag A', 2: 'Tag B', 3: 'Tag C' }
 const MUSCLE_GROUP_LABELS = {
@@ -12,11 +12,24 @@ const MUSCLE_GROUP_LABELS = {
   core: 'Core',
   side_delts: 'Seitliche Schulter',
 }
+const SWAP_GROUP_LABELS = {
+  squat: 'Squat-Familie',
+  bench: 'Bench-Familie',
+  deadlift: 'Deadlift-Familie',
+  press: 'Press-Familie',
+  pull: 'Zug-Übungen',
+}
+
+function slotGroupLabel(slot) {
+  if (slot.type === 'accessory') return MUSCLE_GROUP_LABELS[slot.muscleGroup] ?? 'Assistenz'
+  return SWAP_GROUP_LABELS[slot.swapGroup] ?? 'Übung'
+}
 
 export default function Dashboard({ onNavigate }) {
   const [week, setWeek] = useState(6)
   const [day, setDay] = useState(1)
-  const [selectedAccessories, setSelectedAccessories] = useState([])
+  const [selections, setSelections] = useState({})
+  const [showCustomize, setShowCustomize] = useState(false)
   const [starting, setStarting] = useState(false)
 
   useEffect(() => {
@@ -29,67 +42,51 @@ export default function Dashboard({ onNavigate }) {
     loadState()
   }, [])
 
-  const exercises = useLiveQuery(async () => {
-    const all = await db.exercises.toArray()
-    return all
-      .filter(e => e.dayAssignment.includes(day))
-      .sort((a, b) => a.order - b.order)
-  }, [day])
-
-  const recentLogs = useLiveQuery(async () => {
-    const all = await db.workoutLogs.toArray()
-    return all
-      .filter(l => l.completed)
-      .sort((a, b) => (b.week * 10 + b.day) - (a.week * 10 + a.day))
-      .slice(0, 3)
-  })
-
+  const allExercises = useLiveQuery(() => db.exercises.toArray())
   const deloadSuggestions = useLiveQuery(async () => {
     const entry = await db.appState.get('deloadSuggestions')
     return entry?.value ?? []
   })
   const activeLog = useLiveQuery(() => findActiveLog(week, day), [week, day])
-
-  const allAccessories = useLiveQuery(async () => {
-    const all = await db.exercises.toArray()
+  const recentLogs = useLiveQuery(async () => {
+    const all = await db.workoutLogs.toArray()
     return all
-      .filter(e => e.type === 'accessory')
-      .sort((a, b) => a.name.localeCompare(b.name))
-  }, [day])
-  const accessorySlots = exercises?.filter(e => e.type === 'accessory' && !e.isSwapOption) ?? []
-  const fixedExercises = exercises?.filter(e => e.type !== 'accessory') ?? []
+      .filter(l => l.completed)
+      .sort((a, b) => (b.week * 10 + b.day) - (a.week * 10 + a.day))
+  })
 
-  useEffect(() => {
-    if (!exercises || !allAccessories) return
-    const slotIds = accessorySlots.map(e => e.id)
-    const accessoryByIdForInit = Object.fromEntries(allAccessories.map(e => [e.id, e]))
-    setSelectedAccessories(prev => {
-      const next = []
-      for (let idx = 0; idx < slotIds.length; idx++) {
-        const slotExercise = accessorySlots[idx]
-        const current = prev[idx]
-        const currentEx = current ? accessoryByIdForInit[current] : null
-        if (currentEx && currentEx.muscleGroup === slotExercise.muscleGroup && !next.includes(current)) {
-          next.push(current)
-          continue
-        }
-        const fallback = allAccessories.find(opt =>
-          opt.muscleGroup === slotExercise.muscleGroup && !next.includes(opt.id)
-        )
-        next.push(fallback?.id ?? slotExercise.id)
-      }
-      return next
-    })
-  }, [day, exercises, allAccessories])
-
-  const accessoryById = Object.fromEntries((allAccessories ?? []).map(e => [e.id, e]))
-  const selectedAccessoryExercises = selectedAccessories
-    .map(id => accessoryById[id])
-    .filter(Boolean)
-  const exerciseById = useMemo(
-    () => Object.fromEntries((exercises ?? []).map(e => [e.id, e])),
-    [exercises]
+  const slots = useMemo(
+    () => (allExercises ? getDaySlots(allExercises, day) : []),
+    [allExercises, day]
   )
+  const exerciseById = useMemo(
+    () => Object.fromEntries((allExercises ?? []).map(e => [e.id, e])),
+    [allExercises]
+  )
+
+  // Auswahl initialisieren: zuletzt verwendete Auswahl für diesen Tag übernehmen
+  useEffect(() => {
+    if (!allExercises || slots.length === 0) return
+    let cancelled = false
+    async function init() {
+      const saved = (await getState('lastSelections')) ?? {}
+      const daySaved = saved[day] ?? {}
+      if (cancelled) return
+      const next = {}
+      const used = new Set()
+      for (const slot of slots) {
+        const candidates = getSwapCandidates(slot, allExercises)
+        const wanted = candidates.find(e => e.id === daySaved[slot.id] && !used.has(e.id))
+        const resolved = wanted ?? (!used.has(slot.id) ? slot : candidates.find(e => !used.has(e.id)) ?? slot)
+        next[slot.id] = resolved.id
+        used.add(resolved.id)
+      }
+      setSelections(next)
+    }
+    init()
+    return () => { cancelled = true }
+  }, [day, allExercises, slots])
+
   const workoutPreview = activeLog
     ? activeLog.exercises
       .map(exLog => {
@@ -101,13 +98,22 @@ export default function Dashboard({ onNavigate }) {
           order: exercise.order,
           weight: exLog.weight,
           repsPerSet: exLog.repsPerSet,
-          setGoal: exLog.setGoal
+          setGoal: exLog.setGoal,
         }
       })
       .filter(Boolean)
       .sort((a, b) => a.order - b.order)
-    : [...fixedExercises, ...selectedAccessoryExercises]
-      .sort((a, b) => a.order - b.order)
+    : slots.map(slot => {
+        const chosen = exerciseById[selections[slot.id]] ?? slot
+        return {
+          id: slot.id,
+          name: chosen.name,
+          order: slot.order,
+          weight: calcWeight(chosen.trainingMax, chosen.intensity, chosen.rounding),
+          repsPerSet: chosen.repsPerSet,
+          setGoal: chosen.setGoal,
+        }
+      })
 
   async function handleConfirmDeload() {
     const ids = deloadSuggestions.map(s => s.exerciseId)
@@ -124,7 +130,10 @@ export default function Dashboard({ onNavigate }) {
     try {
       const currentActiveLog = await findActiveLog(week, day)
       if (!currentActiveLog) {
-        await createActiveLogWithSelections(week, day, selectedAccessories)
+        // Auswahl für das nächste Mal merken
+        const saved = (await getState('lastSelections')) ?? {}
+        await setState('lastSelections', { ...saved, [day]: selections })
+        await createActiveLogWithSelections(week, day, selections)
       }
       onNavigate('workout')
     } finally {
@@ -132,20 +141,20 @@ export default function Dashboard({ onNavigate }) {
     }
   }
 
-  function handleAccessoryChange(slotIdx, nextId) {
-    setSelectedAccessories(prev => {
-      const next = [...prev]
-      next[slotIdx] = nextId
-      return next
-    })
+  function handleSelectionChange(slotId, nextId) {
+    setSelections(prev => ({ ...prev, [slotId]: nextId }))
   }
+
+  const swappableSlots = slots.filter(
+    slot => allExercises && getSwapCandidates(slot, allExercises).length > 1
+  )
 
   return (
     <div className="screen">
       <div className="screen-content">
         {/* Header */}
         <div className="mb-6">
-          <h1 className="text-2xl font-bold text-white mb-1">Guten Training, Fabian 💪</h1>
+          <h1 className="text-2xl font-bold text-white mb-1">Gutes Training, Fabian</h1>
           <p className="text-slate-400 text-sm">SBS Linear Progression</p>
         </div>
 
@@ -153,7 +162,7 @@ export default function Dashboard({ onNavigate }) {
         {deloadSuggestions?.length > 0 && (
           <div className="card border border-amber-700/50 bg-amber-950/30 mb-4">
             <div className="flex items-start gap-3">
-              <span className="text-xl flex-shrink-0">⚠️</span>
+              <span className="text-amber-400 flex-shrink-0 mt-0.5"><IconAlert size={20} /></span>
               <div className="flex-1">
                 <div className="text-amber-300 font-semibold text-sm mb-1">Deload empfohlen</div>
                 <div className="text-xs text-slate-400 mb-3">
@@ -203,9 +212,7 @@ export default function Dashboard({ onNavigate }) {
                                            bg-surface-3 rounded-xl px-3 py-2">
                   <span className="text-sm text-slate-200 font-medium">{e.name}</span>
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold text-primary">
-                      {activeLog ? e.weight : calcWeight(e.trainingMax, e.intensity, e.rounding)} kg
-                    </span>
+                    <span className="text-sm font-bold text-primary">{e.weight} kg</span>
                     <span className="text-xs text-slate-500">
                       {e.repsPerSet}×{e.setGoal}
                     </span>
@@ -215,46 +222,62 @@ export default function Dashboard({ onNavigate }) {
             </div>
           )}
 
-          {activeLog ? (
+          {activeLog && (
             <div className="mb-4 text-xs text-indigo-300 bg-indigo-900/20 border border-indigo-700/30 rounded-xl px-3 py-2">
               Aktive Einheit erkannt. Beim Starten wird diese Einheit fortgesetzt.
             </div>
-          ) : accessorySlots.length > 0 && (
-            <div className="mb-4 space-y-2">
-              <div className="text-xs uppercase tracking-wider text-slate-500">Zusatzübungen wählen</div>
-              {accessorySlots.map((slotExercise, idx) => {
-                const selected = selectedAccessories[idx] ?? ''
-                const selectedExercise = accessoryById[selected]
-                const groupLabel = MUSCLE_GROUP_LABELS[slotExercise?.muscleGroup] ?? 'Assistenz'
-                return (
-                  <div key={`slot-${idx}`} className="bg-surface-3 rounded-xl px-3 py-2">
-                    <div className="text-xs text-slate-500 mb-1">Slot {idx + 1}: {groupLabel} (Austausch)</div>
-                    <select
-                      value={selected}
-                      onChange={e => handleAccessoryChange(idx, e.target.value)}
-                      className="w-full bg-surface-2 text-white px-3 py-2 rounded-lg border border-white/10 text-sm outline-none focus:border-primary/50"
-                    >
-                      {(allAccessories ?? [])
-                        .filter(option => option.muscleGroup === slotExercise.muscleGroup)
-                        .map(option => {
-                        const chosenElsewhere = selectedAccessories.some((id, idIdx) => idIdx !== idx && id === option.id)
-                        const isCurrent = selected === option.id
-                        return (
-                          <option key={option.id} value={option.id} disabled={chosenElsewhere && !isCurrent}>
-                            {option.name}
-                          </option>
-                        )
-                      })}
-                    </select>
-                  </div>
-                )
-              })}
-            </div>
           )}
 
-          <button className="btn-primary" onClick={handleStartWorkout} disabled={starting}>
-            {starting ? 'Training wird gestartet...' : activeLog ? 'Training fortsetzen ▶' : 'Training starten ▶'}
+          <button className="btn-primary flex items-center justify-center gap-2"
+            onClick={handleStartWorkout} disabled={starting}>
+            {starting
+              ? 'Training wird gestartet...'
+              : <>{activeLog ? 'Training fortsetzen' : 'Training starten'} <IconPlay size={13} /></>}
           </button>
+
+          {/* Übungen anpassen — eingeklappt, Tauschen ist die Ausnahme */}
+          {!activeLog && swappableSlots.length > 0 && (
+            <>
+              <button
+                onClick={() => setShowCustomize(p => !p)}
+                className="w-full mt-3 flex items-center justify-center gap-1.5 text-xs text-slate-500 hover:text-slate-300 transition-colors"
+              >
+                <IconSwap size={12} /> Übungen anpassen
+                {showCustomize ? <IconChevronUp size={11} /> : <IconChevronDown size={11} />}
+              </button>
+
+              {showCustomize && (
+                <div className="mt-3 space-y-2">
+                  {swappableSlots.map(slot => {
+                    const candidates = getSwapCandidates(slot, allExercises)
+                    const selected = selections[slot.id] ?? slot.id
+                    return (
+                      <div key={slot.id} className="bg-surface-3 rounded-xl px-3 py-2">
+                        <div className="text-xs text-slate-500 mb-1">{slotGroupLabel(slot)}</div>
+                        <select
+                          value={selected}
+                          onChange={e => handleSelectionChange(slot.id, e.target.value)}
+                          className="w-full bg-surface-2 text-white px-3 py-2 rounded-lg border border-white/10 text-sm outline-none focus:border-primary/50"
+                        >
+                          {candidates.map(option => {
+                            const chosenElsewhere = Object.entries(selections).some(
+                              ([sId, id]) => sId !== slot.id && id === option.id
+                            )
+                            const isCurrent = selected === option.id
+                            return (
+                              <option key={option.id} value={option.id} disabled={chosenElsewhere && !isCurrent}>
+                                {option.name} — {calcWeight(option.trainingMax, option.intensity, option.rounding)} kg · {option.repsPerSet}×{option.setGoal}
+                              </option>
+                            )
+                          })}
+                        </select>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </>
+          )}
         </div>
 
         {/* Letzte Einheiten */}
@@ -263,7 +286,7 @@ export default function Dashboard({ onNavigate }) {
             <h2 className="text-sm font-semibold text-slate-400 uppercase tracking-wider mb-2">
               Letzte Einheiten
             </h2>
-            {recentLogs.map(log => (
+            {recentLogs.slice(0, 3).map(log => (
               <div key={log.id} className="card flex justify-between items-center">
                 <div>
                   <div className="text-white font-semibold">

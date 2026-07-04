@@ -2,9 +2,9 @@ import React, { useState, useEffect } from 'react'
 import BottomNav from './components/BottomNav'
 import Dashboard from './screens/Dashboard'
 import Workout from './screens/Workout'
-import Verlauf from './screens/Verlauf'
 import Fortschritt from './screens/Fortschritt'
 import Einstellungen from './screens/Einstellungen'
+import { IconBarbell } from './components/Icons'
 import { initDB } from './db/database'
 
 export default function App() {
@@ -19,7 +19,7 @@ export default function App() {
     return (
       <div className="flex items-center justify-center h-full">
         <div className="text-center">
-          <div className="text-4xl mb-3 animate-bounce">🏋️</div>
+          <div className="text-primary mb-3 animate-bounce flex justify-center"><IconBarbell size={40} /></div>
           <div className="text-slate-400">Lade SBS Training...</div>
         </div>
       </div>
@@ -31,7 +31,6 @@ export default function App() {
       <main className="flex-1 overflow-hidden">
         {screen === 'dashboard'     && <Dashboard onNavigate={setScreen} />}
         {screen === 'workout'       && <Workout onNavigate={setScreen} />}
-        {screen === 'verlauf'       && <Verlauf />}
         {screen === 'fortschritt'   && <Fortschritt />}
         {screen === 'einstellungen' && <Einstellungen />}
       </main>

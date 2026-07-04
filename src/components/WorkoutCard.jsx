@@ -1,6 +1,11 @@
 import React, { useState, useMemo } from 'react'
 import { db } from '../db/database'
-import { calcPlatesPerSide, platesToList, PLATE_COLORS } from '../logic/plateCalculator'
+import { calcPlatesPerSide } from '../logic/plateCalculator'
+import BarbellView from './BarbellView'
+import {
+  IconCheck, IconStop, IconFlame, IconBarbell, IconEdit,
+  IconChevronDown, IconChevronUp, IconChevronRight, IconCircle
+} from './Icons'
 
 // ─── Stepper ─────────────────────────────────────────────────────────────────
 function Stepper({ value, onChange, min = 0, max = 10, label, extra }) {
@@ -19,70 +24,6 @@ function Stepper({ value, onChange, min = 0, max = 10, label, extra }) {
   )
 }
 
-// ─── Stangen-Visualisierung ───────────────────────────────────────────────────
-function BarbellView({ plates, barbellWeight, perSide, possible, remainder }) {
-  const plateList = platesToList(plates)
-  return (
-    <div className="mt-2 bg-surface-2 rounded-xl p-2">
-      <div className="flex items-center justify-between mb-1">
-        <span className="text-xs text-slate-400">je Seite {perSide} kg</span>
-        {!possible && <span className="text-xs text-orange-400">⚠ {remainder} kg offen</span>}
-      </div>
-      <div className="flex items-center justify-center gap-0.5 overflow-x-auto py-1">
-        {[...plateList].reverse().map((size, i) => {
-          const c = PLATE_COLORS[size]
-          return (
-            <div key={`l-${i}`} className="rounded-sm flex items-center justify-center flex-shrink-0"
-              style={{ backgroundColor: c.bg, color: c.text, width: plateWidth(size), height: plateHeight(size),
-                       fontSize: size <= 2.5 ? '7px' : '9px', fontWeight: 'bold' }}>
-              {size}
-            </div>
-          )
-        })}
-        <div className="rounded-sm bg-slate-500 flex-shrink-0 flex items-center justify-center"
-          style={{ width: 36, height: 12, fontSize: '8px', color: '#e2e8f0' }}>
-          {barbellWeight}kg
-        </div>
-        {plateList.map((size, i) => {
-          const c = PLATE_COLORS[size]
-          return (
-            <div key={`r-${i}`} className="rounded-sm flex items-center justify-center flex-shrink-0"
-              style={{ backgroundColor: c.bg, color: c.text, width: plateWidth(size), height: plateHeight(size),
-                       fontSize: size <= 2.5 ? '7px' : '9px', fontWeight: 'bold' }}>
-              {size}
-            </div>
-          )
-        })}
-      </div>
-      {plates.length > 0 && (
-        <div className="flex flex-wrap gap-1 mt-1 justify-center">
-          {plates.map(({ size, count }) => {
-            const c = PLATE_COLORS[size]
-            return (
-              <span key={size} className="text-xs px-1.5 py-0.5 rounded-full font-semibold"
-                style={{ backgroundColor: c.bg + '25', color: c.bg === '#e2e8f0' ? '#94a3b8' : c.bg,
-                         border: `1px solid ${c.bg}40` }}>
-                {count}× {size}
-              </span>
-            )
-          })}
-        </div>
-      )}
-      {plates.length === 0 && (
-        <div className="text-center text-xs text-slate-500">Nur Stange</div>
-      )}
-    </div>
-  )
-}
-
-function plateHeight(size) {
-  if (size >= 20) return 52; if (size >= 15) return 44; if (size >= 10) return 36
-  if (size >= 5) return 28;  if (size >= 2.5) return 22; return 18
-}
-function plateWidth(size) {
-  if (size >= 20) return 14; if (size >= 10) return 12; if (size >= 5) return 10; return 8
-}
-
 // ─── Aufwärmsatz-Reihe ────────────────────────────────────────────────────────
 function WarmupRow({ set, checked = false, onCheck, barbellWeight }) {
   const [showPlates, setShowPlates] = useState(false)
@@ -95,7 +36,7 @@ function WarmupRow({ set, checked = false, onCheck, barbellWeight }) {
           className={`w-6 h-6 rounded-lg border-2 flex-shrink-0 flex items-center justify-center transition-all active:scale-90
             ${checked ? 'bg-green-600 border-green-600' : 'border-slate-600'}`}
         >
-          {checked && <span className="text-white text-xs font-bold">✓</span>}
+          {checked && <IconCheck size={13} className="text-white" />}
         </button>
 
         {/* Info */}
@@ -111,9 +52,9 @@ function WarmupRow({ set, checked = false, onCheck, barbellWeight }) {
         {/* Scheiben-Toggle */}
         <button
           onClick={() => setShowPlates(p => !p)}
-          className="text-slate-600 hover:text-indigo-400 transition-colors text-sm px-1"
+          className="text-slate-600 hover:text-indigo-400 transition-colors px-1"
         >
-          🏋️
+          <IconBarbell size={16} />
         </button>
       </div>
 
@@ -212,21 +153,24 @@ export default function WorkoutCard({
     return (
       <div
         className={`card border-l-4 flex items-center gap-3 cursor-pointer active:opacity-70 transition-all
-          ${isComplete ? 'border-l-green-500' : isDone ? 'border-l-amber-600/60' : 'border-l-primary/40'}`}
+          ${isComplete ? 'border-l-green-500' : isDone ? 'border-l-amber-600/60' : 'border-l-primary/40'}
+          ${!isDone ? 'opacity-70' : ''}`}
         onClick={onActivate}
       >
-        <span className={`text-xl flex-shrink-0 ${manuallyClosed ? 'text-amber-500' : 'text-green-400'}`}>
-          {manuallyClosed ? '⏹' : '✓'}
+        <span className={`flex-shrink-0 ${manuallyClosed ? 'text-amber-500' : isDone ? 'text-green-400' : 'text-slate-600'}`}>
+          {manuallyClosed ? <IconStop size={18} /> : isDone ? <IconCheck size={18} /> : <IconCircle size={18} />}
         </span>
         <div className="flex-1 min-w-0">
           <div className="font-semibold text-white text-sm leading-tight truncate">{exercise.name}</div>
           <div className="text-xs text-slate-400 mt-0.5">
             {manuallyClosed
               ? `Manuell beendet · ${exerciseLog.setsCompleted ?? 0}/${exercise.setGoal} Sätze`
-              : `${weight} kg · ${exerciseLog.setsCompleted}/${exercise.setGoal} Sätze · RIR ${exerciseLog.rirOnLastSet}`}
+              : isDone
+                ? `${weight} kg · ${exerciseLog.setsCompleted}/${exercise.setGoal} Sätze · RIR ${exerciseLog.rirOnLastSet}`
+                : `${weight} kg · ${exercise.repsPerSet} × ${exercise.setGoal}${exerciseLog.setsCompleted ? ` · Satz ${exerciseLog.setsCompleted}/${exercise.setGoal}` : ''}`}
           </div>
         </div>
-        <span className="text-slate-500 text-sm flex-shrink-0">▶</span>
+        <IconChevronRight size={14} className="text-slate-500 flex-shrink-0" />
       </div>
     )
   }
@@ -244,13 +188,13 @@ export default function WorkoutCard({
           {!manuallyClosed && (
             <button
               onClick={handleManualClose}
-              className="text-slate-500 hover:text-orange-400 transition-colors text-xs px-2 py-1 rounded-lg bg-surface-3 active:scale-95"
+              className="text-slate-500 hover:text-orange-400 transition-colors px-2 py-1 rounded-lg bg-surface-3 active:scale-95"
               title="Übung manuell beenden"
             >
-              ⏹
+              <IconStop size={13} />
             </button>
           )}
-          {isComplete && <span className="text-green-400 text-xl">{manuallyClosed ? '' : '✓'}</span>}
+          {isComplete && !manuallyClosed && <IconCheck size={20} className="text-green-400" />}
         </div>
       </div>
 
@@ -267,7 +211,7 @@ export default function WorkoutCard({
           className="text-center cursor-pointer active:opacity-70"
           onClick={() => { setWeightInput(String(weight)); setEditingWeight(true) }}
         >
-          <div className="label-sm">Gewicht ✎</div>
+          <div className="label-sm">Gewicht <IconEdit size={10} /></div>
           {editingWeight ? (
             <input
               type="number"
@@ -303,15 +247,15 @@ export default function WorkoutCard({
             className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm transition-all mb-2
               ${showWarmup ? 'bg-amber-900/30 text-amber-300' : 'bg-surface-3 text-slate-400'}`}
           >
-            <span>
-              🔥 Aufwärmsätze
+            <span className="flex items-center gap-1.5">
+              <IconFlame size={14} /> Aufwärmsätze
               {warmupDone > 0 && (
-                <span className="ml-2 text-xs bg-amber-700/40 text-amber-300 px-1.5 py-0.5 rounded-full">
+                <span className="ml-1 text-xs bg-amber-700/40 text-amber-300 px-1.5 py-0.5 rounded-full">
                   {warmupDone}/5
                 </span>
               )}
             </span>
-            <span>{showWarmup ? '▲' : '▼'}</span>
+            {showWarmup ? <IconChevronUp size={13} /> : <IconChevronDown size={13} />}
           </button>
 
           {showWarmup && warmupSets && plateData && (
@@ -337,15 +281,15 @@ export default function WorkoutCard({
         className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm transition-all mb-3
           ${showPlates ? 'bg-indigo-900/40 text-indigo-300' : 'bg-surface-3 text-slate-400'}`}
       >
-        <span>
-          🏋️ Scheibenrechner
+        <span className="flex items-center gap-1.5">
+          <IconBarbell size={14} /> Scheibenrechner
           {activeWarmupSet && (
-            <span className="ml-2 text-xs bg-amber-700/40 text-amber-300 px-1.5 py-0.5 rounded-full">
+            <span className="ml-1 text-xs bg-amber-700/40 text-amber-300 px-1.5 py-0.5 rounded-full">
               {activeWarmupSet.description} · {activeWarmupSet.weight} kg
             </span>
           )}
         </span>
-        <span>{showPlates ? '▲' : '▼'}</span>
+        {showPlates ? <IconChevronUp size={13} /> : <IconChevronDown size={13} />}
       </button>
 
       {showPlates && displayPlateData && (
@@ -373,9 +317,9 @@ export default function WorkoutCard({
               ? (
                 <button
                   onClick={handleConfirmRIR}
-                  className="w-8 h-8 rounded-lg bg-green-600 text-white text-sm font-bold active:scale-90 transition-all flex items-center justify-center flex-shrink-0"
+                  className="w-8 h-8 rounded-lg bg-green-600 text-white active:scale-90 transition-all flex items-center justify-center flex-shrink-0"
                 >
-                  ✓
+                  <IconCheck size={15} />
                 </button>
               ) : null
           }
@@ -385,7 +329,7 @@ export default function WorkoutCard({
       {/* Notiz */}
       <button onClick={() => setShowNotes(p => !p)}
         className="text-xs text-slate-500 mt-2 flex items-center gap-1 hover:text-slate-300">
-        <span>{showNotes ? '▲' : '▼'}</span> Notiz
+        {showNotes ? <IconChevronUp size={11} /> : <IconChevronDown size={11} />} Notiz
       </button>
       {showNotes && (
         <textarea

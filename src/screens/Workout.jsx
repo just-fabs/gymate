@@ -3,15 +3,19 @@ import { db } from '../db/database'
 import { useLiveQuery } from 'dexie-react-hooks'
 import WorkoutCard from '../components/WorkoutCard'
 import CardioWarmup from '../components/CardioWarmup'
-import PauseTimer from '../components/PauseTimer'
-import StickyBar from '../components/StickyBar'
+import SetDashboard from '../components/SetDashboard'
+import WorkoutSummary from '../components/WorkoutSummary'
 import { completeWorkout, skipWorkout, forceCompleteWorkout, findActiveLog } from '../logic/autoregulation'
 import { calcWarmupSets } from '../logic/warmup'
+import { calcPlatesPerSide } from '../logic/plateCalculator'
+import {
+  IconDots, IconPlay, IconPause, IconSkip, IconStop, IconTrash, IconCheck, IconInfo
+} from '../components/Icons'
 
 const DAY_NAMES = { 1: 'Tag A', 2: 'Tag B', 3: 'Tag C' }
 const WARMUP_COUNT = 5
 
-function computeCurrentSet(activeCardId, log, exercises, warmupCheckedMap, warmupSetsMap) {
+function computeCurrentSet(activeCardId, log, exercises, warmupCheckedMap, warmupSetsMap, barbellConfig) {
   if (!activeCardId || !log || !exercises) return null
   const exLog = log.exercises.find(e => e.exerciseId === activeCardId)
   const exercise = exercises[activeCardId]
@@ -32,6 +36,8 @@ function computeCurrentSet(activeCardId, log, exercises, warmupCheckedMap, warmu
         reps: ws.reps,
         isWarmup: true,
         warmupIdx: nextIdx,
+        plates: ws.plates,
+        type: exercise.type,
       }
     }
   }
@@ -45,10 +51,24 @@ function computeCurrentSet(activeCardId, log, exercises, warmupCheckedMap, warmu
       weight: exLog.weight,
       reps: exercise.repsPerSet,
       isWarmup: false,
+      plates: calcPlatesPerSide(exLog.weight, barbellConfig.barbellWeight, barbellConfig.plateCounts),
+      type: exercise.type,
     }
   }
 
   return null // Alle Sätze erledigt, RIR noch ausstehend
+}
+
+function MenuItem({ icon, label, danger, onClick }) {
+  return (
+    <button
+      onClick={onClick}
+      className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 text-sm text-left transition-colors
+        ${danger ? 'text-red-400 hover:bg-red-900/20' : 'text-slate-200 hover:bg-surface-3'}`}
+    >
+      {icon}{label}
+    </button>
+  )
 }
 
 export default function Workout({ onNavigate }) {
@@ -60,6 +80,7 @@ export default function Workout({ onNavigate }) {
   const [skipped, setSkipped]         = useState(false)
   const [aborted, setAborted]         = useState(false)
   const [noActiveLog, setNoActiveLog] = useState(false)
+  const [showMenu, setShowMenu]                 = useState(false)
   const [showSkipConfirm, setShowSkipConfirm]   = useState(false)
   const [showForceConfirm, setShowForceConfirm] = useState(false)
   const [showAbortConfirm, setShowAbortConfirm] = useState(false)
@@ -231,6 +252,25 @@ export default function Workout({ onNavigate }) {
     })
   }, [log?.id, exercises, barbellConfig])
 
+  // Sobald der erste Arbeitssatz einer Übung eingetragen ist, gelten die
+  // Aufwärmsätze als erledigt — egal ob über Satzführung oder Stepper.
+  useEffect(() => {
+    if (!log) return
+    setWarmupCheckedMap(prev => {
+      let changed = false
+      const next = { ...prev }
+      for (const exLog of log.exercises) {
+        if ((exLog.setsCompleted ?? 0) < 1) continue
+        const cur = next[exLog.exerciseId]
+        if (!cur || cur.some(v => !v)) {
+          next[exLog.exerciseId] = Array(WARMUP_COUNT).fill(true)
+          changed = true
+        }
+      }
+      return changed ? next : prev
+    })
+  }, [log])
+
   // Erste unerledigte Übung als aktiv setzen
   useEffect(() => {
     if (log && !activeCardId) {
@@ -259,13 +299,13 @@ export default function Workout({ onNavigate }) {
   }, [allDone, logId])
 
   const currentSet = useMemo(
-    () => computeCurrentSet(activeCardId, log, exercises, warmupCheckedMap, warmupSetsMap),
-    [activeCardId, log, exercises, warmupCheckedMap, warmupSetsMap]
+    () => computeCurrentSet(activeCardId, log, exercises, warmupCheckedMap, warmupSetsMap, barbellConfig),
+    [activeCardId, log, exercises, warmupCheckedMap, warmupSetsMap, barbellConfig]
   )
 
-  // StickyBar auto-aufklappen wenn alle Sätze erledigt aber RIR fehlt
+  // Dashboard auto-aufklappen wenn RIR-Eingabe ansteht oder alles fertig ist
   useEffect(() => {
-    if (currentSet === null && barMinimized && !allDone) setBarMinimized(false)
+    if (currentSet === null && barMinimized) setBarMinimized(false)
   }, [currentSet])
 
   function handleWarmupCheck(exerciseId, idx) {
@@ -333,7 +373,6 @@ export default function Workout({ onNavigate }) {
       const freq = (await db.appState.get('frequency'))?.value ?? 3
       await completeWorkout(logId, freq)
       setDone(true)
-      setTimeout(() => onNavigate('dashboard'), 2000)
     } catch (e) { console.error(e) }
     finally { setCompleting(false) }
   }
@@ -352,7 +391,6 @@ export default function Workout({ onNavigate }) {
       const freq = (await db.appState.get('frequency'))?.value ?? 3
       await forceCompleteWorkout(logId, freq)
       setDone(true)
-      setTimeout(() => onNavigate('dashboard'), 2000)
     } catch (e) { console.error(e) }
     finally { setCompleting(false) }
   }
@@ -432,22 +470,14 @@ export default function Workout({ onNavigate }) {
     finally { setCompleting(false) }
   }
 
-  if (done) {
-    return (
-      <div className="screen items-center justify-center">
-        <div className="text-center px-8">
-          <div className="text-6xl mb-4">🎉</div>
-          <h2 className="text-2xl font-bold text-white mb-2">Einheit abgeschlossen!</h2>
-          <p className="text-slate-400">Training Maxes wurden angepasst.</p>
-        </div>
-      </div>
-    )
+  if (done && logId) {
+    return <WorkoutSummary logId={logId} onDone={() => onNavigate('dashboard')} />
   }
   if (skipped) {
     return (
       <div className="screen items-center justify-center">
         <div className="text-center px-8">
-          <div className="text-6xl mb-4">⏭</div>
+          <div className="text-slate-400 mb-4 flex justify-center"><IconSkip size={48} /></div>
           <h2 className="text-2xl font-bold text-white mb-2">Training übersprungen</h2>
           <p className="text-slate-400">Weiter zum nächsten Tag.</p>
         </div>
@@ -458,7 +488,7 @@ export default function Workout({ onNavigate }) {
     return (
       <div className="screen items-center justify-center">
         <div className="text-center px-8">
-          <div className="text-6xl mb-4">🛑</div>
+          <div className="text-red-400 mb-4 flex justify-center"><IconStop size={48} /></div>
           <h2 className="text-2xl font-bold text-white mb-2">Training beendet</h2>
           <p className="text-slate-400">Die aktive Einheit wurde verworfen.</p>
         </div>
@@ -469,7 +499,7 @@ export default function Workout({ onNavigate }) {
     return (
       <div className="screen items-center justify-center">
         <div className="text-center px-8">
-          <div className="text-6xl mb-4">⏸</div>
+          <div className="text-indigo-300 mb-4 flex justify-center"><IconPause size={48} /></div>
           <h2 className="text-2xl font-bold text-white mb-2">Training pausiert</h2>
           <p className="text-slate-400">Du kannst die Einheit später fortsetzen.</p>
         </div>
@@ -480,7 +510,7 @@ export default function Workout({ onNavigate }) {
     return (
       <div className="screen items-center justify-center">
         <div className="text-center px-8">
-          <div className="text-5xl mb-3">ℹ️</div>
+          <div className="text-slate-400 mb-3 flex justify-center"><IconInfo size={40} /></div>
           <h2 className="text-xl font-bold text-white mb-2">Kein aktives Training</h2>
           <p className="text-slate-400">Du wirst zum Dashboard weitergeleitet.</p>
         </div>
@@ -490,33 +520,121 @@ export default function Workout({ onNavigate }) {
 
   return (
     <div className="screen">
-      <div className="px-4 pt-4 pb-2 flex justify-between items-center">
+      <div className="px-4 pt-4 pb-2 flex justify-between items-start">
         <div>
           <h1 className="text-xl font-bold text-white">Woche {week} — {DAY_NAMES[day]}</h1>
           <p className="text-xs text-slate-500">{filledCount}/{totalCount} Übungen eingetragen</p>
-        </div>
-        <div className="flex flex-col items-end gap-0.5">
-          <div className="text-xs text-slate-500">{log?.date}</div>
-          {elapsedSecs > 0 && (
-            <div className="text-sm font-mono text-primary">⏱ {formatElapsed(elapsedSecs)}</div>
-          )}
           {prevDuration !== null && (
-            <div className="text-xs text-slate-600">Letzte Zeit: {formatElapsed(prevDuration)}</div>
+            <p className="text-xs text-slate-600">Letzte Zeit: {formatElapsed(prevDuration)}</p>
           )}
-          <button
-            onClick={isWorkoutPaused ? handleResumeWorkout : handlePauseWorkout}
-            disabled={completing}
-            className={`mt-1 px-2 py-1 rounded-lg text-xs font-semibold transition-all
-              ${isWorkoutPaused ? 'bg-green-700 text-white' : 'bg-surface-3 text-slate-300'}`}
-          >
-            {isWorkoutPaused ? '▶ Resume' : '⏸ Pause'}
-          </button>
+        </div>
+        <div className="flex items-center gap-2">
+          {elapsedSecs > 0 && (
+            <span className="text-sm font-mono text-primary">{formatElapsed(elapsedSecs)}</span>
+          )}
+          <div className="relative">
+            <button
+              onClick={() => setShowMenu(m => !m)}
+              className="p-2 rounded-xl bg-surface-3 text-slate-300 active:scale-95 transition-all"
+              title="Menü"
+            >
+              <IconDots size={16} />
+            </button>
+            {showMenu && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setShowMenu(false)} />
+                <div className="absolute right-0 top-11 z-50 w-56 bg-surface-2 border border-white/10 rounded-xl shadow-xl overflow-hidden">
+                  <MenuItem
+                    icon={isWorkoutPaused ? <IconPlay size={14} /> : <IconPause size={14} />}
+                    label={isWorkoutPaused ? 'Fortsetzen' : 'Pausieren'}
+                    onClick={() => { setShowMenu(false); isWorkoutPaused ? handleResumeWorkout() : handlePauseWorkout() }}
+                  />
+                  <MenuItem
+                    icon={<IconPause size={14} />}
+                    label="Später fortsetzen"
+                    onClick={() => { setShowMenu(false); handlePauseAndLeave() }}
+                  />
+                  {!allDone && (
+                    <MenuItem
+                      icon={<IconCheck size={14} />}
+                      label="Als erledigt abhaken"
+                      onClick={() => { setShowMenu(false); setShowForceConfirm(true) }}
+                    />
+                  )}
+                  <MenuItem
+                    icon={<IconSkip size={14} />}
+                    label="Tag überspringen"
+                    onClick={() => { setShowMenu(false); setShowSkipConfirm(true) }}
+                  />
+                  <MenuItem
+                    icon={<IconTrash size={14} />}
+                    label="Training verwerfen"
+                    danger
+                    onClick={() => { setShowMenu(false); setShowAbortConfirm(true) }}
+                  />
+                </div>
+              </>
+            )}
+          </div>
         </div>
       </div>
 
       {isWorkoutPaused && (
-        <div className="mx-4 mb-2 px-3 py-2 rounded-xl bg-indigo-900/30 border border-indigo-700/30 text-xs text-indigo-200">
-          Workout pausiert. Mit Resume im Header weitermachen.
+        <div className="mx-4 mb-2 px-3 py-2 rounded-xl bg-indigo-900/30 border border-indigo-700/30 flex items-center justify-between">
+          <span className="text-xs text-indigo-200">Workout pausiert</span>
+          <button
+            onClick={handleResumeWorkout}
+            disabled={completing}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-green-700 text-white text-xs font-semibold active:scale-95 transition-all"
+          >
+            <IconPlay size={11} /> Fortsetzen
+          </button>
+        </div>
+      )}
+
+      {showForceConfirm && (
+        <div className="mx-4 mb-2 card border border-amber-800/50">
+          <p className="text-sm text-amber-300 mb-3">
+            Einheit als erledigt markieren? Nicht ausgefüllte Übungen werden für die Autoregulation übersprungen.
+          </p>
+          <div className="flex gap-2">
+            <button className="flex-1 py-2 rounded-xl bg-surface-3 text-slate-300 text-sm"
+              onClick={() => setShowForceConfirm(false)}>Abbrechen</button>
+            <button className="flex-1 py-2 rounded-xl bg-amber-700 text-white text-sm font-semibold"
+              onClick={handleForceComplete} disabled={completing}>
+              {completing ? '...' : 'Abhaken'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {showSkipConfirm && (
+        <div className="mx-4 mb-2 card border border-red-900/50">
+          <p className="text-sm text-slate-300 mb-3">
+            Tag überspringen? Woche/Tag rückt vor – ohne TM-Anpassung.
+          </p>
+          <div className="flex gap-2">
+            <button className="flex-1 py-2 rounded-xl bg-surface-3 text-slate-300 text-sm"
+              onClick={() => setShowSkipConfirm(false)}>Abbrechen</button>
+            <button className="flex-1 py-2 rounded-xl bg-red-800 text-white text-sm font-semibold"
+              onClick={handleSkip}>Überspringen</button>
+          </div>
+        </div>
+      )}
+
+      {showAbortConfirm && (
+        <div className="mx-4 mb-2 card border border-red-900/50">
+          <p className="text-sm text-slate-300 mb-3">
+            Training endgültig verwerfen? Alle Eingaben dieser Einheit gehen verloren.
+          </p>
+          <div className="flex gap-2">
+            <button className="flex-1 py-2 rounded-xl bg-surface-3 text-slate-300 text-sm"
+              onClick={() => setShowAbortConfirm(false)}>Abbrechen</button>
+            <button className="flex-1 py-2 rounded-xl bg-red-800 text-white text-sm font-semibold"
+              onClick={handleAbortWorkout} disabled={completing}>
+              {completing ? '...' : 'Verwerfen'}
+            </button>
+          </div>
         </div>
       )}
 
@@ -529,27 +647,24 @@ export default function Workout({ onNavigate }) {
         </div>
       )}
 
-      <PauseTimer
-        remaining={pauseRemaining}
-        total={pauseTotal}
-        running={pauseRunning}
-        onStart={startPauseTimer}
-        onReset={resetPauseTimer}
-        presets={[pauseDurations.main, pauseDurations.variation, pauseDurations.accessory]}
-      />
-
-      {/* Fixierte Satzführungs-Leiste */}
+      {/* Festes Satz-Dashboard */}
       {log && exercises && (
-        <StickyBar
+        <SetDashboard
           currentSet={currentSet}
+          allDone={allDone}
+          completing={completing}
           isMinimized={barMinimized}
           onToggle={() => setBarMinimized(p => !p)}
           onSetDone={handleSatzErledigt}
           onSkip={handleSkipWarmup}
+          onComplete={handleComplete}
           pauseRemaining={pauseRemaining}
           pauseTotal={pauseTotal}
           pauseRunning={pauseRunning}
+          onPauseStart={startPauseTimer}
           onPauseReset={resetPauseTimer}
+          pausePresets={[pauseDurations.main, pauseDurations.variation, pauseDurations.accessory]}
+          barbellWeight={barbellConfig.barbellWeight}
         />
       )}
 
@@ -575,81 +690,12 @@ export default function Workout({ onNavigate }) {
               />
             ))}
 
-            <div className="mt-2 space-y-2 pb-4">
-              {allDone && (
-                <button className="btn-primary bg-green-600 hover:bg-green-700"
-                  onClick={handleComplete} disabled={completing}>
-                  {completing ? 'Wird gespeichert...' : '✓ Einheit abschließen'}
-                </button>
-              )}
-
-              {!allDone && (
-                !showForceConfirm ? (
-                  <button className="btn-secondary w-full py-3 text-center"
-                    onClick={() => setShowForceConfirm(true)}>
-                    ☑ Als erledigt abhaken
-                  </button>
-                ) : (
-                  <div className="card border border-amber-800/50">
-                    <p className="text-sm text-amber-300 mb-3">
-                      Einheit als erledigt markieren? Nicht ausgefüllte Übungen werden für die Autoregulation übersprungen.
-                    </p>
-                    <div className="flex gap-2">
-                      <button className="flex-1 py-2 rounded-xl bg-surface-3 text-slate-300 text-sm"
-                        onClick={() => setShowForceConfirm(false)}>Abbrechen</button>
-                      <button className="flex-1 py-2 rounded-xl bg-amber-700 text-white text-sm font-semibold"
-                        onClick={handleForceComplete} disabled={completing}>
-                        {completing ? '...' : 'Abhaken'}
-                      </button>
-                    </div>
-                  </div>
-                )
-              )}
-
-              {!showSkipConfirm ? (
-                <button className="w-full py-2 text-slate-500 text-sm hover:text-slate-300 transition-colors"
-                  onClick={() => setShowSkipConfirm(true)}>
-                  ⏭ Training überspringen
-                </button>
-              ) : (
-                <div className="card border border-red-900/50">
-                  <p className="text-sm text-slate-300 mb-3">
-                    Tag überspringen? Woche/Tag rückt vor – ohne TM-Anpassung.
-                  </p>
-                  <div className="flex gap-2">
-                    <button className="flex-1 py-2 rounded-xl bg-surface-3 text-slate-300 text-sm"
-                      onClick={() => setShowSkipConfirm(false)}>Abbrechen</button>
-                    <button className="flex-1 py-2 rounded-xl bg-red-800 text-white text-sm font-semibold"
-                      onClick={handleSkip}>Überspringen</button>
-                  </div>
-                </div>
-              )}
-
-              {!showAbortConfirm ? (
-                <button className="w-full py-2 text-slate-600 text-sm hover:text-red-400 transition-colors"
-                  onClick={() => setShowAbortConfirm(true)}>
-                  🛑 Training beenden
-                </button>
-              ) : (
-                <div className="card border border-red-900/50">
-                  <p className="text-sm text-slate-300 mb-3">
-                    Was möchtest du tun? Du kannst das Training pausieren oder endgültig verwerfen.
-                  </p>
-                  <div className="space-y-2">
-                    <button className="w-full py-2 rounded-xl bg-indigo-700 text-white text-sm font-semibold"
-                      onClick={handlePauseAndLeave} disabled={completing}>
-                      {completing ? '...' : '⏸ Später fortsetzen'}
-                    </button>
-                    <button className="w-full py-2 rounded-xl bg-red-800 text-white text-sm font-semibold"
-                      onClick={handleAbortWorkout} disabled={completing}>
-                      {completing ? '...' : '🗑 Endgültig verwerfen'}
-                    </button>
-                    <button className="w-full py-2 rounded-xl bg-surface-3 text-slate-300 text-sm"
-                      onClick={() => setShowAbortConfirm(false)}>Abbrechen</button>
-                  </div>
-                </div>
-              )}
-            </div>
+            {allDone && (
+              <button className="btn-primary bg-green-600 hover:bg-green-700 mt-2 mb-4"
+                onClick={handleComplete} disabled={completing}>
+                {completing ? 'Wird gespeichert...' : 'Einheit abschließen'}
+              </button>
+            )}
           </>
         ) : (
           <div className="flex items-center justify-center h-40">

@@ -20,10 +20,10 @@ This is a **mobile-first PWA** for tracking the Stronger By Science (SBS) Linear
 
 ### Data Layer (`src/db/database.js`)
 
-Dexie.js schema with three tables:
-- `exercises` — lift definitions; 22 exercises seeded. Key fields: `id`, `type` (`main`/`variation`/`accessory`), `trainingMax`, `intensity`, `repsPerSet`, `setGoal`, `lastSetRIRTarget`, `dayAssignment` (array of day numbers), `order`, `rounding`, `muscleGroup` (accessories), `isSwapOption` (accessories)
-- `workoutLogs` — session records. Key fields: `week`, `day`, `date`, `completed`, `startedAt`, `endedAt`, `pausedAt`, `totalPausedMs`, `exercises` (array of per-exercise logs with `exerciseId`, `weight`, `setsCompleted`, `rirOnLastSet`, `manuallyClosed`, `newTrainingMax`)
-- `appState` — key-value store. Keys: `currentWeek`, `currentDay`, `frequency`, `barbellWeight`, `plateCounts`, `deloadSuggestions`, `pauseTimerEnabled`, `pauseTimerDurations`
+Dexie.js schema (v2, adds `[week+day]` compound index) with three tables:
+- `exercises` — lift definitions; 22 exercises seeded. Key fields: `id`, `type` (`main`/`variation`/`accessory`), `trainingMax`, `intensity`, `repsPerSet`, `setGoal`, `lastSetRIRTarget`, `dayAssignment` (array of day numbers), `order`, `rounding`, `muscleGroup` + `isSwapOption` (accessories), `swapGroup` (main/variation lift families: `squat`/`bench`/`deadlift`/`press`/`pull`)
+- `workoutLogs` — session records. Key fields: `week`, `day`, `date`, `completed`, `startedAt`, `endedAt`, `pausedAt`, `totalPausedMs`, `exercises` (array of per-exercise logs with `exerciseId`, `weight`, `setsCompleted`, `rirOnLastSet`, `manuallyClosed`, `prevTrainingMax`, `newTrainingMax`)
+- `appState` — key-value store. Keys: `currentWeek`, `currentDay`, `frequency`, `barbellWeight`, `plateCounts`, `deloadSuggestions`, `pauseTimerEnabled`, `pauseTimerDurations`, `lastSelections` (per-day exercise swap choices)
 
 `calcWeight(trainingMax, intensity, rounding)` computes working weight from TM × intensity, rounded to nearest `rounding` increment.
 
@@ -33,31 +33,38 @@ Reactive DB access throughout uses `useLiveQuery` from `dexie-react-hooks`.
 
 ### Business Logic (`src/logic/`)
 
-- **`autoregulation.js`** — Core session lifecycle. `calculateNewTrainingMax()` adjusts TM per the SBS algorithm (see table below); accessories never decrease TM. `completeWorkout()` updates TMs, marks log complete, and advances week/day. Also exports: `getOrCreateActiveLog`, `createActiveLogWithSelections`, `findActiveLog`, `skipWorkout`, `forceCompleteWorkout`, `checkDeloadSuggestions`, `applyDeload`.
+- **`autoregulation.js`** — Core session lifecycle. `calculateNewTrainingMax()` adjusts TM per the SBS algorithm (see table below); accessories never decrease TM. `completeWorkout()` updates TMs (storing `prevTrainingMax`/`newTrainingMax` on each exercise log), marks log complete, and advances week/day. `getSwapCandidates()`/`getDaySlots()` power the exercise-swap system; `createActiveLogWithSelections(week, day, selections)` takes a map of slot-exercise-id → chosen-exercise-id. Also exports: `findActiveLog`, `skipWorkout`, `forceCompleteWorkout`, `checkDeloadSuggestions`, `applyDeload`.
 - **`warmup.js`** — Generates 5 warm-up sets (bar only → 50% → 80% → 90% → 110% of working weight) with plate calculations per set.
 - **`plateCalculator.js`** — Greedy algorithm distributing weight across available plates per side. Exports `PLATE_SIZES`, `PLATE_COLORS`, `DEFAULT_PLATE_COUNTS`, `calcPlatesPerSide`, `platesToList`.
+- **`e1rm.js`** — Estimated 1RM (Epley incl. RIR). `sessionE1RM()` per log entry, `collectPRs()` finds new records in a session, `countPRs()` totals record events, `strengthGainPct()` averages main-lift e1RM growth for the summary screen.
 
 ### Navigation & Screens
 
-`App.jsx` manages screen state via a `screen` string. `BottomNav.jsx` drives the 5-tab layout. Navigation between screens passes `onNavigate` callback.
+`App.jsx` manages screen state via a `screen` string. `BottomNav.jsx` drives the 4-tab layout (Start, Training, Fortschritt, Einstellungen). Navigation between screens passes `onNavigate` callback.
 
 Screens in `src/screens/`:
-- `Dashboard` — workout preview, accessory selection (per muscle-group swap slots), deload banner, start/continue button
-- `Workout` — active session; manages workout timer, pause/resume, PauseTimer, StickyBar, per-exercise WorkoutCards
-- `Verlauf` — history of completed sessions
-- `Fortschritt` — progress charts
+- `Dashboard` — workout preview, one-tap start (remembers last exercise selection via `lastSelections`), collapsed "Übungen anpassen" swap section, deload banner
+- `Workout` — active session; workout timer, ⋯-menu (pause/resume, leave, force-complete, skip, discard), SetDashboard, per-exercise WorkoutCards. On completion renders `WorkoutSummary`.
+- `Fortschritt` — merged history + progress: stats (sessions, PRs), `HistoryView` (calendar/list), lift charts, RIR overview
 - `Einstellungen` — settings: frequency, barbell/plates config, pause timer durations, TM editing, JSON export/import, reset
 
 ### Key Components (`src/components/`)
 
-- **`WorkoutCard.jsx`** — Main per-exercise interaction: sets/RIR steppers, expandable warm-up tracker with checkboxes, barbell plate visualizer, manual-close button (flags `manuallyClosed` in log), notes field. Collapsed view when not active.
-- **`StickyBar.jsx`** — Pinned bar at top of workout screen showing the next set to perform ("Satz erledigt" button). Auto-expands when RIR entry is needed. Mirrors pause timer state from Workout.jsx.
-- **`PauseTimer.jsx`** — Controlled component; all state lives in `Workout.jsx` (lifted up). Triggers vibration on completion. Presets are the three `pauseDurations` values.
-- **`CardioWarmup.jsx`** — Static cardio warm-up reminder shown at top of exercise list.
+- **`Icons.jsx`** — inline SVG icon set (no emoji in UI).
+- **`SetDashboard.jsx`** — fixed panel at top of workout screen: current set, `BarbellView` plate visualization, "Satz erledigt" button, compact pause timer with presets (vibrates on completion). Auto-expands when RIR entry is pending; shows complete button when all exercises are logged.
+- **`BarbellView.jsx`** — barbell plate visualization, shared by SetDashboard and WorkoutCard.
+- **`WorkoutCard.jsx`** — Per-exercise detail: sets/RIR steppers, warm-up tracker, plate calculator, manual-close, notes. Compact status row when not active.
+- **`WorkoutSummary.jsx`** — post-workout screen: TM changes per exercise, e1RM record badges, strength gain since first session.
+- **`HistoryView.jsx`** — completed-session history as month calendar (day badges A/B/C) or list, with detail + delete.
+- **`CardioWarmup.jsx`** — cardio warm-up timer shown at top of exercise list.
 
-### Accessory Exercise System
+### Exercise Swap System
 
-Each accessory has a `muscleGroup` (e.g. `triceps`, `biceps`, `core`). Some are marked `isSwapOption: true` — these don't appear as fixed slots but are selectable alternatives. On the Dashboard, users pick one accessory per slot before starting; `createActiveLogWithSelections()` resolves the selection into the log.
+Every exercise is swappable before starting a session. Accessories swap within their `muscleGroup`; main/variation lifts swap within their `swapGroup` lift family. Swapped-in exercises use their own TM/intensity/rep scheme but keep the slot's position. The Dashboard persists choices per day in `appState['lastSelections']` so starting is one tap.
+
+### Warm-up Auto-Completion
+
+Warm-up checkboxes live only in Workout.jsx state (never persisted, never in stats). As soon as an exercise has ≥1 working set logged, all its warm-up sets are auto-marked done so the set guidance and RIR flow can't get stuck.
 
 ### Workout Pause/Resume
 
@@ -86,4 +93,4 @@ CSS utility classes defined in `src/index.css` (used everywhere): `.screen`, `.s
 
 ### PWA Setup
 
-Service Worker registered in `src/main.jsx` loading `/sw.js`. Manifest at `public/manifest.json`. To install as Android PWA: build → host `dist/` → open in Chrome → "Add to Home screen".
+Service Worker registered in `src/main.jsx` loading `/sw.js`. Caching strategy: **network-first for navigations** (deploys arrive immediately, offline falls back to cached shell), cache-first only for hashed `/assets/` files and shell files. When changing the SW, bump `CACHE_NAME`. Manifest at `public/manifest.json`. To install as Android PWA: build → host `dist/` → open in Chrome → "Add to Home screen".

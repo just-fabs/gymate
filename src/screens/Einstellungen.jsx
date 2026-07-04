@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { db } from '../db/database'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { PLATE_SIZES, PLATE_COLORS, DEFAULT_PLATE_COUNTS } from '../logic/plateCalculator'
+import { IconCheck, IconAlert, IconDownload, IconUpload } from '../components/Icons'
 
 function TMInput({ exercise, onUpdate }) {
   const [val, setVal] = useState(exercise.trainingMax)
@@ -191,7 +192,9 @@ export default function Einstellungen() {
         <div className="flex justify-between items-center mb-4">
           <h1 className="text-xl font-bold text-white">Einstellungen</h1>
           {saved && (
-            <span className="text-green-400 text-sm animate-pulse">✓ Gespeichert</span>
+            <span className="text-green-400 text-sm animate-pulse flex items-center gap-1">
+              <IconCheck size={13} /> Gespeichert
+            </span>
           )}
         </div>
 
@@ -216,7 +219,7 @@ export default function Einstellungen() {
 
         {/* ─── Hantelscheibenrechner ─── */}
         <div className="card mb-3">
-          <h2 className="text-sm font-semibold text-slate-300 mb-1">🏋️ Hantelscheibenrechner</h2>
+          <h2 className="text-sm font-semibold text-slate-300 mb-1">Hantelscheibenrechner</h2>
           <p className="text-xs text-slate-500 mb-3">
             Anzahl in Schritten von 2 (je Seite eine). Stangengewicht gilt für alle Übungen.
           </p>
@@ -253,7 +256,7 @@ export default function Einstellungen() {
 
         {/* Pausentimer */}
         <div className="card mb-3">
-          <h2 className="text-sm font-semibold text-slate-300 mb-3">⏸ Pausentimer</h2>
+          <h2 className="text-sm font-semibold text-slate-300 mb-3">Pausentimer</h2>
 
           {/* Toggle */}
           <div className="flex items-center justify-between mb-3">
@@ -326,13 +329,13 @@ export default function Einstellungen() {
         <div className="card mb-3">
           <h2 className="text-sm font-semibold text-slate-300 mb-3">Datensicherung</h2>
           <div className="space-y-2">
-            <button className="btn-primary" onClick={exportData}>
-              ⬇ Backup exportieren (JSON)
+            <button className="btn-primary flex items-center justify-center gap-2" onClick={exportData}>
+              <IconDownload size={15} /> Backup exportieren (JSON)
             </button>
             <label className="block">
               <input type="file" accept=".json" className="hidden" onChange={importData} />
-              <div className="btn-secondary text-center cursor-pointer py-3">
-                ⬆ Backup importieren (JSON)
+              <div className="btn-secondary text-center cursor-pointer py-3 flex items-center justify-center gap-2">
+                <IconUpload size={15} /> Backup importieren (JSON)
               </div>
             </label>
           </div>
@@ -340,7 +343,7 @@ export default function Einstellungen() {
 
         {/* Danger Zone */}
         <div className="card border border-red-900/50 mb-3">
-          <h2 className="text-sm font-semibold text-red-400 mb-3">⚠ Danger Zone</h2>
+          <h2 className="text-sm font-semibold text-red-400 mb-3 flex items-center gap-2"><IconAlert size={15} /> Gefahrenzone</h2>
           <button
             className="w-full py-3 bg-red-900/30 text-red-400 rounded-xl font-semibold
                        active:bg-red-900/50 transition-all"

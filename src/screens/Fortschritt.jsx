@@ -6,6 +6,9 @@ import {
   CategoryScale, Tooltip, Legend, Filler
 } from 'chart.js'
 import { Line } from 'react-chartjs-2'
+import HistoryView from '../components/HistoryView'
+import { calcE1RM, sessionE1RM, countPRs } from '../logic/e1rm'
+import { IconStar } from '../components/Icons'
 
 ChartJS.register(LineElement, PointElement, LinearScale, CategoryScale, Tooltip, Legend, Filler)
 
@@ -21,10 +24,6 @@ const CHART_MODES = [
   { key: 'tm',     label: 'Training Max' },
   { key: 'e1rm',   label: 'Est. 1RM' },
 ]
-
-function epley1RM(weight, reps) {
-  return Math.round(weight * (1 + reps / 30) * 10) / 10
-}
 
 export default function Fortschritt() {
   const [selectedLift, setSelectedLift] = useState('squat')
@@ -55,7 +54,7 @@ export default function Fortschritt() {
         } else if (chartMode === 'tm') {
           value = el.newTrainingMax ?? null
         } else {
-          value = epley1RM(el.weight, el.repsPerSet)
+          value = sessionE1RM(el) ?? calcE1RM(el.weight, el.repsPerSet)
         }
         if (value === null) return null
         return { week: log.week, day: log.day, value, date: log.date }
@@ -122,9 +121,12 @@ export default function Fortschritt() {
       ...lift,
       weight,
       tm:   Math.round(ex.trainingMax * 10) / 10,
-      e1rm: epley1RM(weight, ex.repsPerSet),
+      e1rm: calcE1RM(weight, ex.repsPerSet),
     }
   })
+
+  const totalSessions = logs?.length ?? 0
+  const totalPRs = logs ? countPRs(logs) : 0
 
   const selectedLiftData = MAIN_LIFTS.find(l => l.id === selectedLift)
   const chartTitle = `${selectedLiftData?.label} — ${
@@ -137,12 +139,29 @@ export default function Fortschritt() {
       <div className="screen-content">
         <h1 className="text-xl font-bold text-white mb-4">Fortschritt</h1>
 
+        {/* Kennzahlen */}
+        <div className="grid grid-cols-2 gap-3 mb-3">
+          <div className="card text-center mb-0">
+            <div className="label-sm">Einheiten gesamt</div>
+            <div className="value-lg">{totalSessions}</div>
+          </div>
+          <div className="card text-center mb-0">
+            <div className="label-sm">Rekorde</div>
+            <div className="value-lg text-amber-400 flex items-center justify-center gap-1.5">
+              <IconStar size={18} /> {totalPRs}
+            </div>
+          </div>
+        </div>
+
+        {/* Historie: Kalender / Liste */}
+        <HistoryView />
+
         {/* Aktuelle TMs */}
         <div className="grid grid-cols-2 gap-2 mb-4">
           {currentWeights.map(lift => (
             <div
               key={lift.id}
-              className={`card cursor-pointer transition-all border-2
+              className={`card cursor-pointer transition-all border-2 mb-0
                 ${selectedLift === lift.id
                   ? 'border-primary shadow-[0_0_12px_rgba(99,102,241,0.3)]'
                   : 'border-transparent'}`}

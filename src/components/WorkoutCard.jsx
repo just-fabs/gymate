@@ -84,7 +84,7 @@ function plateWidth(size) {
 }
 
 // ─── Aufwärmsatz-Reihe ────────────────────────────────────────────────────────
-function WarmupRow({ set, checked, onCheck, barbellWeight }) {
+function WarmupRow({ set, checked = false, onCheck, barbellWeight }) {
   const [showPlates, setShowPlates] = useState(false)
   return (
     <div className={`rounded-xl border transition-all ${checked ? 'border-green-700/40 bg-green-900/10' : 'border-white/5 bg-surface-2'}`}>
@@ -181,12 +181,7 @@ export default function WorkoutCard({
   }
 
   async function handleManualClose() {
-    const log = await db.workoutLogs.get(logId)
-    const updated = log.exercises.map(e =>
-      e.exerciseId === exerciseLog.exerciseId ? { ...e, manuallyClosed: true } : e
-    )
-    await db.workoutLogs.update(logId, { exercises: updated })
-    onUpdate()
+    await updateField('manuallyClosed', true)
     onConfirmRIR?.()
   }
 
@@ -326,7 +321,6 @@ export default function WorkoutCard({
                   <WarmupRow
                     key={i}
                     set={set}
-                    checked={false}
                     onCheck={() => onWarmupCheck(i)}
                     barbellWeight={barbellWeight}
                   />

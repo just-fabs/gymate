@@ -35,9 +35,8 @@ export async function findActiveLog(week, day) {
  * Exakt gemäß SBS-Spezifikation.
  */
 export function calculateNewTrainingMax(exercise, log) {
-  // Accessories: +1,25 wenn RIR ≥ 2, sonst halten — nie absenken
   if (exercise.type === 'accessory') {
-    if (log.rirOnLastSet >= 2) return exercise.trainingMax + 1.25
+    if (log.rirOnLastSet >= log.lastSetRIRTarget) return exercise.trainingMax + 1.25
     return exercise.trainingMax
   }
 

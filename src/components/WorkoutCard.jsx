@@ -239,8 +239,8 @@ export default function WorkoutCard({
         </div>
       </div>
 
-      {/* ─── Aufwärmsätze ──────────────────────────────────────────────── */}
-      {warmupDone < checked.length && (
+      {/* ─── Aufwärmsätze (entfallen bei Assistenzübungen) ─────────────── */}
+      {warmupSets && warmupDone < checked.length && (
         <>
           <button
             onClick={() => setShowWarmup(p => !p)}

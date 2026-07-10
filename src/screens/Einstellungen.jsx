@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { db } from '../db/database'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { PLATE_SIZES, PLATE_COLORS, DEFAULT_PLATE_COUNTS } from '../logic/plateCalculator'
+import { calcBMR } from '../logic/calories'
 import { IconCheck, IconAlert, IconDownload, IconUpload } from '../components/Icons'
 
 function TMInput({ exercise, onUpdate }) {
@@ -74,6 +75,7 @@ export default function Einstellungen() {
   const [plateCounts, setPlateCounts]     = useState(DEFAULT_PLATE_COUNTS)
   const [pauseEnabled, setPauseEnabled]   = useState(true)
   const [pauseDurations, setPauseDurations] = useState({ main: 180, variation: 150, accessory: 90 })
+  const [bodyData, setBodyData] = useState({ weightKg: null, age: null, heightCm: null, sex: 'male' })
   const [saved, setSaved] = useState(false)
   const [tick, setTick]   = useState(0)
 
@@ -84,11 +86,13 @@ export default function Einstellungen() {
       const pc = await db.appState.get('plateCounts')
       const pe = await db.appState.get('pauseTimerEnabled')
       const pd = await db.appState.get('pauseTimerDurations')
+      const bd = await db.appState.get('bodyData')
       if (f)  setFrequency(f.value)
       if (bw) setBarbellWeight(bw.value)
       if (pc) setPlateCounts(pc.value)
       if (pe) setPauseEnabled(pe.value)
       if (pd) setPauseDurations(pd.value)
+      if (bd) setBodyData({ sex: 'male', ...bd.value })
     }
     load()
   }, [])
@@ -139,6 +143,22 @@ export default function Einstellungen() {
   async function savePauseDurations() {
     await db.appState.put({ key: 'pauseTimerDurations', value: pauseDurations })
     flash()
+  }
+
+  function updateBodyField(key, rawVal) {
+    const num = parseFloat(rawVal)
+    setBodyData(prev => ({ ...prev, [key]: isNaN(num) || num <= 0 ? null : num }))
+  }
+
+  async function saveBodyData(next = bodyData) {
+    await db.appState.put({ key: 'bodyData', value: next })
+    flash()
+  }
+
+  async function saveSex(sex) {
+    const next = { ...bodyData, sex }
+    setBodyData(next)
+    await saveBodyData(next)
   }
 
   // ─── Export ──────────────────────────────────────────────────────────────
@@ -215,6 +235,64 @@ export default function Einstellungen() {
               </button>
             ))}
           </div>
+        </div>
+
+        {/* Körperdaten */}
+        <div className="card mb-3">
+          <h2 className="text-sm font-semibold text-slate-300 mb-1">Körperdaten</h2>
+          <p className="text-xs text-slate-500 mb-3">
+            Grundlage für die Kalorienschätzung nach jeder Einheit (Grundumsatz nach Mifflin-St-Jeor).
+          </p>
+
+          <div className="space-y-2">
+            {[
+              { key: 'weightKg', label: 'Körpergewicht', unit: 'kg',    step: '0.5' },
+              { key: 'heightCm', label: 'Größe',         unit: 'cm',    step: '1' },
+              { key: 'age',      label: 'Alter',         unit: 'Jahre', step: '1' },
+            ].map(({ key, label, unit, step }) => (
+              <div key={key} className="flex items-center justify-between bg-surface-3 rounded-xl px-3 py-2">
+                <span className="text-sm text-white font-medium">{label}</span>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    value={bodyData[key] ?? ''}
+                    onChange={e => updateBodyField(key, e.target.value)}
+                    onBlur={() => saveBodyData()}
+                    className="w-20 bg-surface-2 text-white text-right px-2 py-1 rounded-lg
+                               border border-white/10 text-sm outline-none focus:border-primary/50"
+                    step={step}
+                    min="0"
+                  />
+                  <span className="text-slate-500 text-sm w-10">{unit}</span>
+                </div>
+              </div>
+            ))}
+
+            <div className="flex items-center justify-between bg-surface-3 rounded-xl px-3 py-2">
+              <span className="text-sm text-white font-medium">Geschlecht</span>
+              <div className="flex gap-1 bg-surface-2 rounded-xl p-1">
+                {[
+                  { value: 'male',   label: 'Männlich' },
+                  { value: 'female', label: 'Weiblich' },
+                ].map(({ value, label }) => (
+                  <button
+                    key={value}
+                    onClick={() => saveSex(value)}
+                    className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all
+                      ${bodyData.sex === value ? 'bg-primary text-white' : 'text-slate-400'}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {calcBMR(bodyData) !== null && (
+            <div className="mt-3 text-xs text-slate-400 bg-surface-3 rounded-xl px-3 py-2">
+              Geschätzter Grundumsatz: <span className="text-white font-semibold">{Math.round(calcBMR(bodyData))} kcal/Tag</span>
+            </div>
+          )}
         </div>
 
         {/* ─── Hantelscheibenrechner ─── */}

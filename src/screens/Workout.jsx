@@ -238,6 +238,8 @@ export default function Workout({ onNavigate }) {
     for (const exLog of log.exercises) {
       const exercise = exercises[exLog.exerciseId]
       if (!exercise) continue
+      // Assistenzübungen brauchen kein separates Aufwärmen — direkt loslegen
+      if (exercise.type === 'accessory') continue
       setsMap[exLog.exerciseId] = calcWarmupSets(exLog.weight, barbellWeight, exercise.rounding ?? 2.5, plateCounts)
       // Bestehende Checkbox-States beibehalten
       checkedMap[exLog.exerciseId] = warmupCheckedMap[exLog.exerciseId] ?? Array(WARMUP_COUNT).fill(false)

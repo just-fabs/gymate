@@ -23,7 +23,7 @@ This is a **mobile-first PWA** for tracking the Stronger By Science (SBS) Linear
 Dexie.js schema (v2, adds `[week+day]` compound index) with three tables:
 - `exercises` — lift definitions; 22 exercises seeded. Key fields: `id`, `type` (`main`/`variation`/`accessory`), `trainingMax`, `intensity`, `repsPerSet`, `setGoal`, `lastSetRIRTarget`, `dayAssignment` (array of day numbers), `order`, `rounding`, `muscleGroup` + `isSwapOption` (accessories), `swapGroup` (main/variation lift families: `squat`/`bench`/`deadlift`/`press`/`pull`)
 - `workoutLogs` — session records. Key fields: `week`, `day`, `date`, `completed`, `startedAt`, `endedAt`, `pausedAt`, `totalPausedMs`, `exercises` (array of per-exercise logs with `exerciseId`, `weight`, `setsCompleted`, `rirOnLastSet`, `manuallyClosed`, `prevTrainingMax`, `newTrainingMax`)
-- `appState` — key-value store. Keys: `currentWeek`, `currentDay`, `frequency`, `barbellWeight`, `plateCounts`, `deloadSuggestions`, `pauseTimerEnabled`, `pauseTimerDurations`, `lastSelections` (per-day exercise swap choices)
+- `appState` — key-value store. Keys: `currentWeek`, `currentDay`, `frequency`, `barbellWeight`, `plateCounts`, `deloadSuggestions`, `pauseTimerEnabled`, `pauseTimerDurations`, `lastSelections` (per-day exercise swap choices), `bodyData` (weightKg/heightCm/age/sex for calorie estimate)
 
 `calcWeight(trainingMax, intensity, rounding)` computes working weight from TM × intensity, rounded to nearest `rounding` increment.
 
@@ -37,6 +37,7 @@ Reactive DB access throughout uses `useLiveQuery` from `dexie-react-hooks`.
 - **`warmup.js`** — Generates 5 warm-up sets (bar only → 50% → 80% → 90% → 110% of working weight) with plate calculations per set.
 - **`plateCalculator.js`** — Greedy algorithm distributing weight across available plates per side. Exports `PLATE_SIZES`, `PLATE_COLORS`, `DEFAULT_PLATE_COUNTS`, `calcPlatesPerSide`, `platesToList`.
 - **`e1rm.js`** — Estimated 1RM (Epley incl. RIR). `sessionE1RM()` per log entry, `collectPRs()` finds new records in a session, `countPRs()` totals record events, `strengthGainPct()` averages main-lift e1RM growth for the summary screen.
+- **`calories.js`** — Calorie estimate per session: `calcBMR()` (Mifflin-St Jeor from `appState['bodyData']`: weightKg/heightCm/age/sex) and `calcWorkoutCalories()` (MET 5.0 × BMR/24 × active hours). Shown only in WorkoutSummary.
 
 ### Navigation & Screens
 
@@ -64,7 +65,7 @@ Every exercise is swappable before starting a session. Accessories swap within t
 
 ### Warm-up Auto-Completion
 
-Warm-up checkboxes live only in Workout.jsx state (never persisted, never in stats). As soon as an exercise has ≥1 working set logged, all its warm-up sets are auto-marked done so the set guidance and RIR flow can't get stuck.
+Warm-up checkboxes live only in Workout.jsx state (never persisted, never in stats). As soon as an exercise has ≥1 working set logged, all its warm-up sets are auto-marked done so the set guidance and RIR flow can't get stuck. Accessory exercises get no warm-up sets at all (no entry in `warmupSetsMap`) — set guidance starts directly with working sets.
 
 ### Workout Pause/Resume
 

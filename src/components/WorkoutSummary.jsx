@@ -2,13 +2,13 @@ import React from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/database'
 import { collectPRs, strengthGainPct } from '../logic/e1rm'
-import { IconTrophy, IconStar, IconTrendUp } from './Icons'
+import { calcWorkoutCalories } from '../logic/calories'
+import { IconTrophy, IconStar, IconTrendUp, IconFlame } from './Icons'
 
-function formatMinutes(log) {
+function activeDurationMs(log) {
   if (!log?.startedAt || !log?.endedAt) return null
   const ms = log.endedAt - log.startedAt - (log.totalPausedMs ?? 0)
-  if (ms <= 0) return null
-  return `${Math.max(1, Math.round(ms / 60000))} min`
+  return ms > 0 ? ms : null
 }
 
 function tmChangePct(exLog) {
@@ -27,6 +27,7 @@ export default function WorkoutSummary({ logId, onDone }) {
     const all = await db.exercises.toArray()
     return all.reduce((acc, e) => { acc[e.id] = e; return acc }, {})
   })
+  const bodyData = useLiveQuery(async () => (await db.appState.get('bodyData'))?.value)
 
   if (!log || !allLogs || !exercises) {
     return (
@@ -38,7 +39,9 @@ export default function WorkoutSummary({ logId, onDone }) {
 
   const prs = collectPRs(allLogs, log)
   const gain = strengthGainPct(allLogs, exercises)
-  const duration = formatMinutes(log)
+  const durationMs = activeDurationMs(log)
+  const duration = durationMs ? `${Math.max(1, Math.round(durationMs / 60000))} min` : null
+  const calories = calcWorkoutCalories(bodyData ?? {}, durationMs)
   const rows = log.exercises.filter(e => e.newTrainingMax != null)
   const skippedCount = log.exercises.length - rows.length
 
@@ -53,6 +56,16 @@ export default function WorkoutSummary({ logId, onDone }) {
           <p className="text-sm text-slate-400">
             Einheit abgeschlossen{duration ? ` · ${duration}` : ''}
           </p>
+          {calories !== null && (
+            <div className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-orange-300 bg-orange-900/25 px-3 py-1.5 rounded-full">
+              <IconFlame size={14} /> ~{calories} kcal verbrannt
+            </div>
+          )}
+          {calories === null && durationMs && (
+            <p className="mt-2 text-xs text-slate-600">
+              Für eine Kalorienschätzung Körperdaten in den Einstellungen ergänzen.
+            </p>
+          )}
         </div>
 
         {rows.map(exLog => {

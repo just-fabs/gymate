@@ -6,10 +6,38 @@ import Fortschritt from './screens/Fortschritt'
 import Einstellungen from './screens/Einstellungen'
 import { IconBarbell } from './components/Icons'
 import { initDB } from './db/database'
+import MovementLoop from './components/MovementLoop'
+
+function PatternDebug() {
+  const patterns = [
+    ['squat', {}], ['squat', { barFront: true }], ['hinge', {}], ['bench', {}],
+    ['press', {}], ['row', {}], ['bentraise', {}], ['pulldown', {}],
+    ['curl', {}], ['pushdown', {}], ['raise', {}], ['facepull', {}],
+    ['crunch', {}], ['legraise', {}],
+  ]
+  return (
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, padding: 12, background: '#0B1220', overflow: 'auto', height: '100%' }}>
+      {patterns.map(([p, extra], i) => (
+        <div key={i} data-pattern={`${p}${extra.barFront ? '-front' : ''}`} style={{ background: '#151D30', borderRadius: 8, padding: 4 }}>
+          <div style={{ color: '#64748B', fontSize: 10, textAlign: 'center' }}>{p}{extra.barFront ? ' (front)' : ''}</div>
+          <div style={{ display: 'flex' }}>
+            <MovementLoop pattern={p} {...extra} frozen={0} width={120} />
+            <MovementLoop pattern={p} {...extra} frozen={1} width={120} />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
 
 export default function App() {
   const [screen, setScreen] = useState('dashboard')
   const [ready, setReady] = useState(false)
+
+  // Temporärer Debug-Harness für Bewegungsmuster (nur im Dev-Build): /?debug=patterns
+  if (import.meta.env.DEV && typeof window !== 'undefined' && window.location.search.includes('debug=patterns')) {
+    return <PatternDebug />
+  }
 
   useEffect(() => {
     initDB().then(() => setReady(true))

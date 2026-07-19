@@ -2,9 +2,11 @@ import React, { useState, useMemo } from 'react'
 import { db } from '../db/database'
 import { calcPlatesPerSide } from '../logic/plateCalculator'
 import BarbellView from './BarbellView'
+import ExerciseGuide from './ExerciseGuide'
+import { getGuide } from '../data/exerciseGuides'
 import {
   IconCheck, IconStop, IconFlame, IconBarbell, IconEdit,
-  IconChevronDown, IconChevronUp, IconChevronRight, IconCircle
+  IconChevronDown, IconChevronUp, IconChevronRight, IconCircle, IconInfo
 } from './Icons'
 
 // ─── Stepper ─────────────────────────────────────────────────────────────────
@@ -81,6 +83,7 @@ export default function WorkoutCard({
   const [showNotes, setShowNotes]     = useState(false)
   const [showPlates, setShowPlates]   = useState(false)
   const [showWarmup, setShowWarmup]   = useState(false)
+  const [showGuide, setShowGuide]     = useState(false)
   const [editingWeight, setEditingWeight] = useState(false)
   const [weightInput, setWeightInput]     = useState('')
 
@@ -181,7 +184,16 @@ export default function WorkoutCard({
       {/* Header */}
       <div className="flex items-start justify-between mb-3">
         <div className="flex-1 min-w-0 mr-2">
-          <h3 className="font-bold text-white text-base leading-tight">{exercise.name}</h3>
+          <h3 className="font-bold text-white text-base leading-tight flex items-center gap-2">
+            {exercise.name}
+            <button
+              onClick={() => setShowGuide(true)}
+              className="text-slate-500 hover:text-indigo-400 active:scale-90 transition-all flex-shrink-0"
+              title="Ausführungsplan"
+            >
+              <IconInfo size={16} />
+            </button>
+          </h3>
           <span className={`${badgeClass} mt-1 inline-block`}>{typeLabel}</span>
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
@@ -349,6 +361,14 @@ export default function WorkoutCard({
           rows={2} placeholder="Optionale Notiz..."
           value={exerciseLog.notes || ''}
           onChange={e => updateField('notes', e.target.value)}
+        />
+      )}
+
+      {showGuide && (
+        <ExerciseGuide
+          exercise={exercise}
+          guide={getGuide(exercise.id)}
+          onClose={() => setShowGuide(false)}
         />
       )}
     </div>

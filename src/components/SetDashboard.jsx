@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react'
 import BarbellView from './BarbellView'
+import DumbbellView from './DumbbellView'
 import { IconCheck, IconSkip, IconChevronDown, IconChevronUp, IconX } from './Icons'
 
 /**
@@ -40,10 +41,13 @@ export default function SetDashboard({
     )
   }
 
+  const dumbbell = currentSet?.equipment === 'dumbbell'
   const showBarbell =
+    !dumbbell &&
     currentSet?.plates &&
     currentSet.type !== 'accessory' &&
     currentSet.plates.perSide >= 0
+  const showDumbbell = dumbbell && currentSet?.type !== 'accessory'
 
   return (
     <div className="bg-surface-2 border-b border-white/10 shadow-md">
@@ -54,7 +58,7 @@ export default function SetDashboard({
               <>
                 <div className="text-xs text-slate-400 truncate leading-tight">{currentSet.exerciseName}</div>
                 <div className="text-base font-bold text-white leading-snug">
-                  {currentSet.setLabel} · {currentSet.weight} kg
+                  {currentSet.setLabel} · {dumbbell ? currentSet.weight / 2 : currentSet.weight} kg{dumbbell ? '/Hantel' : ''}
                   {currentSet.reps ? ` × ${currentSet.reps} Wdh.` : ' – freie Wdh.'}
                 </div>
               </>
@@ -75,12 +79,16 @@ export default function SetDashboard({
         {showBarbell && (
           <BarbellView
             plates={currentSet.plates.plates}
-            barbellWeight={barbellWeight}
+            barbellWeight={currentSet.barWeight ?? barbellWeight}
             perSide={currentSet.plates.perSide}
             possible={currentSet.plates.possible}
             remainder={currentSet.plates.remainder}
             className="bg-surface-3"
           />
+        )}
+
+        {showDumbbell && (
+          <DumbbellView weightPerHand={currentSet.weight / 2} className="bg-surface-3" />
         )}
 
         {currentSet && (

@@ -1,11 +1,13 @@
 import React, { useState, useMemo } from 'react'
 import { db } from '../db/database'
 import { calcPlatesPerSide } from '../logic/plateCalculator'
+import { isDumbbell, effectiveBarWeight } from '../logic/equipment'
 import BarbellView from './BarbellView'
+import DumbbellView from './DumbbellView'
 import ExerciseGuide from './ExerciseGuide'
 import { getGuide } from '../data/exerciseGuides'
 import {
-  IconCheck, IconStop, IconFlame, IconBarbell, IconEdit,
+  IconCheck, IconStop, IconFlame, IconBarbell, IconDumbbell, IconEdit,
   IconChevronDown, IconChevronUp, IconChevronRight, IconCircle, IconInfo
 } from './Icons'
 
@@ -27,8 +29,9 @@ function Stepper({ value, onChange, min = 0, max = 10, label, extra }) {
 }
 
 // ─── Aufwärmsatz-Reihe ────────────────────────────────────────────────────────
-function WarmupRow({ set, checked = false, onCheck, barbellWeight }) {
+function WarmupRow({ set, checked = false, onCheck, barbellWeight, dumbbell = false }) {
   const [showPlates, setShowPlates] = useState(false)
+  const displayWeight = dumbbell ? set.weight / 2 : set.weight
   return (
     <div className={`rounded-xl border transition-all ${checked ? 'border-green-700/40 bg-green-900/10' : 'border-white/5 bg-surface-2'}`}>
       <div className="flex items-center gap-2 px-3 py-2">
@@ -47,7 +50,7 @@ function WarmupRow({ set, checked = false, onCheck, barbellWeight }) {
             {set.label} <span className="text-slate-400 font-normal">({set.description})</span>
           </div>
           <div className="text-xs text-slate-500">
-            {set.weight} kg{set.reps ? ` × ${set.reps} Wdh.` : ' – freie Wdh.'}
+            {displayWeight} kg{dumbbell ? '/Hantel' : ''}{set.reps ? ` × ${set.reps} Wdh.` : ' – freie Wdh.'}
           </div>
         </div>
 
@@ -56,19 +59,23 @@ function WarmupRow({ set, checked = false, onCheck, barbellWeight }) {
           onClick={() => setShowPlates(p => !p)}
           className="text-slate-600 hover:text-indigo-400 transition-colors px-1"
         >
-          <IconBarbell size={16} />
+          {dumbbell ? <IconDumbbell size={16} /> : <IconBarbell size={16} />}
         </button>
       </div>
 
-      {showPlates && set.plates && (
+      {showPlates && (
         <div className="px-3 pb-2">
-          <BarbellView
-            plates={set.plates.plates}
-            barbellWeight={barbellWeight}
-            perSide={set.plates.perSide}
-            possible={set.plates.possible}
-            remainder={set.plates.remainder}
-          />
+          {dumbbell ? (
+            <DumbbellView weightPerHand={displayWeight} />
+          ) : set.plates && (
+            <BarbellView
+              plates={set.plates.plates}
+              barbellWeight={barbellWeight}
+              perSide={set.plates.perSide}
+              possible={set.plates.possible}
+              remainder={set.plates.remainder}
+            />
+          )}
         </div>
       )}
     </div>
@@ -87,12 +94,17 @@ export default function WorkoutCard({
   const [editingWeight, setEditingWeight] = useState(false)
   const [weightInput, setWeightInput]     = useState('')
 
+  const barWeight = effectiveBarWeight(exercise, barbellWeight)
+
   const plateData = useMemo(() => {
-    if (exerciseLog.weight == null || barbellWeight == null || plateCounts == null) return null
-    return { ...calcPlatesPerSide(exerciseLog.weight, barbellWeight, plateCounts), barbellWeight }
-  }, [exerciseLog.weight, barbellWeight, plateCounts])
+    if (exerciseLog.weight == null || barWeight == null || plateCounts == null) return null
+    return { ...calcPlatesPerSide(exerciseLog.weight, barWeight, plateCounts), barbellWeight: barWeight }
+  }, [exerciseLog.weight, barWeight, plateCounts])
 
   if (!exercise) return null
+
+  const dumbbell = isDumbbell(exercise)
+  const fmtWeight = w => dumbbell ? `${w / 2} kg/Hantel` : `${w} kg`
 
   const weight = exerciseLog.weight
   const manuallyClosed = exerciseLog.manuallyClosed ?? false
@@ -102,9 +114,11 @@ export default function WorkoutCard({
   const warmupDone = checked.filter(Boolean).length
 
   async function handleWeightChange() {
-    const newWeight = parseFloat(weightInput)
+    const inputValue = parseFloat(weightInput)
     setEditingWeight(false)
-    if (isNaN(newWeight) || newWeight <= 0) return
+    if (isNaN(inputValue) || inputValue <= 0) return
+    // Bei Kurzhanteln wird "pro Hantel" eingegeben, gespeichert wird weiterhin das Gesamtgewicht
+    const newWeight = dumbbell ? inputValue * 2 : inputValue
     const log = await db.workoutLogs.get(logId)
     const updatedExercises = log.exercises.map(e =>
       e.exerciseId === exerciseLog.exerciseId ? { ...e, weight: newWeight } : e
@@ -149,7 +163,7 @@ export default function WorkoutCard({
   const nextWarmupIdx = warmupActive ? checked.findIndex(v => !v) : -1
   const activeWarmupSet = warmupSets && nextWarmupIdx !== -1 ? warmupSets[nextWarmupIdx] : null
   const displayPlateData = activeWarmupSet && plateData
-    ? { ...activeWarmupSet.plates, barbellWeight }
+    ? { ...activeWarmupSet.plates, barbellWeight: barWeight }
     : plateData
 
   if (!isActive) {
@@ -169,8 +183,8 @@ export default function WorkoutCard({
             {manuallyClosed
               ? `Manuell beendet · ${exerciseLog.setsCompleted ?? 0}/${exercise.setGoal} Sätze`
               : isDone
-                ? `${weight} kg · ${exerciseLog.setsCompleted}/${exercise.setGoal} Sätze · RIR ${exerciseLog.rirOnLastSet}`
-                : `${weight} kg · ${exercise.repsPerSet} × ${exercise.setGoal}${exerciseLog.setsCompleted ? ` · Satz ${exerciseLog.setsCompleted}/${exercise.setGoal}` : ''}`}
+                ? `${fmtWeight(weight)} · ${exerciseLog.setsCompleted}/${exercise.setGoal} Sätze · RIR ${exerciseLog.rirOnLastSet}`
+                : `${fmtWeight(weight)} · ${exercise.repsPerSet} × ${exercise.setGoal}${exerciseLog.setsCompleted ? ` · Satz ${exerciseLog.setsCompleted}/${exercise.setGoal}` : ''}`}
           </div>
         </div>
         <IconChevronRight size={14} className="text-slate-500 flex-shrink-0" />
@@ -221,9 +235,9 @@ export default function WorkoutCard({
       <div className="grid grid-cols-3 gap-2 mb-3 bg-surface-3 rounded-xl p-3">
         <div
           className="text-center cursor-pointer active:opacity-70"
-          onClick={() => { setWeightInput(String(weight)); setEditingWeight(true) }}
+          onClick={() => { setWeightInput(String(dumbbell ? weight / 2 : weight)); setEditingWeight(true) }}
         >
-          <div className="label-sm">Gewicht <IconEdit size={10} /></div>
+          <div className="label-sm">{dumbbell ? 'Gewicht/Hantel' : 'Gewicht'} <IconEdit size={10} /></div>
           {editingWeight ? (
             <input
               type="number"
@@ -232,13 +246,13 @@ export default function WorkoutCard({
               onBlur={handleWeightChange}
               onKeyDown={e => { if (e.key === 'Enter') e.target.blur() }}
               className="w-20 bg-surface-2 text-primary text-center text-xl font-bold px-2 py-0.5 rounded-lg border border-primary/50 outline-none"
-              step={exercise.rounding ?? 2.5}
+              step={dumbbell ? (exercise.rounding ?? 2.5) / 2 : (exercise.rounding ?? 2.5)}
               min={0}
               autoFocus
               onClick={e => e.stopPropagation()}
             />
           ) : (
-            <div className="value-lg text-primary">{weight} kg</div>
+            <div className="value-lg text-primary">{dumbbell ? weight / 2 : weight} kg</div>
           )}
         </div>
         <div className="text-center">
@@ -255,7 +269,7 @@ export default function WorkoutCard({
       {lastTime && (
         <div className="mb-3 px-3 py-2 rounded-xl bg-surface-3/60 border border-white/5 text-xs text-slate-400">
           <span className="text-slate-500">Letztes Mal ({lastTime.date}):</span>{' '}
-          {lastTime.weight} kg · {lastTime.setsCompleted}/{lastTime.setGoal} Sätze · RIR {lastTime.rirOnLastSet ?? '–'}
+          {fmtWeight(lastTime.weight)} · {lastTime.setsCompleted}/{lastTime.setGoal} Sätze · RIR {lastTime.rirOnLastSet ?? '–'}
           {lastTime.notes && (
             <div className="italic text-slate-500 mt-0.5">„{lastTime.notes}"</div>
           )}
@@ -281,7 +295,7 @@ export default function WorkoutCard({
             {showWarmup ? <IconChevronUp size={13} /> : <IconChevronDown size={13} />}
           </button>
 
-          {showWarmup && warmupSets && plateData && (
+          {showWarmup && warmupSets && (dumbbell || plateData) && (
             <div className="space-y-1.5 mb-3">
               {warmupSets.map((set, i) =>
                 checked[i] ? null : (
@@ -289,7 +303,8 @@ export default function WorkoutCard({
                     key={i}
                     set={set}
                     onCheck={() => onWarmupCheck(i)}
-                    barbellWeight={barbellWeight}
+                    barbellWeight={barWeight}
+                    dumbbell={dumbbell}
                   />
                 )
               )}
@@ -305,24 +320,28 @@ export default function WorkoutCard({
           ${showPlates ? 'bg-indigo-900/40 text-indigo-300' : 'bg-surface-3 text-slate-400'}`}
       >
         <span className="flex items-center gap-1.5">
-          <IconBarbell size={14} /> Scheibenrechner
+          {dumbbell ? <IconDumbbell size={14} /> : <IconBarbell size={14} />} {dumbbell ? 'Hantelgewicht' : 'Scheibenrechner'}
           {activeWarmupSet && (
             <span className="ml-1 text-xs bg-amber-700/40 text-amber-300 px-1.5 py-0.5 rounded-full">
-              {activeWarmupSet.description} · {activeWarmupSet.weight} kg
+              {activeWarmupSet.description} · {fmtWeight(activeWarmupSet.weight)}
             </span>
           )}
         </span>
         {showPlates ? <IconChevronUp size={13} /> : <IconChevronDown size={13} />}
       </button>
 
-      {showPlates && displayPlateData && (
-        <BarbellView
-          plates={displayPlateData.plates}
-          barbellWeight={displayPlateData.barbellWeight}
-          perSide={displayPlateData.perSide}
-          possible={displayPlateData.possible}
-          remainder={displayPlateData.remainder}
-        />
+      {showPlates && (
+        dumbbell ? (
+          <DumbbellView weightPerHand={(activeWarmupSet ? activeWarmupSet.weight : weight) / 2} />
+        ) : displayPlateData && (
+          <BarbellView
+            plates={displayPlateData.plates}
+            barbellWeight={displayPlateData.barbellWeight}
+            perSide={displayPlateData.perSide}
+            possible={displayPlateData.possible}
+            remainder={displayPlateData.remainder}
+          />
+        )
       )}
 
       {/* ─── Eingabe ───────────────────────────────────────────────────── */}

@@ -64,7 +64,7 @@ export default function ExerciseGuide({ exercise, guide, onClose }) {
             <div>
               <SectionLabel>Bewegung</SectionLabel>
               <div className="bg-surface-3/50 rounded-2xl flex justify-center py-2">
-                <MovementLoop pattern={guide.pattern} barFront={guide.barFront} />
+                <MovementLoop pattern={guide.pattern} barFront={guide.barFront} dumbbell={exercise?.equipment === 'dumbbell'} />
               </div>
             </div>
           )}

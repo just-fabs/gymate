@@ -134,6 +134,7 @@ const EXERCISES_SEED = [
     type: 'variation',
     mainLift: 'bench_press',
     swapGroup: 'bench',
+    equipment: 'dumbbell',
     trainingMax: 20,
     intensity: 0.75,
     repsPerSet: 8,
@@ -164,6 +165,7 @@ const EXERCISES_SEED = [
     type: 'variation',
     mainLift: 'push_press',
     swapGroup: 'press',
+    equipment: 'dumbbell',
     trainingMax: 10,
     intensity: 0.75,
     repsPerSet: 8,
@@ -256,6 +258,7 @@ const EXERCISES_SEED = [
     type: 'accessory',
     muscleGroup: 'biceps',
     mainLift: null,
+    equipment: 'ezbar',
     trainingMax: 10,
     intensity: 1.0,
     repsPerSet: 12,
@@ -286,6 +289,7 @@ const EXERCISES_SEED = [
     type: 'accessory',
     muscleGroup: 'side_delts',
     mainLift: null,
+    equipment: 'dumbbell',
     trainingMax: 5,
     intensity: 1.0,
     repsPerSet: 15,
@@ -301,6 +305,7 @@ const EXERCISES_SEED = [
     type: 'accessory',
     muscleGroup: 'triceps',
     mainLift: null,
+    equipment: 'ezbar',
     trainingMax: 12.5,
     intensity: 1.0,
     repsPerSet: 12,
@@ -317,6 +322,7 @@ const EXERCISES_SEED = [
     type: 'accessory',
     muscleGroup: 'biceps',
     mainLift: null,
+    equipment: 'dumbbell',
     trainingMax: 12.5,
     intensity: 1.0,
     repsPerSet: 12,
@@ -333,6 +339,7 @@ const EXERCISES_SEED = [
     type: 'accessory',
     muscleGroup: 'rear_delts_upper_back',
     mainLift: null,
+    equipment: 'dumbbell',
     trainingMax: 7.5,
     intensity: 1.0,
     repsPerSet: 15,
@@ -431,6 +438,22 @@ export async function initDB() {
       const group = seedById[exercise.id]?.swapGroup ?? exercise.swapGroup ?? null
       if (group && exercise.swapGroup !== group) {
         await db.exercises.update(exercise.id, { swapGroup: group })
+      }
+    }
+
+    // equipment für Kurzhantel-Übungen nachziehen (Zwei-Hantel-Darstellung)
+    const DUMBBELL_IDS = new Set(['db_bench', 'db_ohp', 'seitheben', 'hammer_curls', 'reverse_flys'])
+    for (const exercise of existing) {
+      if (DUMBBELL_IDS.has(exercise.id) && exercise.equipment !== 'dumbbell') {
+        await db.exercises.update(exercise.id, { equipment: 'dumbbell' })
+      }
+    }
+
+    // equipment für SZ-Stangen-Übungen nachziehen (eigenes, festes Stangengewicht)
+    const EZBAR_IDS = new Set(['bizep_curls', 'oh_triceps_extension'])
+    for (const exercise of existing) {
+      if (EZBAR_IDS.has(exercise.id) && exercise.equipment !== 'ezbar') {
+        await db.exercises.update(exercise.id, { equipment: 'ezbar' })
       }
     }
   }

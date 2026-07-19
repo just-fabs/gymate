@@ -86,7 +86,7 @@ function Hinge({ frozen }) {
   )
 }
 
-function Bench({ frozen }) {
+function Bench({ frozen, dumbbell = false }) {
   return (
     <>
       <Ground />
@@ -100,15 +100,16 @@ function Bench({ frozen }) {
         <rect x="63" y="78" width="10" height="30" rx="5" fill={ACTIVE} />
         <Seg a={-65} b={0} cx={68} cy={80} frozen={frozen}>
           <rect x="64" y="52" width="8" height="30" rx="4" fill={LIMB} />
-          <line x1="52" y1="52" x2="84" y2="52" stroke={BODY} strokeWidth="4" />
-          <circle cx="68" cy="50" r="8" fill={WEIGHT} />
+          {dumbbell
+            ? <circle cx="68" cy="50" r="8" fill={WEIGHT} />
+            : <><line x1="52" y1="52" x2="84" y2="52" stroke={BODY} strokeWidth="4" /><circle cx="68" cy="50" r="8" fill={WEIGHT} /></>}
         </Seg>
       </Seg>
     </>
   )
 }
 
-function Press({ frozen }) {
+function Press({ frozen, dumbbell = false }) {
   return (
     <>
       <Ground />
@@ -120,8 +121,9 @@ function Press({ frozen }) {
         <rect x="73" y="40" width="10" height="30" rx="5" fill={ACTIVE} />
         <Seg a={-130} b={0} cx={78} cy={42} frozen={frozen}>
           <rect x="74" y="14" width="8" height="30" rx="4" fill={LIMB} />
-          <line x1="62" y1="14" x2="94" y2="14" stroke={BODY} strokeWidth="4" />
-          <circle cx="78" cy="12" r="8" fill={WEIGHT} />
+          {dumbbell
+            ? <circle cx="78" cy="12" r="8" fill={WEIGHT} />
+            : <><line x1="62" y1="14" x2="94" y2="14" stroke={BODY} strokeWidth="4" /><circle cx="78" cy="12" r="8" fill={WEIGHT} /></>}
         </Seg>
       </Seg>
     </>
@@ -293,12 +295,12 @@ const PATTERNS = {
 }
 
 /** Animierter Bewegungs-Loop einer Übung (stilisierte Seiten-/Frontansicht). */
-export default function MovementLoop({ pattern, barFront = false, frozen = null, width = 190 }) {
+export default function MovementLoop({ pattern, barFront = false, dumbbell = false, frozen = null, width = 190 }) {
   const render = PATTERNS[pattern]
   if (!render) return null
   return (
     <svg viewBox="0 0 160 200" style={{ width }} role="img" aria-label="Animierte Bewegungsausführung">
-      {render({ frozen, barFront })}
+      {render({ frozen, barFront, dumbbell })}
     </svg>
   )
 }

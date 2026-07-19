@@ -8,6 +8,7 @@ import WorkoutSummary from '../components/WorkoutSummary'
 import { completeWorkout, skipWorkout, forceCompleteWorkout, findActiveLog } from '../logic/autoregulation'
 import { calcWarmupSets } from '../logic/warmup'
 import { calcPlatesPerSide } from '../logic/plateCalculator'
+import { effectiveBarWeight } from '../logic/equipment'
 import {
   IconDots, IconPlay, IconPause, IconSkip, IconStop, IconTrash, IconCheck, IconInfo
 } from '../components/Icons'
@@ -23,6 +24,7 @@ function computeCurrentSet(activeCardId, log, exercises, warmupCheckedMap, warmu
 
   const checked = warmupCheckedMap[activeCardId] ?? Array(WARMUP_COUNT).fill(false)
   const warmupSets = warmupSetsMap[activeCardId] ?? null
+  const barWeight = effectiveBarWeight(exercise, barbellConfig.barbellWeight)
 
   // Nächster offener Aufwärmsatz
   if (warmupSets) {
@@ -38,6 +40,8 @@ function computeCurrentSet(activeCardId, log, exercises, warmupCheckedMap, warmu
         warmupIdx: nextIdx,
         plates: ws.plates,
         type: exercise.type,
+        equipment: exercise.equipment ?? 'barbell',
+        barWeight,
       }
     }
   }
@@ -51,8 +55,10 @@ function computeCurrentSet(activeCardId, log, exercises, warmupCheckedMap, warmu
       weight: exLog.weight,
       reps: exercise.repsPerSet,
       isWarmup: false,
-      plates: calcPlatesPerSide(exLog.weight, barbellConfig.barbellWeight, barbellConfig.plateCounts),
+      plates: calcPlatesPerSide(exLog.weight, barWeight, barbellConfig.plateCounts),
       type: exercise.type,
+      equipment: exercise.equipment ?? 'barbell',
+      barWeight,
     }
   }
 
@@ -261,7 +267,8 @@ export default function Workout({ onNavigate }) {
       if (!exercise) continue
       // Assistenzübungen brauchen kein separates Aufwärmen — direkt loslegen
       if (exercise.type === 'accessory') continue
-      setsMap[exLog.exerciseId] = calcWarmupSets(exLog.weight, barbellWeight, exercise.rounding ?? 2.5, plateCounts)
+      const barWeight = effectiveBarWeight(exercise, barbellWeight)
+      setsMap[exLog.exerciseId] = calcWarmupSets(exLog.weight, barWeight, exercise.rounding ?? 2.5, plateCounts, exercise.equipment)
       // Bestehende Checkbox-States beibehalten
       checkedMap[exLog.exerciseId] = warmupCheckedMap[exLog.exerciseId] ?? Array(WARMUP_COUNT).fill(false)
     }

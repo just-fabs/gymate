@@ -7,7 +7,7 @@ import {
 } from 'chart.js'
 import { Line } from 'react-chartjs-2'
 import HistoryView from '../components/HistoryView'
-import { calcE1RM, sessionE1RM, countPRs } from '../logic/e1rm'
+import { calcE1RM, sessionE1RM, countPRs, latestE1RM } from '../logic/e1rm'
 import { IconStar } from '../components/Icons'
 
 ChartJS.register(LineElement, PointElement, LinearScale, CategoryScale, Tooltip, Legend, Filler)
@@ -40,6 +40,9 @@ export default function Fortschritt() {
     const all = await db.exercises.toArray()
     return all.reduce((acc, e) => { acc[e.id] = e; return acc }, {})
   })
+  const liftGoals = useLiveQuery(async () => (await db.appState.get('liftGoals'))?.value ?? {})
+  const weightLog = useLiveQuery(async () => (await db.appState.get('weightLog'))?.value ?? [])
+  const bodyData = useLiveQuery(async () => (await db.appState.get('bodyData'))?.value)
 
   const chartData = React.useMemo(() => {
     if (!logs || !exercises) return null
@@ -115,15 +118,35 @@ export default function Fortschritt() {
 
   const currentWeights = MAIN_LIFTS.map(lift => {
     const ex = exercises?.[lift.id]
-    if (!ex) return { ...lift, weight: null, tm: null, e1rm: null }
+    if (!ex) return { ...lift, weight: null, tm: null, e1rm: null, goal: null, goalPct: null }
     const weight = calcWeight(ex.trainingMax, ex.intensity, ex.rounding)
+    const e1rm = (logs ? latestE1RM(logs, lift.id) : null) ?? calcE1RM(weight, ex.repsPerSet)
+    const goal = liftGoals?.[lift.id] ?? null
     return {
       ...lift,
       weight,
       tm:   Math.round(ex.trainingMax * 10) / 10,
-      e1rm: calcE1RM(weight, ex.repsPerSet),
+      e1rm,
+      goal,
+      goalPct: goal && e1rm ? Math.min(100, Math.round((e1rm / goal) * 100)) : null,
     }
   })
+
+  // Körpergewichts-Verlauf
+  const lastWeight = weightLog?.length ? weightLog[weightLog.length - 1].weightKg : bodyData?.weightKg ?? null
+  const weightChartData = weightLog?.length >= 2 ? {
+    labels: weightLog.map(e => e.date.slice(5)),
+    datasets: [{
+      label: 'Körpergewicht (kg)',
+      data: weightLog.map(e => e.weightKg),
+      borderColor: '#38bdf8',
+      backgroundColor: '#38bdf820',
+      fill: true,
+      tension: 0.3,
+      pointBackgroundColor: '#38bdf8',
+      pointRadius: 4,
+    }]
+  } : null
 
   const totalSessions = logs?.length ?? 0
   const totalPRs = logs ? countPRs(logs) : 0
@@ -173,6 +196,19 @@ export default function Fortschritt() {
               </div>
               <div className="text-xs text-slate-500">TM: {lift.tm ?? '–'} kg</div>
               <div className="text-xs text-slate-600">1RM~ {lift.e1rm ?? '–'} kg</div>
+              {lift.goalPct !== null && (
+                <div className="mt-2">
+                  <div className="h-1.5 bg-surface-3 rounded-full overflow-hidden">
+                    <div
+                      className={`h-full rounded-full ${lift.goalPct >= 100 ? 'bg-green-500' : 'bg-primary'}`}
+                      style={{ width: `${lift.goalPct}%` }}
+                    />
+                  </div>
+                  <div className={`text-[10px] mt-0.5 ${lift.goalPct >= 100 ? 'text-green-400' : 'text-slate-500'}`}>
+                    {lift.goalPct} % von {lift.goal} kg
+                  </div>
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -207,6 +243,35 @@ export default function Fortschritt() {
             )}
           </div>
         </div>
+
+        {/* Körpergewicht */}
+        {(weightChartData || lastWeight) && (
+          <div className="card mt-2">
+            <div className="flex justify-between items-baseline mb-3">
+              <h2 className="font-semibold text-white">Körpergewicht</h2>
+              {lastWeight && (
+                <span className="text-sm font-bold text-sky-400">{lastWeight} kg</span>
+              )}
+            </div>
+            {weightChartData ? (
+              <div className="h-40">
+                <Line data={weightChartData} options={chartOptions} />
+              </div>
+            ) : (
+              <div className="text-xs text-slate-500">
+                Noch zu wenige Einträge für eine Kurve — nach jeder Woche fragt der Abschluss-Screen einmal nach deinem Gewicht.
+              </div>
+            )}
+            {lastWeight && currentWeights.find(l => l.id === selectedLift)?.e1rm && (
+              <div className="mt-3 text-xs text-slate-400 bg-surface-3 rounded-xl px-3 py-2">
+                Relative Kraft ({selectedLiftData?.label}):{' '}
+                <span className="text-white font-semibold">
+                  {Math.round((currentWeights.find(l => l.id === selectedLift).e1rm / lastWeight) * 100) / 100}× Körpergewicht
+                </span>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* RIR Übersicht */}
         {logs && logs.length > 0 && exercises && (

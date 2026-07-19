@@ -58,6 +58,40 @@ export function countPRs(allLogs) {
   return count
 }
 
+/** Jüngster e1RM-Wert einer Übung über alle abgeschlossenen Einheiten. */
+export function latestE1RM(allLogs, exerciseId) {
+  const completed = allLogs.filter(l => l.completed).sort((a, b) => logKey(b) - logKey(a))
+  for (const log of completed) {
+    const el = log.exercises.find(e => e.exerciseId === exerciseId)
+    if (el) {
+      const v = sessionE1RM(el)
+      if (v != null) return v
+    }
+  }
+  return null
+}
+
+/**
+ * e1RM-Zuwachs in kg pro Programmwoche (erste bis letzte Einheit).
+ * null bei weniger als 2 Datenpunkten oder ohne Wochenabstand.
+ */
+export function weeklyE1RMGain(allLogs, exerciseId) {
+  const completed = allLogs.filter(l => l.completed).sort((a, b) => logKey(a) - logKey(b))
+  const points = []
+  for (const log of completed) {
+    const el = log.exercises.find(e => e.exerciseId === exerciseId)
+    if (el) {
+      const v = sessionE1RM(el)
+      if (v != null) points.push({ week: log.week, v })
+    }
+  }
+  if (points.length < 2) return null
+  const first = points[0]
+  const last = points[points.length - 1]
+  if (last.week <= first.week) return null
+  return (last.v - first.v) / (last.week - first.week)
+}
+
 /**
  * Durchschnittlicher e1RM-Zuwachs der Haupthebungen in Prozent,
  * von der jeweils ersten bis zur letzten Einheit. null wenn zu wenig Daten.

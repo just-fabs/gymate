@@ -226,6 +226,27 @@ export default function Workout({ onNavigate }) {
     const all = await db.exercises.toArray()
     return all.reduce((acc, e) => { acc[e.id] = e; return acc }, {})
   })
+  const completedLogs = useLiveQuery(async () => {
+    const all = await db.workoutLogs.toArray()
+    return all
+      .filter(l => l.completed)
+      .sort((a, b) => (b.week * 10 + b.day) - (a.week * 10 + a.day))
+  })
+
+  // "Letztes Mal"-Kontext: jüngster abgeschlossener Log-Eintrag je Übung
+  const lastByExercise = useMemo(() => {
+    if (!completedLogs) return {}
+    const map = {}
+    for (const l of completedLogs) {
+      if (l.id === logId) continue
+      for (const el of l.exercises) {
+        if (!map[el.exerciseId] && el.setsCompleted !== null) {
+          map[el.exerciseId] = { ...el, date: l.date }
+        }
+      }
+    }
+    return map
+  }, [completedLogs, logId])
 
   const refresh = useCallback(() => setRefreshTick(t => t + 1), [])
 
@@ -689,6 +710,7 @@ export default function Workout({ onNavigate }) {
                 warmupSets={warmupSetsMap[exLog.exerciseId]}
                 barbellWeight={barbellConfig.barbellWeight}
                 plateCounts={barbellConfig.plateCounts}
+                lastTime={lastByExercise[exLog.exerciseId]}
               />
             ))}
 

@@ -442,6 +442,10 @@ export async function initDB() {
     { key: 'pauseTimerDurations', value: { main: 180, variation: 150, accessory: 90 } },
     { key: 'lastSelections',      value: {} },
     { key: 'bodyData',            value: { weightKg: null, age: null, heightCm: null, sex: 'male' } },
+    { key: 'weightLog',           value: [] },
+    { key: 'liftGoals',           value: {} },
+    { key: 'autoBackupEnabled',   value: true },
+    { key: 'lastBackupAt',        value: null },
   ]
   for (const { key, value } of newKeys) {
     const existing = await db.appState.get(key)

@@ -23,7 +23,7 @@ This is a **mobile-first PWA** for tracking the Stronger By Science (SBS) Linear
 Dexie.js schema (v2, adds `[week+day]` compound index) with three tables:
 - `exercises` — lift definitions; 22 exercises seeded. Key fields: `id`, `type` (`main`/`variation`/`accessory`), `trainingMax`, `intensity`, `repsPerSet`, `setGoal`, `lastSetRIRTarget`, `dayAssignment` (array of day numbers), `order`, `rounding`, `muscleGroup` + `isSwapOption` (accessories), `swapGroup` (main/variation lift families: `squat`/`bench`/`deadlift`/`press`/`pull`)
 - `workoutLogs` — session records. Key fields: `week`, `day`, `date`, `completed`, `startedAt`, `endedAt`, `pausedAt`, `totalPausedMs`, `exercises` (array of per-exercise logs with `exerciseId`, `weight`, `setsCompleted`, `rirOnLastSet`, `manuallyClosed`, `prevTrainingMax`, `newTrainingMax`)
-- `appState` — key-value store. Keys: `currentWeek`, `currentDay`, `frequency`, `barbellWeight`, `plateCounts`, `deloadSuggestions`, `pauseTimerEnabled`, `pauseTimerDurations`, `lastSelections` (per-day exercise swap choices), `bodyData` (weightKg/heightCm/age/sex for calorie estimate)
+- `appState` — key-value store. Keys: `currentWeek`, `currentDay`, `frequency`, `barbellWeight`, `plateCounts`, `deloadSuggestions`, `pauseTimerEnabled`, `pauseTimerDurations`, `lastSelections` (per-day exercise swap choices), `bodyData` (weightKg/heightCm/age/sex for calorie estimate), `weightLog` (array of {date, weightKg}, appended via weekly prompt in WorkoutSummary), `liftGoals` ({exerciseId: target e1RM kg} for main lifts), `autoBackupEnabled`, `lastBackupAt`
 
 `calcWeight(trainingMax, intensity, rounding)` computes working weight from TM × intensity, rounded to nearest `rounding` increment.
 
@@ -38,6 +38,7 @@ Reactive DB access throughout uses `useLiveQuery` from `dexie-react-hooks`.
 - **`plateCalculator.js`** — Greedy algorithm distributing weight across available plates per side. Exports `PLATE_SIZES`, `PLATE_COLORS`, `DEFAULT_PLATE_COUNTS`, `calcPlatesPerSide`, `platesToList`.
 - **`e1rm.js`** — Estimated 1RM (Epley incl. RIR). `sessionE1RM()` per log entry, `collectPRs()` finds new records in a session, `countPRs()` totals record events, `strengthGainPct()` averages main-lift e1RM growth for the summary screen.
 - **`calories.js`** — Calorie estimate per session: `calcBMR()` (Mifflin-St Jeor from `appState['bodyData']`: weightKg/heightCm/age/sex) and `calcWorkoutCalories()` (MET 5.0 × BMR/24 × active hours). Shown only in WorkoutSummary.
+- **`backup.js`** — `exportBackup()` (JSON download of all tables, stamps `appState['lastBackupAt']`), `daysSince()`, `backupOverdue()` (never backed up or >7 days, with ≥1 completed log). Used by Einstellungen (manual + auto toggle), Dashboard banner, and WorkoutSummary (auto-backup on "Fertig" when `autoBackupEnabled`).
 
 ### Navigation & Screens
 
@@ -55,7 +56,8 @@ Screens in `src/screens/`:
 - **`SetDashboard.jsx`** — fixed panel at top of workout screen: current set, `BarbellView` plate visualization, "Satz erledigt" button, compact pause timer with presets (vibrates on completion). Auto-expands when RIR entry is pending; shows complete button when all exercises are logged.
 - **`BarbellView.jsx`** — barbell plate visualization, shared by SetDashboard and WorkoutCard.
 - **`WorkoutCard.jsx`** — Per-exercise detail: sets/RIR steppers, warm-up tracker, plate calculator, manual-close, notes. Compact status row when not active.
-- **`WorkoutSummary.jsx`** — post-workout screen: TM changes per exercise, e1RM record badges, strength gain since first session.
+- **`WorkoutSummary.jsx`** — post-workout screen: TM changes per exercise, e1RM record badges, calorie estimate, strength gain since first session, lift-goal progress bars (with weeks-to-goal projection via `weeklyE1RMGain`), weekly body-weight prompt (>7 days since last `weightLog` entry), auto-backup on "Fertig".
+- **`WorkoutCard.jsx` "Letztes Mal" line** — active card shows the most recent completed log entry for that exercise (weight, sets, RIR, note), computed in Workout.jsx (`lastByExercise`).
 - **`HistoryView.jsx`** — completed-session history as month calendar (day badges A/B/C) or list, with detail + delete.
 - **`CardioWarmup.jsx`** — cardio warm-up timer shown at top of exercise list.
 

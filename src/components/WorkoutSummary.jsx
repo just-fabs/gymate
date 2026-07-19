@@ -1,9 +1,10 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/database'
-import { collectPRs, strengthGainPct } from '../logic/e1rm'
+import { collectPRs, strengthGainPct, latestE1RM, weeklyE1RMGain } from '../logic/e1rm'
 import { calcWorkoutCalories } from '../logic/calories'
-import { IconTrophy, IconStar, IconTrendUp, IconFlame } from './Icons'
+import { exportBackup } from '../logic/backup'
+import { IconTrophy, IconStar, IconTrendUp, IconFlame, IconCheck } from './Icons'
 
 function activeDurationMs(log) {
   if (!log?.startedAt || !log?.endedAt) return null
@@ -21,6 +22,10 @@ function tmChangePct(exLog) {
  * und der Gesamtfortschritt seit der ersten Einheit.
  */
 export default function WorkoutSummary({ logId, onDone }) {
+  const [weightInput, setWeightInput] = useState('')
+  const [weightDone, setWeightDone] = useState(false)
+  const [finishing, setFinishing] = useState(false)
+
   const log = useLiveQuery(() => db.workoutLogs.get(logId), [logId])
   const allLogs = useLiveQuery(() => db.workoutLogs.toArray())
   const exercises = useLiveQuery(async () => {
@@ -28,6 +33,9 @@ export default function WorkoutSummary({ logId, onDone }) {
     return all.reduce((acc, e) => { acc[e.id] = e; return acc }, {})
   })
   const bodyData = useLiveQuery(async () => (await db.appState.get('bodyData'))?.value)
+  const weightLog = useLiveQuery(async () => (await db.appState.get('weightLog'))?.value ?? [])
+  const liftGoals = useLiveQuery(async () => (await db.appState.get('liftGoals'))?.value ?? {})
+  const autoBackup = useLiveQuery(async () => (await db.appState.get('autoBackupEnabled'))?.value ?? false)
 
   if (!log || !allLogs || !exercises) {
     return (
@@ -44,6 +52,50 @@ export default function WorkoutSummary({ logId, onDone }) {
   const calories = calcWorkoutCalories(bodyData ?? {}, durationMs)
   const rows = log.exercises.filter(e => e.newTrainingMax != null)
   const skippedCount = log.exercises.length - rows.length
+
+  // Kraftziele: Fortschritt der Haupthebungen dieser Einheit
+  const goalLines = log.exercises
+    .map(exLog => {
+      const ex = exercises[exLog.exerciseId]
+      const goal = liftGoals?.[exLog.exerciseId]
+      if (!ex || ex.type !== 'main' || !goal) return null
+      const current = latestE1RM(allLogs, exLog.exerciseId)
+      if (!current) return null
+      const pct = Math.min(100, Math.round((current / goal) * 100))
+      const rate = weeklyE1RMGain(allLogs, exLog.exerciseId)
+      const weeksLeft = rate && rate > 0 && current < goal
+        ? Math.ceil((goal - current) / rate)
+        : null
+      return { id: exLog.exerciseId, name: ex.name, goal, current, pct, weeksLeft }
+    })
+    .filter(Boolean)
+
+  // Wöchentlicher Gewichts-Check: fragen wenn kein Eintrag oder älter als 7 Tage
+  const lastWeightEntry = weightLog?.[weightLog.length - 1]
+  const askWeight = weightLog != null && !weightDone && (
+    !lastWeightEntry ||
+    Date.now() - new Date(lastWeightEntry.date).getTime() > 7 * 86400000
+  )
+
+  async function saveWeight() {
+    const num = parseFloat(weightInput !== '' ? weightInput : bodyData?.weightKg)
+    if (isNaN(num) || num <= 0) return
+    const entry = { date: new Date().toISOString().split('T')[0], weightKg: num }
+    const list = (weightLog ?? []).filter(e => e.date !== entry.date)
+    list.push(entry)
+    await db.appState.put({ key: 'weightLog', value: list })
+    await db.appState.put({ key: 'bodyData', value: { ...(bodyData ?? {}), weightKg: num } })
+    setWeightDone(true)
+  }
+
+  async function handleDone() {
+    if (finishing) return
+    setFinishing(true)
+    try {
+      if (autoBackup) await exportBackup()
+    } catch (e) { console.error('Auto-Backup fehlgeschlagen', e) }
+    onDone()
+  }
 
   return (
     <div className="screen">
@@ -115,8 +167,64 @@ export default function WorkoutSummary({ logId, onDone }) {
           </div>
         )}
 
-        <button className="btn-primary mt-2" onClick={onDone}>
-          Fertig
+        {/* Kraftziele */}
+        {goalLines.map(g => (
+          <div key={g.id} className="card">
+            <div className="flex justify-between items-baseline mb-1.5">
+              <span className="text-sm text-white font-semibold">{g.name} — Ziel {g.goal} kg</span>
+              <span className={`text-sm font-semibold ${g.pct >= 100 ? 'text-green-400' : 'text-indigo-300'}`}>
+                {g.pct} %
+              </span>
+            </div>
+            <div className="h-2 bg-surface-3 rounded-full overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-all ${g.pct >= 100 ? 'bg-green-500' : 'bg-primary'}`}
+                style={{ width: `${g.pct}%` }}
+              />
+            </div>
+            <div className="text-xs text-slate-500 mt-1.5">
+              {g.pct >= 100
+                ? 'Ziel erreicht — Zeit für ein neues!'
+                : `e1RM ${g.current} kg${g.weeksLeft && g.weeksLeft <= 52 ? ` · bei aktuellem Tempo ≈ noch ${g.weeksLeft} Woche${g.weeksLeft > 1 ? 'n' : ''}` : ''}`}
+            </div>
+          </div>
+        ))}
+
+        {/* Wöchentlicher Gewichts-Check */}
+        {askWeight && (
+          <div className="card border border-white/10">
+            <div className="text-sm text-white font-semibold mb-1">Wöchentlicher Check</div>
+            <div className="text-xs text-slate-500 mb-3">Aktuelles Körpergewicht? Fließt in Kalorien und relative Kraft ein.</div>
+            <div className="flex gap-2 items-center">
+              <input
+                type="number"
+                value={weightInput}
+                onChange={e => setWeightInput(e.target.value)}
+                placeholder={bodyData?.weightKg ? String(bodyData.weightKg) : 'kg'}
+                className="flex-1 bg-surface-3 text-white text-center px-3 py-2 rounded-xl
+                           border border-white/10 outline-none focus:border-primary/50"
+                step="0.1"
+                min="0"
+              />
+              <span className="text-slate-500 text-sm">kg</span>
+              <button
+                onClick={saveWeight}
+                className="px-4 py-2 rounded-xl bg-primary text-white text-sm font-semibold active:scale-95 transition-all flex items-center gap-1.5"
+              >
+                <IconCheck size={13} /> Speichern
+              </button>
+              <button
+                onClick={() => setWeightDone(true)}
+                className="px-3 py-2 rounded-xl bg-surface-3 text-slate-400 text-sm active:scale-95 transition-all"
+              >
+                Später
+              </button>
+            </div>
+          </div>
+        )}
+
+        <button className="btn-primary mt-2" onClick={handleDone} disabled={finishing}>
+          {finishing ? '...' : 'Fertig'}
         </button>
       </div>
     </div>

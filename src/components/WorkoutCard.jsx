@@ -76,7 +76,7 @@ function WarmupRow({ set, checked = false, onCheck, barbellWeight }) {
 // ─── WorkoutCard ─────────────────────────────────────────────────────────────
 export default function WorkoutCard({
   exerciseLog, exercise, logId, onUpdate, onConfirmRIR, isActive, onActivate,
-  warmupChecked, onWarmupCheck, warmupSets, barbellWeight, plateCounts
+  warmupChecked, onWarmupCheck, warmupSets, barbellWeight, plateCounts, lastTime
 }) {
   const [showNotes, setShowNotes]     = useState(false)
   const [showPlates, setShowPlates]   = useState(false)
@@ -238,6 +238,17 @@ export default function WorkoutCard({
           <div className="value-lg">{exercise.lastSetRIRTarget}</div>
         </div>
       </div>
+
+      {/* "Letztes Mal"-Kontext aus der vorigen Einheit */}
+      {lastTime && (
+        <div className="mb-3 px-3 py-2 rounded-xl bg-surface-3/60 border border-white/5 text-xs text-slate-400">
+          <span className="text-slate-500">Letztes Mal ({lastTime.date}):</span>{' '}
+          {lastTime.weight} kg · {lastTime.setsCompleted}/{lastTime.setGoal} Sätze · RIR {lastTime.rirOnLastSet ?? '–'}
+          {lastTime.notes && (
+            <div className="italic text-slate-500 mt-0.5">„{lastTime.notes}"</div>
+          )}
+        </div>
+      )}
 
       {/* ─── Aufwärmsätze (entfallen bei Assistenzübungen) ─────────────── */}
       {warmupSets && warmupDone < checked.length && (

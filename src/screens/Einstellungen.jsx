@@ -3,6 +3,7 @@ import { db } from '../db/database'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { PLATE_SIZES, PLATE_COLORS, DEFAULT_PLATE_COUNTS } from '../logic/plateCalculator'
 import { calcBMR } from '../logic/calories'
+import { exportBackup, daysSince } from '../logic/backup'
 import { IconCheck, IconAlert, IconDownload, IconUpload } from '../components/Icons'
 
 function TMInput({ exercise, onUpdate }) {
@@ -76,6 +77,8 @@ export default function Einstellungen() {
   const [pauseEnabled, setPauseEnabled]   = useState(true)
   const [pauseDurations, setPauseDurations] = useState({ main: 180, variation: 150, accessory: 90 })
   const [bodyData, setBodyData] = useState({ weightKg: null, age: null, heightCm: null, sex: 'male' })
+  const [liftGoals, setLiftGoals] = useState({})
+  const [autoBackup, setAutoBackup] = useState(true)
   const [saved, setSaved] = useState(false)
   const [tick, setTick]   = useState(0)
 
@@ -87,17 +90,22 @@ export default function Einstellungen() {
       const pe = await db.appState.get('pauseTimerEnabled')
       const pd = await db.appState.get('pauseTimerDurations')
       const bd = await db.appState.get('bodyData')
+      const lg = await db.appState.get('liftGoals')
+      const ab = await db.appState.get('autoBackupEnabled')
       if (f)  setFrequency(f.value)
       if (bw) setBarbellWeight(bw.value)
       if (pc) setPlateCounts(pc.value)
       if (pe) setPauseEnabled(pe.value)
       if (pd) setPauseDurations(pd.value)
       if (bd) setBodyData({ sex: 'male', ...bd.value })
+      if (lg) setLiftGoals(lg.value ?? {})
+      if (ab) setAutoBackup(ab.value)
     }
     load()
   }, [])
 
   const exercises = useLiveQuery(() => db.exercises.toArray(), [tick])
+  const lastBackupAt = useLiveQuery(async () => (await db.appState.get('lastBackupAt'))?.value ?? null)
   const mainExercises  = exercises?.filter(e => e.type === 'main') ?? []
   const otherExercises = exercises?.filter(e => e.type !== 'main') ?? []
 
@@ -161,19 +169,26 @@ export default function Einstellungen() {
     await saveBodyData(next)
   }
 
-  // ─── Export ──────────────────────────────────────────────────────────────
-  async function exportData() {
-    const exercises = await db.exercises.toArray()
-    const logs = await db.workoutLogs.toArray()
-    const state = await db.appState.toArray()
-    const data = { exercises, logs, state, exportDate: new Date().toISOString() }
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `sbs-backup-${new Date().toISOString().split('T')[0]}.json`
-    a.click()
-    URL.revokeObjectURL(url)
+  function updateLiftGoal(exerciseId, rawVal) {
+    const num = parseFloat(rawVal)
+    setLiftGoals(prev => ({ ...prev, [exerciseId]: isNaN(num) || num <= 0 ? null : num }))
+  }
+
+  async function saveLiftGoals() {
+    await db.appState.put({ key: 'liftGoals', value: liftGoals })
+    flash()
+  }
+
+  async function toggleAutoBackup() {
+    const val = !autoBackup
+    setAutoBackup(val)
+    await db.appState.put({ key: 'autoBackupEnabled', value: val })
+    flash()
+  }
+
+  async function handleExport() {
+    await exportBackup()
+    flash()
   }
 
   // ─── Import ──────────────────────────────────────────────────────────────
@@ -383,6 +398,35 @@ export default function Einstellungen() {
           </div>
         </div>
 
+        {/* Kraftziele */}
+        <div className="card mb-3">
+          <h2 className="text-sm font-semibold text-slate-300 mb-1">Kraftziele</h2>
+          <p className="text-xs text-slate-500 mb-3">
+            Ziel-e1RM pro Haupthebung. Der Fortschritt-Tab zeigt dir, wie nah du dran bist.
+          </p>
+          <div className="space-y-2">
+            {mainExercises.map(ex => (
+              <div key={ex.id} className="flex items-center justify-between bg-surface-3 rounded-xl px-3 py-2">
+                <span className="text-sm text-white font-medium">{ex.name}</span>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    value={liftGoals[ex.id] ?? ''}
+                    onChange={e => updateLiftGoal(ex.id, e.target.value)}
+                    onBlur={saveLiftGoals}
+                    placeholder="–"
+                    className="w-20 bg-surface-2 text-white text-right px-2 py-1 rounded-lg
+                               border border-white/10 text-sm outline-none focus:border-primary/50"
+                    step="2.5"
+                    min="0"
+                  />
+                  <span className="text-slate-500 text-sm">kg</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
         {/* Training Maxes – Haupthebungen */}
         <div className="card mb-3">
           <h2 className="text-sm font-semibold text-slate-300 mb-3">Training Maxes — Haupthebungen</h2>
@@ -405,9 +449,34 @@ export default function Einstellungen() {
 
         {/* Datensicherung */}
         <div className="card mb-3">
-          <h2 className="text-sm font-semibold text-slate-300 mb-3">Datensicherung</h2>
+          <h2 className="text-sm font-semibold text-slate-300 mb-1">Datensicherung</h2>
+          <p className="text-xs text-slate-500 mb-3">
+            {daysSince(lastBackupAt) === null
+              ? 'Noch kein Backup erstellt.'
+              : daysSince(lastBackupAt) === 0
+                ? 'Letztes Backup: heute.'
+                : `Letztes Backup: vor ${daysSince(lastBackupAt)} Tag${daysSince(lastBackupAt) > 1 ? 'en' : ''}.`}
+          </p>
+
+          {/* Auto-Backup Toggle */}
+          <div className="flex items-center justify-between mb-3">
+            <div>
+              <div className="text-sm text-white">Automatisches Backup</div>
+              <div className="text-xs text-slate-500">Lädt nach jeder Einheit eine JSON-Datei herunter</div>
+            </div>
+            <button
+              onClick={toggleAutoBackup}
+              className={`w-12 h-6 rounded-full transition-all relative flex-shrink-0
+                ${autoBackup ? 'bg-primary' : 'bg-surface-3'}`}
+            >
+              <div className={`absolute top-1 w-4 h-4 rounded-full bg-white transition-all
+                ${autoBackup ? 'left-7' : 'left-1'}`}
+              />
+            </button>
+          </div>
+
           <div className="space-y-2">
-            <button className="btn-primary flex items-center justify-center gap-2" onClick={exportData}>
+            <button className="btn-primary flex items-center justify-center gap-2" onClick={handleExport}>
               <IconDownload size={15} /> Backup exportieren (JSON)
             </button>
             <label className="block">

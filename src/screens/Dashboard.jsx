@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { db, calcWeight, getState, setState } from '../db/database'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { applyDeload, createActiveLogWithSelections, findActiveLog, getSwapCandidates, getDaySlots } from '../logic/autoregulation'
-import { IconAlert, IconPlay, IconSwap, IconChevronDown, IconChevronUp } from '../components/Icons'
+import { exportBackup, backupOverdue, daysSince } from '../logic/backup'
+import { IconAlert, IconPlay, IconSwap, IconChevronDown, IconChevronUp, IconDownload } from '../components/Icons'
 
 const DAY_NAMES = { 1: 'Tag A', 2: 'Tag B', 3: 'Tag C' }
 const MUSCLE_GROUP_LABELS = {
@@ -54,6 +55,8 @@ export default function Dashboard({ onNavigate }) {
       .filter(l => l.completed)
       .sort((a, b) => (b.week * 10 + b.day) - (a.week * 10 + a.day))
   })
+  const lastBackupAt = useLiveQuery(async () => (await db.appState.get('lastBackupAt'))?.value ?? null)
+  const showBackupBanner = backupOverdue(lastBackupAt, recentLogs?.length ?? 0)
 
   const slots = useMemo(
     () => (allExercises ? getDaySlots(allExercises, day) : []),
@@ -186,6 +189,27 @@ export default function Dashboard({ onNavigate }) {
                   </button>
                 </div>
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* Backup-Hinweis */}
+        {showBackupBanner && (
+          <div className="card border border-slate-600/50 bg-surface-2 mb-4">
+            <div className="flex items-center gap-3">
+              <span className="text-slate-400 flex-shrink-0"><IconDownload size={18} /></span>
+              <div className="flex-1 text-xs text-slate-400">
+                {daysSince(lastBackupAt) === null
+                  ? 'Deine Trainingsdaten wurden noch nie gesichert.'
+                  : `Letztes Backup vor ${daysSince(lastBackupAt)} Tagen.`}
+                {' '}Ein Backup schützt vor Datenverlust im Browser.
+              </div>
+              <button
+                onClick={() => exportBackup()}
+                className="px-3 py-2 rounded-xl bg-surface-3 text-slate-200 text-xs font-semibold active:scale-95 transition-all flex-shrink-0"
+              >
+                Jetzt sichern
+              </button>
             </div>
           </div>
         )}

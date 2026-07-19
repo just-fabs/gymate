@@ -397,64 +397,70 @@ export async function initDB() {
     console.log('DB seeded with initial data')
   }
   if (count > 0) {
-    const existing = await db.exercises.toArray()
-    const byId = Object.fromEntries(existing.map(e => [e.id, e]))
-    const missing = EXERCISES_SEED.filter(e => !byId[e.id])
-    if (missing.length > 0) await db.exercises.bulkAdd(missing)
+    // Migrationen laufen defensiv: ein einzelner fehlerhafter Altbestands-Datensatz
+    // darf den kompletten App-Start nicht blockieren (initDB() muss immer resolven).
+    try {
+      const existing = await db.exercises.toArray()
+      const byId = Object.fromEntries(existing.map(e => [e.id, e]))
+      const missing = EXERCISES_SEED.filter(e => !byId[e.id])
+      if (missing.length > 0) await db.exercises.bulkAdd(missing)
 
-    const ACCESSORY_GROUPS = {
-      trizeps_pushdowns: 'triceps',
-      oh_triceps_extension: 'triceps',
-      face_pulls: 'rear_delts_upper_back',
-      reverse_flys: 'rear_delts_upper_back',
-      bizep_curls: 'biceps',
-      hammer_curls: 'biceps',
-      cable_crunch: 'core',
-      hanging_leg_raise: 'core',
-      seitheben: 'side_delts',
-      cable_lateral_raise: 'side_delts',
-    }
-    const SWAP_OPTION_IDS = new Set([
-      'oh_triceps_extension',
-      'hammer_curls',
-      'reverse_flys',
-      'hanging_leg_raise',
-      'cable_lateral_raise',
-    ])
-    for (const exercise of existing) {
-      if (exercise.type !== 'accessory') continue
-      const group = exercise.muscleGroup ?? ACCESSORY_GROUPS[exercise.id] ?? null
-      if (!group) continue
-      const shouldSwap = SWAP_OPTION_IDS.has(exercise.id)
-      if (exercise.muscleGroup !== group || Boolean(exercise.isSwapOption) !== shouldSwap) {
-        await db.exercises.update(exercise.id, { muscleGroup: group, isSwapOption: shouldSwap })
+      const ACCESSORY_GROUPS = {
+        trizeps_pushdowns: 'triceps',
+        oh_triceps_extension: 'triceps',
+        face_pulls: 'rear_delts_upper_back',
+        reverse_flys: 'rear_delts_upper_back',
+        bizep_curls: 'biceps',
+        hammer_curls: 'biceps',
+        cable_crunch: 'core',
+        hanging_leg_raise: 'core',
+        seitheben: 'side_delts',
+        cable_lateral_raise: 'side_delts',
       }
-    }
+      const SWAP_OPTION_IDS = new Set([
+        'oh_triceps_extension',
+        'hammer_curls',
+        'reverse_flys',
+        'hanging_leg_raise',
+        'cable_lateral_raise',
+      ])
+      for (const exercise of existing) {
+        if (exercise.type !== 'accessory') continue
+        const group = exercise.muscleGroup ?? ACCESSORY_GROUPS[exercise.id] ?? null
+        if (!group) continue
+        const shouldSwap = SWAP_OPTION_IDS.has(exercise.id)
+        if (exercise.muscleGroup !== group || Boolean(exercise.isSwapOption) !== shouldSwap) {
+          await db.exercises.update(exercise.id, { muscleGroup: group, isSwapOption: shouldSwap })
+        }
+      }
 
-    // swapGroup für Haupt-/Variationsübungen nachziehen (Übungstausch-Feature)
-    const seedById = Object.fromEntries(EXERCISES_SEED.map(e => [e.id, e]))
-    for (const exercise of existing) {
-      if (exercise.type === 'accessory') continue
-      const group = seedById[exercise.id]?.swapGroup ?? exercise.swapGroup ?? null
-      if (group && exercise.swapGroup !== group) {
-        await db.exercises.update(exercise.id, { swapGroup: group })
+      // swapGroup für Haupt-/Variationsübungen nachziehen (Übungstausch-Feature)
+      const seedById = Object.fromEntries(EXERCISES_SEED.map(e => [e.id, e]))
+      for (const exercise of existing) {
+        if (exercise.type === 'accessory') continue
+        const group = seedById[exercise.id]?.swapGroup ?? exercise.swapGroup ?? null
+        if (group && exercise.swapGroup !== group) {
+          await db.exercises.update(exercise.id, { swapGroup: group })
+        }
       }
-    }
 
-    // equipment für Kurzhantel-Übungen nachziehen (Zwei-Hantel-Darstellung)
-    const DUMBBELL_IDS = new Set(['db_bench', 'db_ohp', 'seitheben', 'hammer_curls', 'reverse_flys'])
-    for (const exercise of existing) {
-      if (DUMBBELL_IDS.has(exercise.id) && exercise.equipment !== 'dumbbell') {
-        await db.exercises.update(exercise.id, { equipment: 'dumbbell' })
+      // equipment für Kurzhantel-Übungen nachziehen (Zwei-Hantel-Darstellung)
+      const DUMBBELL_IDS = new Set(['db_bench', 'db_ohp', 'seitheben', 'hammer_curls', 'reverse_flys'])
+      for (const exercise of existing) {
+        if (DUMBBELL_IDS.has(exercise.id) && exercise.equipment !== 'dumbbell') {
+          await db.exercises.update(exercise.id, { equipment: 'dumbbell' })
+        }
       }
-    }
 
-    // equipment für SZ-Stangen-Übungen nachziehen (eigenes, festes Stangengewicht)
-    const EZBAR_IDS = new Set(['bizep_curls', 'oh_triceps_extension'])
-    for (const exercise of existing) {
-      if (EZBAR_IDS.has(exercise.id) && exercise.equipment !== 'ezbar') {
-        await db.exercises.update(exercise.id, { equipment: 'ezbar' })
+      // equipment für SZ-Stangen-Übungen nachziehen (eigenes, festes Stangengewicht)
+      const EZBAR_IDS = new Set(['bizep_curls', 'oh_triceps_extension'])
+      for (const exercise of existing) {
+        if (EZBAR_IDS.has(exercise.id) && exercise.equipment !== 'ezbar') {
+          await db.exercises.update(exercise.id, { equipment: 'ezbar' })
+        }
       }
+    } catch (err) {
+      console.error('Übungs-Migration fehlgeschlagen, App startet trotzdem mit vorhandenem Datenbestand weiter:', err)
     }
   }
 

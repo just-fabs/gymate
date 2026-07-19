@@ -33,6 +33,7 @@ function PatternDebug() {
 export default function App() {
   const [screen, setScreen] = useState('dashboard')
   const [ready, setReady] = useState(false)
+  const [initError, setInitError] = useState(null)
 
   // Temporärer Debug-Harness für Bewegungsmuster (nur im Dev-Build): /?debug=patterns
   if (import.meta.env.DEV && typeof window !== 'undefined' && window.location.search.includes('debug=patterns')) {
@@ -40,7 +41,15 @@ export default function App() {
   }
 
   useEffect(() => {
-    initDB().then(() => setReady(true))
+    initDB()
+      .then(() => setReady(true))
+      .catch(err => {
+        // Nie unsichtbar hängen bleiben: auch bei einem Fehler weiterlaufen,
+        // damit vorhandene Trainingsdaten erreichbar bleiben (z.B. für Backup/Export).
+        console.error('initDB() fehlgeschlagen:', err)
+        setInitError(err)
+        setReady(true)
+      })
   }, [])
 
   if (!ready) {
@@ -49,6 +58,19 @@ export default function App() {
         <div className="text-center">
           <div className="text-primary mb-3 animate-bounce flex justify-center"><IconBarbell size={40} /></div>
           <div className="text-slate-400">Lade SBS Training...</div>
+        </div>
+      </div>
+    )
+  }
+
+  if (initError) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <div className="text-center px-8">
+          <div className="text-red-400 mb-3 flex justify-center"><IconBarbell size={40} /></div>
+          <h2 className="text-lg font-bold text-white mb-2">Start fehlgeschlagen</h2>
+          <p className="text-slate-400 text-sm mb-1">Deine gespeicherten Daten sind unangetastet.</p>
+          <p className="text-slate-600 text-xs">{String(initError?.message ?? initError)}</p>
         </div>
       </div>
     )

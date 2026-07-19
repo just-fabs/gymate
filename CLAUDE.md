@@ -60,6 +60,11 @@ Screens in `src/screens/`:
 - **`WorkoutCard.jsx` "Letztes Mal" line** — active card shows the most recent completed log entry for that exercise (weight, sets, RIR, note), computed in Workout.jsx (`lastByExercise`).
 - **`HistoryView.jsx`** — completed-session history as month calendar (day badges A/B/C) or list, with detail + delete.
 - **`CardioWarmup.jsx`** — cardio warm-up timer shown at top of exercise list.
+- **`ExerciseGuide.jsx`** — Bottom-sheet opened via the ⓘ button on `WorkoutCard`'s header: target muscles (`AnatomyFigure`), an animated movement loop (`MovementLoop`), a "Auf YouTube ansehen" search link (pre-filtered to <4 min videos), step-by-step execution cues, form tips, and a click-to-load YouTube embed (`youtube-nocookie.com`, not auto-loaded to avoid unwanted network/data use).
+- **`AnatomyFigure.jsx`** — stilized SVG body (front + back view); colors primary muscles red and secondary muscles amber based on the region lists in `data/exerciseGuides.js`.
+- **`MovementLoop.jsx`** — stateless SVG animation library, one component per movement pattern (`squat`, `hinge`, `bench`, `press`, `row`, `bentraise`, `pulldown`, `curl`, `pushdown`, `raise`, `facepull`, `crunch`, `legraise`). Each exercise maps to one pattern in `data/exerciseGuides.js`.
+
+`src/data/exerciseGuides.js` holds the guide content for all 22 exercises (target muscles, movement pattern, steps, tips, curated `videoId`, search query) plus `youtubeSearchUrl()`. `App.jsx` has a dev-only pattern preview at `/?debug=patterns` (gated behind `import.meta.env.DEV`, tree-shaken out of production builds).
 
 ### Exercise Swap System
 

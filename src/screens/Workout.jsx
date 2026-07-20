@@ -8,7 +8,7 @@ import WorkoutSummary from '../components/WorkoutSummary'
 import { completeWorkout, skipWorkout, forceCompleteWorkout, findActiveLog } from '../logic/autoregulation'
 import { calcWarmupSets } from '../logic/warmup'
 import { calcPlatesPerSide } from '../logic/plateCalculator'
-import { effectiveBarWeight } from '../logic/equipment'
+import { effectiveBarWeight, usesBarbellPlates } from '../logic/equipment'
 import {
   IconDots, IconPlay, IconPause, IconSkip, IconStop, IconTrash, IconCheck, IconInfo
 } from '../components/Icons'
@@ -25,6 +25,7 @@ function computeCurrentSet(activeCardId, log, exercises, warmupCheckedMap, warmu
   const checked = warmupCheckedMap[activeCardId] ?? Array(WARMUP_COUNT).fill(false)
   const warmupSets = warmupSetsMap[activeCardId] ?? null
   const barWeight = effectiveBarWeight(exercise, barbellConfig.barbellWeight)
+  const plated = usesBarbellPlates(exercise)
 
   // Nächster offener Aufwärmsatz
   if (warmupSets) {
@@ -55,7 +56,7 @@ function computeCurrentSet(activeCardId, log, exercises, warmupCheckedMap, warmu
       weight: exLog.weight,
       reps: exercise.repsPerSet,
       isWarmup: false,
-      plates: calcPlatesPerSide(exLog.weight, barWeight, barbellConfig.plateCounts),
+      plates: plated ? calcPlatesPerSide(exLog.weight, barWeight, barbellConfig.plateCounts) : null,
       type: exercise.type,
       equipment: exercise.equipment ?? 'barbell',
       barWeight,

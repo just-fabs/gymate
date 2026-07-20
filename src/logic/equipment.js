@@ -11,6 +11,17 @@ export function isEzBar(exercise) {
   return exercise?.equipment === 'ezbar'
 }
 
+/**
+ * Ob für die Übung überhaupt ein Scheibenrechner sinnvoll ist.
+ * Nur Lang- und SZ-Stange werden mit Hantelscheiben pro Seite beladen; Kurzhanteln
+ * bekommen eine eigene Zwei-Hantel-Ansicht, Kabel-/Maschinen-/Körpergewichtsübungen
+ * gar keine (sonst würde vom leichteren Gewicht fälschlich ein Stangengewicht abgezogen).
+ */
+export function usesBarbellPlates(exercise) {
+  const eq = exercise?.equipment ?? 'barbell'
+  return eq === 'barbell' || eq === 'ezbar'
+}
+
 /** Das für die Scheiben-/Aufwärmberechnung tatsächlich relevante Stangengewicht. */
 export function effectiveBarWeight(exercise, barbellWeight) {
   return isEzBar(exercise) ? EZ_BAR_WEIGHT : barbellWeight

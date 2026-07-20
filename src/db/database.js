@@ -211,6 +211,7 @@ const EXERCISES_SEED = [
     type: 'variation',
     mainLift: null,
     swapGroup: 'pull',
+    equipment: 'cable',
     trainingMax: 40,
     intensity: 0.75,
     repsPerSet: 8,
@@ -228,6 +229,7 @@ const EXERCISES_SEED = [
     type: 'accessory',
     muscleGroup: 'triceps',
     mainLift: null,
+    equipment: 'cable',
     trainingMax: 15,
     intensity: 1.0,
     repsPerSet: 15,
@@ -243,6 +245,7 @@ const EXERCISES_SEED = [
     type: 'accessory',
     muscleGroup: 'rear_delts_upper_back',
     mainLift: null,
+    equipment: 'cable',
     trainingMax: 15,
     intensity: 1.0,
     repsPerSet: 15,
@@ -274,6 +277,7 @@ const EXERCISES_SEED = [
     type: 'accessory',
     muscleGroup: 'core',
     mainLift: null,
+    equipment: 'cable',
     trainingMax: 25,
     intensity: 1.0,
     repsPerSet: 20,
@@ -356,6 +360,7 @@ const EXERCISES_SEED = [
     type: 'accessory',
     muscleGroup: 'core',
     mainLift: null,
+    equipment: 'bodyweight',
     trainingMax: 10,
     intensity: 1.0,
     repsPerSet: 15,
@@ -372,6 +377,7 @@ const EXERCISES_SEED = [
     type: 'accessory',
     muscleGroup: 'side_delts',
     mainLift: null,
+    equipment: 'cable',
     trainingMax: 5,
     intensity: 1.0,
     repsPerSet: 15,
@@ -457,6 +463,24 @@ export async function initDB() {
       for (const exercise of existing) {
         if (EZBAR_IDS.has(exercise.id) && exercise.equipment !== 'ezbar') {
           await db.exercises.update(exercise.id, { equipment: 'ezbar' })
+        }
+      }
+
+      // equipment für Kabel-/Körpergewichtsübungen nachziehen — kein Scheibenrechner,
+      // sonst würde vom leichten Gewicht fälschlich das Langhantelgewicht abgezogen
+      // ("je Seite −X kg / X kg offen").
+      const NON_PLATE_EQUIPMENT = {
+        pulldowns: 'cable',
+        trizeps_pushdowns: 'cable',
+        face_pulls: 'cable',
+        cable_crunch: 'cable',
+        cable_lateral_raise: 'cable',
+        hanging_leg_raise: 'bodyweight',
+      }
+      for (const exercise of existing) {
+        const eq = NON_PLATE_EQUIPMENT[exercise.id]
+        if (eq && exercise.equipment !== eq) {
+          await db.exercises.update(exercise.id, { equipment: eq })
         }
       }
     } catch (err) {

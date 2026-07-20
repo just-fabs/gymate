@@ -7,18 +7,19 @@ import { calcPlatesPerSide } from './plateCalculator'
  * @param {number} barbellWeight  - Stangengewicht (kg)
  * @param {number} rounding       - Rundungsschritt (z.B. 2.5)
  * @param {Object} plateCounts    - Verfügbare Scheiben
- * @param {string} equipment      - 'barbell' (Standard) oder 'dumbbell'
+ * @param {string} equipment      - 'barbell'/'ezbar' (mit Scheiben) oder 'dumbbell'/'cable'/... (ohne)
  * @returns {Array} Aufwärmsätze
  */
 export function calcWarmupSets(workingWeight, barbellWeight, rounding, plateCounts, equipment = 'barbell') {
   function rounded(w) {
     return Math.round(w / rounding) * rounding
   }
-  const dumbbell = equipment === 'dumbbell'
+  // Nur Lang-/SZ-Stange haben eine feste Leergewicht-Referenz und werden mit Scheiben beladen.
+  const plated = equipment === 'barbell' || equipment === 'ezbar'
 
-  // Bei Kurzhanteln gibt es kein "Nur Stange" — es fehlt die feste Leergewicht-Referenz
-  // der Langhantel, daher startet Satz 1 leicht prozentual statt am Stangengewicht.
-  const sets = dumbbell
+  // Ohne Stange gibt es kein "Nur Stange" — Satz 1 startet leicht prozentual
+  // statt am Stangengewicht (Kurzhantel, Kabel, Maschine, Körpergewicht).
+  const sets = !plated
     ? [
         { label: 'Satz 1', description: 'Leichtes Aufwärmen', weight: rounded(workingWeight * 0.4), reps: 8, repsLabel: '× 8' },
         { label: 'Satz 2', description: '50%', weight: rounded(workingWeight * 0.5), reps: 6, repsLabel: '× 6' },
@@ -34,9 +35,9 @@ export function calcWarmupSets(workingWeight, barbellWeight, rounding, plateCoun
         { label: 'Satz 5', description: '110%', weight: rounded(workingWeight * 1.1), reps: 1, repsLabel: '× 1' },
       ]
 
-  // Scheiben nur für Langhantel-Übungen berechnen — bei Kurzhanteln kein Stangengewicht-Abzug
+  // Scheiben nur für Stangen-Übungen berechnen — sonst kein Stangengewicht-Abzug
   return sets.map(s => ({
     ...s,
-    plates: dumbbell ? null : calcPlatesPerSide(s.weight, barbellWeight, plateCounts),
+    plates: plated ? calcPlatesPerSide(s.weight, barbellWeight, plateCounts) : null,
   }))
 }

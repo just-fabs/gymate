@@ -196,6 +196,7 @@ const EXERCISES_SEED = [
     type: 'variation',
     mainLift: null,
     swapGroup: 'pull',
+    equipment: 'cable',
     trainingMax: 30,
     intensity: 0.75,
     repsPerSet: 8,
@@ -471,6 +472,7 @@ export async function initDB() {
       // ("je Seite −X kg / X kg offen").
       const NON_PLATE_EQUIPMENT = {
         pulldowns: 'cable',
+        cs_rows: 'cable',
         trizeps_pushdowns: 'cable',
         face_pulls: 'cable',
         cable_crunch: 'cable',
@@ -503,6 +505,18 @@ export async function initDB() {
   for (const { key, value } of newKeys) {
     const existing = await db.appState.get(key)
     if (!existing) await db.appState.put({ key, value })
+  }
+
+  // Hantel-/Scheiben-Konfiguration absichern: bei sehr alten Datenbanken kann
+  // barbellWeight oder plateCounts fehlen bzw. leer sein. Ohne Scheiben findet der
+  // Rechner nichts und meldet alles als "offen" (z.B. "je Seite 13,75 kg · 13,75 kg offen").
+  const bwEntry = await db.appState.get('barbellWeight')
+  if (bwEntry == null || bwEntry.value == null) {
+    await db.appState.put({ key: 'barbellWeight', value: 20 })
+  }
+  const pcEntry = await db.appState.get('plateCounts')
+  if (pcEntry == null || !pcEntry.value || Object.keys(pcEntry.value).length === 0) {
+    await db.appState.put({ key: 'plateCounts', value: DEFAULT_PLATE_COUNTS })
   }
 }
 

@@ -196,6 +196,7 @@ const EXERCISES_SEED = [
     type: 'variation',
     mainLift: null,
     swapGroup: 'pull',
+    equipment: 'cable',
     trainingMax: 30,
     intensity: 0.75,
     repsPerSet: 8,
@@ -471,6 +472,7 @@ export async function initDB() {
       // ("je Seite −X kg / X kg offen").
       const NON_PLATE_EQUIPMENT = {
         pulldowns: 'cable',
+        cs_rows: 'cable',
         trizeps_pushdowns: 'cable',
         face_pulls: 'cable',
         cable_crunch: 'cable',

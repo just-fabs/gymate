@@ -35,8 +35,12 @@ export async function findActiveLog(week, day) {
  * Exakt gemäß SBS-Spezifikation.
  */
 export function calculateNewTrainingMax(exercise, log) {
+  // Accessories: +2,5 kg ab 2 RIR über Ziel, +1,25 kg bei 1 RIR über Ziel.
+  // Auf oder unter dem Ziel bleibt der TM stehen — Accessories senken nie ab.
   if (exercise.type === 'accessory') {
-    if (log.rirOnLastSet >= log.lastSetRIRTarget) return exercise.trainingMax + 1.25
+    const rirOver = log.rirOnLastSet - log.lastSetRIRTarget
+    if (rirOver >= 2) return exercise.trainingMax + 2.5
+    if (rirOver === 1) return exercise.trainingMax + 1.25
     return exercise.trainingMax
   }
 

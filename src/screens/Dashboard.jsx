@@ -3,6 +3,7 @@ import { db, calcWeight, getState, setState } from '../db/database'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { applyDeload, createActiveLogWithSelections, findActiveLog, getSwapCandidates, getDaySlots } from '../logic/autoregulation'
 import { exportBackup, backupOverdue, daysSince } from '../logic/backup'
+import { formatWeight } from '../logic/equipment'
 import { IconAlert, IconPlay, IconSwap, IconChevronDown, IconChevronUp, IconDownload } from '../components/Icons'
 
 const DAY_NAMES = { 1: 'Tag A', 2: 'Tag B', 3: 'Tag C' }
@@ -99,6 +100,7 @@ export default function Dashboard({ onNavigate }) {
           id: exLog.exerciseId,
           name: exercise.name,
           order: exercise.order,
+          exercise,
           weight: exLog.weight,
           repsPerSet: exLog.repsPerSet,
           setGoal: exLog.setGoal,
@@ -112,6 +114,7 @@ export default function Dashboard({ onNavigate }) {
           id: slot.id,
           name: chosen.name,
           order: slot.order,
+          exercise: chosen,
           weight: calcWeight(chosen.trainingMax, chosen.intensity, chosen.rounding),
           repsPerSet: chosen.repsPerSet,
           setGoal: chosen.setGoal,
@@ -236,7 +239,7 @@ export default function Dashboard({ onNavigate }) {
                                            bg-surface-3 rounded-xl px-3 py-2">
                   <span className="text-sm text-slate-200 font-medium">{e.name}</span>
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold text-primary">{e.weight} kg</span>
+                    <span className="text-sm font-bold text-primary">{formatWeight(e.exercise, e.weight)}</span>
                     <span className="text-xs text-slate-500">
                       {e.repsPerSet}×{e.setGoal}
                     </span>
@@ -290,7 +293,7 @@ export default function Dashboard({ onNavigate }) {
                             const isCurrent = selected === option.id
                             return (
                               <option key={option.id} value={option.id} disabled={chosenElsewhere && !isCurrent}>
-                                {option.name} — {calcWeight(option.trainingMax, option.intensity, option.rounding)} kg · {option.repsPerSet}×{option.setGoal}
+                                {option.name} — {formatWeight(option, calcWeight(option.trainingMax, option.intensity, option.rounding))} · {option.repsPerSet}×{option.setGoal}
                               </option>
                             )
                           })}

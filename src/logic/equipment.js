@@ -26,3 +26,13 @@ export function usesBarbellPlates(exercise) {
 export function effectiveBarWeight(exercise, barbellWeight) {
   return isEzBar(exercise) ? EZ_BAR_WEIGHT : barbellWeight
 }
+
+/**
+ * Gewichtsangabe für die Anzeige. Kurzhantel-Gewichte werden intern als
+ * Gesamtgewicht (beide Hanteln) gespeichert, dem Nutzer aber überall als
+ * Gewicht pro Hantel angezeigt — sonst lädt man die doppelte Last auf.
+ */
+export function formatWeight(exercise, weight) {
+  if (weight == null) return '–'
+  return isDumbbell(exercise) ? `${weight / 2} kg/Hantel` : `${weight} kg`
+}

@@ -193,22 +193,44 @@ export default function Einstellungen() {
 
   // ─── Import ──────────────────────────────────────────────────────────────
   async function importData(e) {
-    const file = e.target.files?.[0]
+    const input = e.target
+    const file = input.files?.[0]
     if (!file) return
-    const text = await file.text()
     try {
+      const text = await file.text()
       const data = JSON.parse(text)
-      if (!data.exercises || !data.logs) throw new Error('Invalid format')
-      await db.exercises.clear()
-      await db.workoutLogs.clear()
-      await db.appState.clear()
-      await db.exercises.bulkAdd(data.exercises)
-      await db.workoutLogs.bulkAdd(data.logs)
-      await db.appState.bulkAdd(data.state)
+
+      // Erst vollständig prüfen, dann erst Daten anfassen: ein ungültiges Backup
+      // darf den vorhandenen Bestand nicht zerstören.
+      const exercises = data.exercises
+      const logs = data.logs
+      const state = data.state ?? []
+      if (!Array.isArray(exercises) || !Array.isArray(logs) || !Array.isArray(state)) {
+        throw new Error('Ungültiges Backup-Format')
+      }
+      if (exercises.length === 0) throw new Error('Backup enthält keine Übungen')
+
+      const count = `${exercises.length} Übungen, ${logs.length} Einheiten`
+      if (!confirm(`Backup importieren (${count})?\n\nAlle aktuellen Trainingsdaten in dieser App werden dabei ersetzt.`)) return
+
+      // Alles in einer Transaktion: schlägt ein Schritt fehl, rollt Dexie zurück
+      // und der bisherige Datenbestand bleibt erhalten.
+      await db.transaction('rw', db.exercises, db.workoutLogs, db.appState, async () => {
+        await db.exercises.clear()
+        await db.workoutLogs.clear()
+        await db.appState.clear()
+        await db.exercises.bulkAdd(exercises)
+        if (logs.length) await db.workoutLogs.bulkAdd(logs)
+        if (state.length) await db.appState.bulkAdd(state)
+      })
+
       setTick(t => t + 1)
       alert('Import erfolgreich!')
     } catch (err) {
-      alert('Import fehlgeschlagen: ' + err.message)
+      alert('Import fehlgeschlagen: ' + err.message + '\n\nDeine bisherigen Daten sind unverändert.')
+    } finally {
+      // Zurücksetzen, damit dieselbe Datei erneut gewählt werden kann
+      input.value = ''
     }
   }
 

@@ -5,6 +5,7 @@ import {
   IconCalendar, IconList, IconChevronLeft, IconChevronRight,
   IconChevronDown, IconChevronUp, IconTrash, IconClock
 } from './Icons'
+import { formatWeight } from '../logic/equipment'
 
 const DAY_NAMES   = { 1: 'Tag A', 2: 'Tag B', 3: 'Tag C' }
 const DAY_LETTERS = { 1: 'A', 2: 'B', 3: 'C' }
@@ -48,7 +49,7 @@ function LogDetailBody({ log, exercises }) {
             <div>
               <div className="text-sm text-white font-medium">{ex.name}</div>
               <div className="text-xs text-slate-500">
-                {el.weight} kg × {el.repsPerSet} Wdh.
+                {formatWeight(ex, el.weight)} × {el.repsPerSet} Wdh.
               </div>
             </div>
             <div className="text-right">

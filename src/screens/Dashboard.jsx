@@ -4,7 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { applyDeload, createActiveLogWithSelections, findActiveLog, getSwapCandidates, getDaySlots } from '../logic/autoregulation'
 import { exportBackup, backupOverdue, daysSince } from '../logic/backup'
 import { formatWeight } from '../logic/equipment'
-import { IconAlert, IconPlay, IconSwap, IconChevronDown, IconChevronUp, IconDownload } from '../components/Icons'
+import { IconAlert, IconPlay, IconSwap, IconChevronDown, IconChevronUp, IconDownload, IconTrendDown, IconTrendUp } from '../components/Icons'
 
 const DAY_NAMES = { 1: 'Tag A', 2: 'Tag B', 3: 'Tag C' }
 const MUSCLE_GROUP_LABELS = {
@@ -58,6 +58,30 @@ export default function Dashboard({ onNavigate }) {
   })
   const lastBackupAt = useLiveQuery(async () => (await db.appState.get('lastBackupAt'))?.value ?? null)
   const showBackupBanner = backupOverdue(lastBackupAt, recentLogs?.length ?? 0)
+
+  // ─── Feature: Stall-Warnung pro Haupthebung ───────────────────────────────
+  // Zeigt pro Main-Lift den TM-Trend der letzten 3 Einheiten an; warnt, wenn der
+  // Training Max 2× in Folge gefallen ist (frühes Signal vor dem Deload-Vorschlag).
+  const MAIN_LIFT_IDS = ['squat', 'bench_press', 'deadlift', 'push_press']
+  const liftTrends = useMemo(() => {
+    if (!recentLogs || recentLogs.length === 0 || !allExercises) return []
+    const completed = [...recentLogs].sort((a, b) => (a.week * 10 + a.day) - (b.week * 10 + b.day))
+    return MAIN_LIFT_IDS.map(id => {
+      const vals = []
+      for (const log of completed) {
+        const el = log.exercises.find(e => e.exerciseId === id)
+        if (!el || el.newTrainingMax == null) continue
+        vals.push(el.newTrainingMax)
+        if (vals.length === 3) break // letzte 3 ausreichend
+      }
+      const rule = exerciseById[id]
+      // 2× in Folge gesunken
+      const trend = vals.length >= 3
+        ? (vals[2] < vals[1] && vals[1] < vals[0] ? 'down' : (vals[2] > vals[1] ? 'up' : 'flat'))
+        : 'flat'
+      return { id, name: rule?.name ?? id, trend, last: vals[vals.length - 1] ?? null }
+    })
+  }, [recentLogs, exerciseById])
 
   const slots = useMemo(
     () => (allExercises ? getDaySlots(allExercises, day) : []),
@@ -193,6 +217,29 @@ export default function Dashboard({ onNavigate }) {
                 </div>
               </div>
             </div>
+          </div>
+        )}
+
+        {/* Trend-Warnung je Haupthebung */}
+        {liftTrends.length > 0 && (
+          <div className="grid grid-cols-2 gap-2 mb-4">
+            {liftTrends.map(lift => (
+              <div key={lift.id} className={`card mb-0 ${lift.trend === 'down' ? 'border border-red-700/50 bg-red-950/20' : ''}`}>
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-semibold text-slate-200">{lift.name}</span>
+                  {lift.trend === 'down' && <IconTrendDown size={15} className="text-red-400" />}
+                  {lift.trend === 'up' && <IconTrendUp size={15} className="text-green-400" />}
+                </div>
+                <div className={`text-xs mt-0.5 ${lift.trend === 'down' ? 'text-red-400' : 'text-slate-500'}`}>
+                  {lift.last != null ? `TM ${Math.round(lift.last * 10) / 10} kg` : 'keine Daten'}
+                </div>
+                {lift.trend === 'down' && (
+                  <div className="text-[10px] text-red-400/80 mt-1">
+                    TM 2× gefallen — erwäge Deload
+                  </div>
+                )}
+              </div>
+            ))}
           </div>
         )}
 

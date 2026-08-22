@@ -45,47 +45,51 @@ export default function Fortschritt() {
   const bodyData = useLiveQuery(async () => (await db.appState.get('bodyData'))?.value)
 
   const chartData = React.useMemo(() => {
-    if (!logs || !exercises) return null
+      if (!logs || !exercises) return null
 
-    const liftLogs = logs
-      .map(log => {
-        const el = log.exercises.find(e => e.exerciseId === selectedLift)
-        if (!el) return null
-        let value
-        if (chartMode === 'weight') {
-          value = el.weight
-        } else if (chartMode === 'tm') {
-          value = el.newTrainingMax ?? null
-        } else {
-          value = sessionE1RM(el) ?? calcE1RM(el.weight, el.repsPerSet)
-        }
-        if (value === null) return null
-        return { week: log.week, day: log.day, value, date: log.date }
-      })
-      .filter(Boolean)
+      const liftLogs = logs
+        .map(log => {
+          const el = log.exercises.find(e => e.exerciseId === selectedLift)
+          if (!el) return null
+          let value
+          if (chartMode === 'weight') {
+            value = el.weight
+          } else if (chartMode === 'tm') {
+            value = el.newTrainingMax ?? null
+          } else {
+            value = sessionE1RM(el) ?? calcE1RM(el.weight, el.repsPerSet)
+          }
+          if (value === null) return null
+          // Echte Kalenderzeit statt nur Programm-Woche: startedAt als Zeitbasis,
+          // daraus kurzes Datums-Label für eine zeitlich korrekte Fortschrittskurve.
+          const ts = log.endedAt ?? log.startedAt ?? Date.parse(log.date)
+          return { week: log.week, day: log.day, value, date: log.date, ts, wlabel: `W${log.week}${['A','B','C'][log.day - 1] ?? log.day}` }
+        })
+        .filter(Boolean)
+        .sort((a, b) => (a.ts || 0) - (b.ts || 0))
 
-    if (liftLogs.length === 0) return null
+      if (liftLogs.length === 0) return null
 
-    const lift = MAIN_LIFTS.find(l => l.id === selectedLift)
-    const modeLabel = chartMode === 'weight' ? 'Arbeitsgewicht (kg)'
-      : chartMode === 'tm' ? 'Training Max (kg)'
-      : 'Est. 1RM (kg)'
+      const lift = MAIN_LIFTS.find(l => l.id === selectedLift)
+      const modeLabel = chartMode === 'weight' ? 'Arbeitsgewicht (kg)'
+        : chartMode === 'tm' ? 'Training Max (kg)'
+        : 'Est. 1RM (kg)'
 
-    return {
-      labels: liftLogs.map(l => `W${l.week}${['A','B','C'][l.day - 1]}`),
-      datasets: [{
-        label: `${lift.label} — ${modeLabel}`,
-        data: liftLogs.map(l => l.value),
-        borderColor: lift.color,
-        backgroundColor: lift.color + '20',
-        fill: true,
-        tension: 0.3,
-        pointBackgroundColor: lift.color,
-        pointRadius: 5,
-        pointHoverRadius: 7,
-      }]
-    }
-  }, [logs, exercises, selectedLift, chartMode])
+      return {
+        labels: liftLogs.map(l => l.date ? `${l.wlabel} · ${String(l.date).slice(5)}` : l.wlabel),
+        datasets: [{
+          label: `${lift.label} — ${modeLabel}`,
+          data: liftLogs.map(l => l.value),
+          borderColor: lift.color,
+          backgroundColor: lift.color + '20',
+          fill: true,
+          tension: 0.3,
+          pointBackgroundColor: lift.color,
+          pointRadius: 5,
+          pointHoverRadius: 7,
+        }]
+      }
+    }, [logs, exercises, selectedLift, chartMode])
 
   const chartOptions = {
     responsive: true,

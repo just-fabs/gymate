@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 
-import { calcPlatesPerSide, platesToList } from '../plateCalculator'
+import { calcPlatesPerSide, platesToList, nextAchievableWeight } from '../plateCalculator'
 import { calcE1RM, sessionE1RM, collectPRs, countPRs, latestE1RM, weeklyE1RMGain, strengthGainPct } from '../e1rm'
 import { calcBMR, calcWorkoutCalories } from '../calories'
 import { calcWarmupSets } from '../warmup'
@@ -54,5 +54,14 @@ describe('plateCalculator', () => {
     expect(totalPlates).toBe(30)
     // bevorzugt 2x15 über 1x20+1x10
     expect(r.plates).toEqual([{ size: 15, count: 2 }])
+  })
+
+  it('nextAchievableWeight schlägt machbare Nachbarlast vor', () => {
+    // Ziel 84 kg mit 20er Stange → (84-20)/2 = 32/S. Nur 20er/10er/2.5er:
+    // 32 = 20+10+2.5? mit counts... hier nicht exact -> Solver springt auf 85 (=32.5/S) od. 80
+    const r = nextAchievableWeight(84, 20, { 20: 2, 10: 4, 2.5: 4 }, 2.5)
+    expect(r).not.toBeNull()
+    const total = r.plates.reduce((s, p) => s + p.size * p.count, 0)
+    expect(total).toBe((r.weight - 20) / 2) // exakt machbar
   })
 })

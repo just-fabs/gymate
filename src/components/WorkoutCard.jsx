@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react'
 import { db } from '../db/database'
-import { calcPlatesPerSide } from '../logic/plateCalculator'
+import { calcPlatesPerSide, nextAchievableWeight } from '../logic/plateCalculator'
 import { isDumbbell, usesBarbellPlates, effectiveBarWeight } from '../logic/equipment'
 import BarbellView from './BarbellView'
 import DumbbellView from './DumbbellView'
@@ -345,13 +345,24 @@ export default function WorkoutCard({
             dumbbell ? (
               <DumbbellView weightPerHand={(activeWarmupSet ? activeWarmupSet.weight : weight) / 2} />
             ) : displayPlateData && (
-              <BarbellView
-                plates={displayPlateData.plates}
-                barbellWeight={displayPlateData.barbellWeight}
-                perSide={displayPlateData.perSide}
-                possible={displayPlateData.possible}
-                remainder={displayPlateData.remainder}
-              />
+              <>
+                <BarbellView
+                  plates={displayPlateData.plates}
+                  barbellWeight={displayPlateData.barbellWeight}
+                  perSide={displayPlateData.perSide}
+                  possible={displayPlateData.possible}
+                  remainder={displayPlateData.remainder}
+                />
+                {!displayPlateData.possible && (
+                  <NextPlateTip
+                    targetWeight={activeWarmupSet ? activeWarmupSet.weight : weight}
+                    barbellWeight={barWeight}
+                    plateCounts={plateCounts}
+                    fmt={fmtWeight}
+                    dumbbell={dumbbell}
+                  />
+                )}
+              </>
             )
           )}
         </>
@@ -361,6 +372,9 @@ export default function WorkoutCard({
       <div className="flex justify-around items-start py-2 mt-1">
         <Stepper label="Sets" value={exerciseLog.setsCompleted} min={0} max={exercise.setGoal + 2}
           onChange={v => updateField('setsCompleted', v)} />
+        <div className="w-px bg-white/10 self-stretch" />
+        <Stepper label="Reps (Ist)" value={exerciseLog.repsActual} min={0} max={exercise.repsPerSet + 5}
+          onChange={v => updateField('repsActual', v)} />
         <div className="w-px bg-white/10 self-stretch" />
         <Stepper
           label="RIR letzter Satz"
@@ -380,6 +394,11 @@ export default function WorkoutCard({
           }
         />
       </div>
+      {exerciseLog.repsActual && (
+        <div className="text-[11px] text-slate-500 -mt-1 text-center">
+          e1RM nutzt die tatsächlichen Reps (Soll: {exercise.repsPerSet}).
+        </div>
+      )}
 
       {/* Notiz */}
       <button onClick={() => setShowNotes(p => !p)}
@@ -403,6 +422,23 @@ export default function WorkoutCard({
           onClose={() => setShowGuide(false)}
         />
       )}
+    </div>
+  )
+}
+
+// ─── Feature: Smart-Plates — Vorschlag der nächsten erreichbaren Last ──────
+function NextPlateTip({ targetWeight, barbellWeight, plateCounts, fmt, dumbbell }) {
+  const suggestion = useMemo(
+    () => nextAchievableWeight(targetWeight, barbellWeight, plateCounts, 2.5),
+    [targetWeight, barbellWeight, plateCounts]
+  )
+  if (!suggestion) return null
+  return (
+    <div className="mt-2 px-3 py-2 rounded-xl bg-indigo-900/30 border border-indigo-700/40 text-xs text-indigo-200">
+      Mit deinen verfügbaren Scheiben sind <span className="font-bold">{targetWeight} kg</span> nicht
+      darstellbar. Nächstes machbares Gewicht:{' '}
+      <span className="font-bold text-white">{fmt ? fmt(suggestion.weight) : `${suggestion.weight} kg`}</span>
+      {dumbbell ? ' (pro Hantel)' : ` · ${suggestion.plates.map(p => `${p.count}×${p.size}`).join(' ')}`}
     </div>
   )
 }

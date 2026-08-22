@@ -110,3 +110,28 @@ export function platesToList(plates) {
   }
   return list
 }
+
+/**
+ * Nächste erreichbare Gesamtgewicht (kg), das mit dem verfügbaren Scheibeninventar
+ * exakt (pro Seite) bestückt werden kann. Springt von `targetWeight` aufwärts im
+ * `step` (meist 2.5), sofern eine exakte Kombination existiert — sonst `null`.
+ * Ergänzt den Backtracking-Solver um einen mathbaren Alternativ-Vorschlag,
+ * wenn das gewünschte Gewicht nicht darstellbar ist.
+ *
+ * @returns {{ weight:number, plates:Array }|null} oder null wenn nichts machbar
+ */
+export function nextAchievableWeight(targetWeight, barbellWeight, plateCounts, step = 2.5) {
+  const avail = {}
+  PLATE_SIZES.forEach(s => { avail[s] = Math.floor((plateCounts?.[s] ?? 0) / 2) })
+  // Auf dem Stangen-Raster ausrichten (Stangengewicht + n*step), sonst springt eine
+  // machbare Nachbarlast (z.B. 90 = 20 + 28×2.5) am Ziel (84) ungetroffen vorbei.
+  const start = barbellWeight + Math.ceil((targetWeight - barbellWeight) / step) * step
+  for (let w = start; w <= targetWeight + 30; w += step) {
+    const rounded = Math.round(w * 10) / 10
+    const perSide = Math.round(((rounded - barbellWeight) / 2) * 1000) / 1000
+    if (perSide < 0) continue
+    const exact = solveExact(perSide, 0, avail)
+    if (exact) return { weight: rounded, plates: exact }
+  }
+  return null
+}

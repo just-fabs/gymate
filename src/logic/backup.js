@@ -1,22 +1,71 @@
 import { db } from '../db/database'
 
 /**
- * Exportiert alle Daten als JSON-Download und merkt sich den Zeitpunkt.
- * Wird manuell (Einstellungen) und automatisch (nach jeder Einheit) genutzt.
+ * Baut das Backup-Payload (alle Tabellen) auf.
  */
-export async function exportBackup() {
+async function collectSnapshot() {
   const exercises = await db.exercises.toArray()
   const logs = await db.workoutLogs.toArray()
   const state = await db.appState.toArray()
-  const data = { exercises, logs, state, exportDate: new Date().toISOString() }
+  return { exercises, logs, state, exportDate: new Date().toISOString() }
+}
+
+/**
+ * Manueller Export: lädt alle Daten als JSON-Datei herunter.
+ * Nur hier wird lastBackupAt zuverlässig (nach dem Download) gesetzt.
+ */
+export async function exportBackup() {
+  const data = await collectSnapshot()
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
   a.download = `sbs-backup-${new Date().toISOString().split('T')[0]}.json`
   a.click()
-  URL.revokeObjectURL(url)
+  // Revoke verzögern, damit der Download (v.a. in Safari/Firefox) nicht abgeschnitten wird.
+  setTimeout(() => URL.revokeObjectURL(url), 10_000)
   await db.appState.put({ key: 'lastBackupAt', value: Date.now() })
+  return true
+}
+
+/**
+ * Auto-Backup ohne Download (nach abgeschlossener Einheit): speichert einen
+ * vollständigen Snapshot direkt in der lokalen IndexedDB (appState-Key `localBackup`).
+ *
+ * Browser blocken programmatische Downloads ohne User-Gesture, daher ist der alte
+ * Weg (exportBackup im Auto-Modus) unzuverlässig — hier wird lastBackupAt NUR
+ * gesetzt, wenn der Snapshot tatsächlich geschrieben wurde (kein "maskierter Datenverlust").
+ */
+export async function autoBackup() {
+  const data = await collectSnapshot()
+  await db.appState.put({ key: 'localBackup', value: data })
+  await db.appState.put({ key: 'lastBackupAt', value: Date.now() })
+  return true
+}
+
+/**
+ * Letzten lokalen Auto-Backup-Snapshot auslesen (für Restore/Restore-Vorschau).
+ * null wenn keiner existiert.
+ */
+export async function getLocalBackup() {
+  const entry = await db.appState.get('localBackup')
+  return entry?.value ?? null
+}
+
+/**
+ * Stellt einen lokalen Auto-Backup-Snapshot wieder her (überschreibt alle Tabellen).
+ */
+export async function restoreLocalBackup(data) {
+  if (!data?.exercises || !data?.logs || !data?.state) throw new Error('Ungültiger Backup-Snapshot')
+  await db.transaction('rw', db.exercises, db.workoutLogs, db.appState, async () => {
+    await db.exercises.clear()
+    await db.workoutLogs.clear()
+    // appState NICHT komplett leeren: localBackup/lastBackupAt/autoBackupEnabled behalten
+    await db.appState.bulkAdd(data.state.filter(s => s.key !== 'localBackup' && s.key !== 'lastBackupAt'))
+    await db.exercises.bulkAdd(data.exercises)
+    await db.workoutLogs.bulkAdd(data.logs)
+  })
+  return true
 }
 
 /** Ganze Tage seit einem Timestamp; null wenn keiner vorhanden. */

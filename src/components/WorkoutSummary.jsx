@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/database'
 import { collectPRs, strengthGainPct, latestE1RM, weeklyE1RMGain } from '../logic/e1rm'
 import { calcWorkoutCalories } from '../logic/calories'
-import { exportBackup } from '../logic/backup'
+import { autoBackup } from '../logic/backup'
 import { IconTrophy, IconStar, IconTrendUp, IconFlame, IconCheck } from './Icons'
 
 function activeDurationMs(log) {
@@ -92,7 +92,7 @@ export default function WorkoutSummary({ logId, onDone }) {
     if (finishing) return
     setFinishing(true)
     try {
-      if (autoBackup) await exportBackup()
+      if (autoBackup) await autoBackup()
     } catch (e) { console.error('Auto-Backup fehlgeschlagen', e) }
     onDone()
   }

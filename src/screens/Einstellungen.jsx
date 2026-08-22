@@ -3,7 +3,7 @@ import { db } from '../db/database'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { PLATE_SIZES, PLATE_COLORS, DEFAULT_PLATE_COUNTS } from '../logic/plateCalculator'
 import { calcBMR } from '../logic/calories'
-import { exportBackup, daysSince } from '../logic/backup'
+import { exportBackup, daysSince, getLocalBackup, restoreLocalBackup } from '../logic/backup'
 import { IconCheck, IconAlert, IconDownload, IconUpload } from '../components/Icons'
 
 function TMInput({ exercise, onUpdate }) {
@@ -188,6 +188,17 @@ export default function Einstellungen() {
 
   async function handleExport() {
     await exportBackup()
+    flash()
+  }
+
+  async function handleRestoreLocal() {
+    const snapshot = await getLocalBackup()
+    if (!snapshot) { flash(); return } // keine lokale Sicherung
+    const ok = window.confirm(
+      `Lokalen Backup-Stand wiederherstellen? (${snapshot.logs.length} Einheiten, Stand ${snapshot.exportDate.slice(0,10)})`
+    )
+    if (!ok) return
+    await restoreLocalBackup(snapshot)
     flash()
   }
 
@@ -500,6 +511,9 @@ export default function Einstellungen() {
           <div className="space-y-2">
             <button className="btn-primary flex items-center justify-center gap-2" onClick={handleExport}>
               <IconDownload size={15} /> Backup exportieren (JSON)
+            </button>
+            <button className="btn-secondary text-center cursor-pointer py-3 flex items-center justify-center gap-2 w-full" onClick={handleRestoreLocal}>
+              <IconUpload size={15} /> Lokalen Stand wiederherstellen
             </button>
             <label className="block">
               <input type="file" accept=".json" className="hidden" onChange={importData} />

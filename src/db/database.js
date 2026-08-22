@@ -392,15 +392,22 @@ const EXERCISES_SEED = [
 ]
 
 // ─── Init / Seed ──────────────────────────────────────────────────────────────
-export async function initDB() {
+// Single-Flight: parallele initDB()-Aufrufe (React-StrictMode-Effekt / zwei Tabs)
+// sollen nicht doppelt seeden (sonst ConstraintError beim zweiten bulkAdd).
+let _initPromise = null
+export function initDB() {
+  if (_initPromise) return _initPromise
+  _initPromise = _initDBImpl().catch(err => {
+    _initPromise = null // bei Fehler erneut versuchbar, ohne hängen zu bleiben
+    throw err
+  })
+  return _initPromise
+}
+
+async function _initDBImpl() {
   const count = await db.exercises.count()
   if (count === 0) {
     await db.exercises.bulkAdd(EXERCISES_SEED)
-    await db.appState.put({ key: 'currentWeek', value: 6 })
-    await db.appState.put({ key: 'currentDay', value: 1 })
-    await db.appState.put({ key: 'frequency', value: 3 })
-    await db.appState.put({ key: 'barbellWeight', value: 20 })
-    await db.appState.put({ key: 'plateCounts', value: DEFAULT_PLATE_COUNTS })
     console.log('DB seeded with initial data')
   }
   if (count > 0) {
@@ -490,8 +497,16 @@ export async function initDB() {
     }
   }
 
-  // Neue appState-Keys für neue Features (immer prüfen, damit bestehende DBs aktualisiert werden)
+  // Neue appState-Keys für neue Features (immer prüfen, damit bestehende DBs aktualisiert werden).
+  // currentWeek/day/frequency + barbellWeight/plateCounts stehen HIER und nicht nur im Seed-Zweig,
+  // damit sie auch bei einem Bestand (count>0) nachgezogen werden, falls der Erst-Seed zwischendrin
+  // abbrach (sonst blieben sie forever undefined → Week/Day-Logik bricht still).
   const newKeys = [
+    { key: 'currentWeek',    value: 6 },
+    { key: 'currentDay',     value: 1 },
+    { key: 'frequency',      value: 3 },
+    { key: 'barbellWeight',  value: 20 },
+    { key: 'plateCounts',    value: DEFAULT_PLATE_COUNTS },
     { key: 'deloadSuggestions',   value: [] },
     { key: 'pauseTimerEnabled',   value: true },
     { key: 'pauseTimerDurations', value: { main: 180, variation: 150, accessory: 90 } },

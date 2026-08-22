@@ -184,14 +184,19 @@ export async function createActiveLogWithSelections(week, day, selections = {}) 
   const finalExercises = slots.map(slot => {
     const candidates = getSwapCandidates(slot, allExercises)
     const wanted = candidates.find(e => e.id === selections[slot.id] && !usedIds.has(e.id))
+    // Reihenfolge der Fallbacks KORREKT: nur unbenutzte Übungen wählen. Der frühere
+    // finale `?? slot`-Fallback konnte eine bereits vergebene Übung duplizieren
+    // (→ TM-Anpassung doppelt angewandt in completeWorkout). Stattdessen: wenn kein
+    // freier Kandidat übrig, Slot leer lassen statt zu duplizieren.
     const resolved =
       wanted ??
       (!usedIds.has(slot.id) ? slot : null) ??
       candidates.find(e => !usedIds.has(e.id)) ??
-      slot
+      null
+    if (!resolved) return null
     usedIds.add(resolved.id)
     return { exercise: resolved, order: slot.order }
-  })
+  }).filter(Boolean)
 
   const exerciseLogs = buildExerciseLogs(
     finalExercises.sort((a, b) => a.order - b.order).map(f => f.exercise)

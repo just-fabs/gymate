@@ -128,8 +128,12 @@ export default function WorkoutCard({
       e.exerciseId === exerciseLog.exerciseId ? { ...e, weight: newWeight } : e
     )
     await db.workoutLogs.update(logId, { exercises: updatedExercises })
-    const newTM = newWeight / exercise.intensity
-    await db.exercises.update(exercise.id, { trainingMax: newTM })
+    // TM ableiten ohne NaN/Infinity zu persistieren (fehlende/0-Intensity wollte bisher NaN schreiben)
+    const intensity = Number(exercise.intensity)
+    const newTM = intensity > 0 ? newWeight / intensity : exercise.trainingMax
+    if (Number.isFinite(newTM) && newTM > 0) {
+      await db.exercises.update(exercise.id, { trainingMax: newTM })
+    }
     onUpdate()
   }
 

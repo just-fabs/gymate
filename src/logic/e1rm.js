@@ -12,7 +12,9 @@ export function calcE1RM(weight, reps, rir = 0) {
 /** e1RM einer Übung aus einem Workout-Log-Eintrag (null wenn keine Daten). */
 export function sessionE1RM(exLog) {
   if (exLog.setsCompleted == null || exLog.rirOnLastSet == null) return null
-  return calcE1RM(exLog.weight, exLog.repsPerSet, exLog.rirOnLastSet)
+  // Ist-Reps bevorzugen, falls erfasst (korrekte e1RM); sonst Soll-Reps als Fallback.
+  const reps = exLog.repsActual ?? exLog.repsPerSet
+  return calcE1RM(exLog.weight, reps, exLog.rirOnLastSet)
 }
 
 const logKey = l => l.week * 10 + l.day

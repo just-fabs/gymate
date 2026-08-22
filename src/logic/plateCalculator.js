@@ -25,6 +25,40 @@ export const DEFAULT_PLATE_COUNTS = {
  * @param {Object} plateCounts   - { 25: 2, 20: 2, ... } — Gesamtanzahl Scheiben (beide Seiten)
  * @returns {{ plates: Array, perSide: number, remainder: number, possible: boolean }}
  */
+/**
+ * Backtracking-Solver: sucht eine exakte Scheiben-Kombination pro Seite.
+ * Reiner Greedy (siehe calcPlatesPerSide) scheitert z.B. bei Inventar {20:1,15:2}
+ * und Ziel 30/kg Seite: Greedy nimmt 20, Rest 10 bleibt liegen, obwohl 15+15 passt.
+ * Bevorzugt große Scheiben, aber findet auch nicht-greedy Kombinationen.
+ * @returns {Array<{size,count}>|null} exakte Lösung oder null wenn unmöglich
+ */
+function solveExact(remaining, idx, avail) {
+  if (Math.abs(remaining) < 0.005) return []
+  if (idx >= PLATE_SIZES.length) return null
+  const size = PLATE_SIZES[idx]
+  const maxCount = avail[size] ?? 0
+  // von der größten plausiblen Anzahl absteigend probieren (bevorzugt große Scheiben)
+  const maxFit = Math.floor((remaining + 0.001) / size)
+  for (let c = Math.min(maxCount, maxFit); c >= 0; c--) {
+    const rest = Math.round((remaining - c * size) * 1000) / 1000
+    if (rest < -0.0001) continue
+    const sub = solveExact(rest, idx + 1, avail)
+    if (sub) {
+      if (c > 0) return [{ size, count: c }].concat(sub)
+      return sub
+    }
+  }
+  return null
+}
+
+function availablePerSide(plateCounts) {
+  const avail = {}
+  PLATE_SIZES.forEach(size => {
+    avail[size] = Math.floor((plateCounts?.[size] ?? 0) / 2)
+  })
+  return avail
+}
+
 export function calcPlatesPerSide(targetWeight, barbellWeight, plateCounts) {
   const perSide = Math.round(((targetWeight - barbellWeight) / 2) * 1000) / 1000
 
@@ -35,19 +69,21 @@ export function calcPlatesPerSide(targetWeight, barbellWeight, plateCounts) {
     return { plates: [], perSide: 0, remainder: 0, possible: true }
   }
 
-  // Pro Seite verfügbare Scheiben = floor(Gesamtanzahl / 2)
-  const availablePerSide = {}
-  PLATE_SIZES.forEach(size => {
-    availablePerSide[size] = Math.floor((plateCounts[size] ?? 0) / 2)
-  })
+  const avail = availablePerSide(plateCounts)
 
+  // 1) Exakte Lösung per Backtracking bevorzugen (korrekt auch bei nicht-greedy-bestückten Inventaren)
+  const exact = solveExact(perSide, 0, avail)
+  if (exact) {
+    return { plates: exact, perSide, remainder: 0, possible: true }
+  }
+
+  // 2) Fallback: so nah wie möglich packen (partial, remainder>0) wie bisher
   let remaining = perSide
   const result = []
-
   for (const size of PLATE_SIZES) {
     if (remaining < 0.001) break
-    const maxFit = Math.floor((remaining + 0.001) / size)  // +epsilon für Floating-Point
-    const maxAvail = availablePerSide[size]
+    const maxFit = Math.floor((remaining + 0.001) / size)
+    const maxAvail = avail[size]
     const use = Math.min(maxFit, maxAvail)
     if (use > 0) {
       result.push({ size, count: use })

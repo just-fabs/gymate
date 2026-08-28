@@ -35,7 +35,7 @@ export default function WorkoutSummary({ logId, onDone }) {
   const bodyData = useLiveQuery(async () => (await db.appState.get('bodyData'))?.value)
   const weightLog = useLiveQuery(async () => (await db.appState.get('weightLog'))?.value ?? [])
   const liftGoals = useLiveQuery(async () => (await db.appState.get('liftGoals'))?.value ?? {})
-  const autoBackup = useLiveQuery(async () => (await db.appState.get('autoBackupEnabled'))?.value ?? false)
+  const autoBackupEnabled = useLiveQuery(async () => (await db.appState.get('autoBackupEnabled'))?.value ?? false)
 
   if (!log || !allLogs || !exercises) {
     return (
@@ -92,7 +92,7 @@ export default function WorkoutSummary({ logId, onDone }) {
     if (finishing) return
     setFinishing(true)
     try {
-      if (autoBackup) await autoBackup()
+      if (autoBackupEnabled) await autoBackup()
     } catch (e) { console.error('Auto-Backup fehlgeschlagen', e) }
     onDone()
   }

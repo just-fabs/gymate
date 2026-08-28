@@ -59,6 +59,15 @@ export default function Dashboard({ onNavigate }) {
   const lastBackupAt = useLiveQuery(async () => (await db.appState.get('lastBackupAt'))?.value ?? null)
   const showBackupBanner = backupOverdue(lastBackupAt, recentLogs?.length ?? 0)
 
+  const slots = useMemo(
+    () => (allExercises ? getDaySlots(allExercises, day) : []),
+    [allExercises, day]
+  )
+  const exerciseById = useMemo(
+    () => Object.fromEntries((allExercises ?? []).map(e => [e.id, e])),
+    [allExercises]
+  )
+
   // ─── Feature: Stall-Warnung pro Haupthebung ───────────────────────────────
   // Zeigt pro Main-Lift den TM-Trend der letzten 3 Einheiten an; warnt, wenn der
   // Training Max 2× in Folge gefallen ist (frühes Signal vor dem Deload-Vorschlag).
@@ -82,15 +91,6 @@ export default function Dashboard({ onNavigate }) {
       return { id, name: rule?.name ?? id, trend, last: vals[vals.length - 1] ?? null }
     })
   }, [recentLogs, exerciseById])
-
-  const slots = useMemo(
-    () => (allExercises ? getDaySlots(allExercises, day) : []),
-    [allExercises, day]
-  )
-  const exerciseById = useMemo(
-    () => Object.fromEntries((allExercises ?? []).map(e => [e.id, e])),
-    [allExercises]
-  )
 
   // Auswahl initialisieren: zuletzt verwendete Auswahl für diesen Tag übernehmen
   useEffect(() => {

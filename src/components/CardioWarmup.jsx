@@ -3,10 +3,10 @@ import { IconCheck, IconRun, IconPlay, IconPause } from './Icons'
 
 const DURATION = 5 * 60
 
-export default function CardioWarmup() {
+export default function CardioWarmup({ initialDone = false, onDone }) {
   const [secondsLeft, setSecondsLeft] = useState(DURATION)
   const [running, setRunning] = useState(false)
-  const [done, setDone] = useState(false)
+  const [done, setDone] = useState(initialDone)
   const startedAtRef   = useRef(null) // wall-clock timestamp when current segment started
   const accumulatedRef = useRef(0)    // total elapsed seconds across all previous segments
 
@@ -21,7 +21,7 @@ export default function CardioWarmup() {
       setSecondsLeft(left)
       if (left <= 0) {
         setRunning(false)
-        setDone(true)
+        finishDone()
       }
     }
 
@@ -42,9 +42,14 @@ export default function CardioWarmup() {
     }
   }, [running])
 
+  function finishDone() {
+    setDone(true)
+    onDone?.()
+  }
+
   function skip() {
     setRunning(false)
-    setDone(true)
+    finishDone()
   }
 
   const mins = Math.floor(secondsLeft / 60)
@@ -53,12 +58,13 @@ export default function CardioWarmup() {
 
   if (done) {
     return (
-      <div className="card border-l-4 border-l-green-500 opacity-80 flex items-center gap-3">
-        <span className="text-green-400 flex-shrink-0"><IconCheck size={18} /></span>
+      <div className="card border-l-4 border-l-orange-500 opacity-80 flex items-center gap-3">
+        <span className="flex-shrink-0 w-9 h-9 rounded-full flex items-center justify-center bg-orange-900/40 text-orange-300"><IconRun size={16} /></span>
         <div className="flex-1 min-w-0">
           <div className="font-semibold text-white text-sm">Cardio Warmup</div>
-          <div className="text-xs text-slate-400">Abgeschlossen</div>
+          <div className="text-xs text-slate-400">Abgeschlossen · wird für diese Einheit nicht erneut angezeigt</div>
         </div>
+        <span className="text-[11px] px-2 py-0.5 rounded-full font-semibold bg-green-900/30 text-green-400">✓ erledigt</span>
       </div>
     )
   }

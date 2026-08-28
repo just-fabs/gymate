@@ -86,7 +86,7 @@ export default function ExerciseGuide({ exercise, guide, onClose }) {
               <div className="space-y-2">
                 {guide.steps.map((step, i) => (
                   <div key={i} className="flex gap-2.5 items-start text-sm text-slate-300">
-                    <span className="w-5 h-5 rounded-full bg-primary/25 text-indigo-300 text-[11px] font-semibold
+                    <span className="w-5 h-5 rounded-full bg-primary/25 text-orange-300 text-[11px] font-semibold
                                      flex items-center justify-center flex-shrink-0 mt-0.5">
                       {i + 1}
                     </span>

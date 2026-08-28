@@ -13,7 +13,7 @@ import { IconStar } from '../components/Icons'
 ChartJS.register(LineElement, PointElement, LinearScale, CategoryScale, Tooltip, Legend, Filler)
 
 const MAIN_LIFTS = [
-  { id: 'squat',       label: 'Squat',       color: '#6366f1' },
+  { id: 'squat',       label: 'Squat',       color: '#f97316' },
   { id: 'bench_press', label: 'Bench Press', color: '#ec4899' },
   { id: 'deadlift',    label: 'Deadlift',    color: '#f59e0b' },
   { id: 'push_press',  label: 'Push Press',  color: '#10b981' },
@@ -97,10 +97,10 @@ export default function Fortschritt() {
     plugins: {
       legend: { display: false },
       tooltip: {
-        backgroundColor: '#2a2a3e',
+        backgroundColor: '#2c2c2c',
         titleColor: '#e2e8f0',
         bodyColor: '#94a3b8',
-        borderColor: '#6366f1',
+        borderColor: '#f97316',
         borderWidth: 1,
       }
     },

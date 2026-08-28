@@ -9,7 +9,7 @@ import { formatWeight } from '../logic/equipment'
 
 const DAY_NAMES   = { 1: 'Tag A', 2: 'Tag B', 3: 'Tag C' }
 const DAY_LETTERS = { 1: 'A', 2: 'B', 3: 'C' }
-const DAY_COLORS  = { 1: '#6366f1', 2: '#14b8a6', 3: '#f59e0b' }
+const DAY_COLORS  = { 1: '#f97316', 2: '#14b8a6', 3: '#f59e0b' }
 const WEEKDAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
 const MONTH_NAMES = [
   'Januar', 'Februar', 'März', 'April', 'Mai', 'Juni',
@@ -198,7 +198,7 @@ export default function HistoryView() {
               const hasLogs = dayLogs.length > 0
               const isToday = key === todayKey
               const isSelected = key === selectedDate
-              const color = hasLogs ? DAY_COLORS[dayLogs[0].day] ?? '#6366f1' : null
+              const color = hasLogs ? DAY_COLORS[dayLogs[0].day] ?? '#f97316' : null
               return (
                 <button
                   key={key}

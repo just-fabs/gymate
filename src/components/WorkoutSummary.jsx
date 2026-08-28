@@ -160,8 +160,8 @@ export default function WorkoutSummary({ logId, onDone }) {
         )}
 
         {gain !== null && gain > 0 && (
-          <div className="card bg-indigo-900/20 border border-primary/30 text-center">
-            <span className="text-sm text-indigo-200 inline-flex items-center gap-2">
+          <div className="card bg-orange-900/20 border border-primary/30 text-center">
+            <span className="text-sm text-orange-200 inline-flex items-center gap-2">
               <IconTrendUp size={16} /> {gain} % stärker seit deiner ersten Einheit
             </span>
           </div>
@@ -172,7 +172,7 @@ export default function WorkoutSummary({ logId, onDone }) {
           <div key={g.id} className="card">
             <div className="flex justify-between items-baseline mb-1.5">
               <span className="text-sm text-white font-semibold">{g.name} — Ziel {g.goal} kg</span>
-              <span className={`text-sm font-semibold ${g.pct >= 100 ? 'text-green-400' : 'text-indigo-300'}`}>
+              <span className={`text-sm font-semibold ${g.pct >= 100 ? 'text-green-400' : 'text-orange-300'}`}>
                 {g.pct} %
               </span>
             </div>

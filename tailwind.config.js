@@ -4,11 +4,11 @@ export default {
   theme: {
     extend: {
       colors: {
-        primary: '#6366f1',
-        'primary-dark': '#4f46e5',
-        surface: '#1e1e2e',
-        'surface-2': '#2a2a3e',
-        'surface-3': '#363650',
+        primary: '#f97316',
+        'primary-dark': '#ea580c',
+        surface: '#1f1f1f',
+        'surface-2': '#2c2c2c',
+        'surface-3': '#383838',
       }
     }
   },

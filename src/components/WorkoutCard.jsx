@@ -12,16 +12,35 @@ import {
 } from './Icons'
 
 // ─── Stepper ─────────────────────────────────────────────────────────────────
-function Stepper({ value, onChange, min = 0, max = 10, label, extra }) {
+// Scrollbar (rad ins Wheel ziehen) + manuelle Eingabe via Tastatur (type=number).
+function clamp(v, min, max) { return Math.min(max, Math.max(min, v)) }
+
+function Stepper({ value, onChange, min = 0, max = 10, step = 1, label, extra }) {
+  const update = (v) => onChange(clamp(v, min, max))
   return (
     <div className="flex flex-col items-center gap-1">
       <span className="label-sm">{label}</span>
-      <div className="flex items-center gap-2">
-        <button className="stepper-btn" onClick={() => onChange(Math.max(min, (value ?? 0) - 1))}>−</button>
-        <span className={`w-8 text-center text-xl font-bold ${value === null ? 'text-slate-500' : 'text-white'}`}>
-          {value === null ? '–' : value}
-        </span>
-        <button className="stepper-btn" onClick={() => onChange(Math.min(max, (value ?? 0) + 1))}>+</button>
+      <div className="flex items-center gap-1">
+        <button className="stepper-btn" onClick={() => update((value ?? 0) - step)}>−</button>
+        <input
+          type="number"
+          step={step}
+          min={min}
+          max={max}
+          value={value ?? ''}
+          onChange={e => update(e.target.value === '' ? min : Number(e.target.value))}
+          onWheel={e => {
+            if (e.deltaY !== 0) e.preventDefault()
+            const dir = e.deltaY < 0 ? 1 : -1  // Scroll hoch = +, runter = −
+            update((value ?? 0) + dir * step)
+          }}
+          className="w-12 text-center text-xl font-bold bg-transparent text-white
+                     [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none
+                     [&::-webkit-inner-spin-button]:appearance-none select-none"
+          onFocus={e => e.target.select()}
+          aria-label={label}
+        />
+        <button className="stepper-btn" onClick={() => update((value ?? 0) + step)}>+</button>
         {extra}
       </div>
     </div>
@@ -59,7 +78,7 @@ function WarmupRow({ set, checked = false, onCheck, barbellWeight, dumbbell = fa
         {hasDetail && (
           <button
             onClick={() => setShowPlates(p => !p)}
-            className="text-slate-600 hover:text-indigo-400 transition-colors px-1"
+            className="text-slate-600 hover:text-orange-400 transition-colors px-1"
           >
             {dumbbell ? <IconDumbbell size={16} /> : <IconBarbell size={16} />}
           </button>
@@ -210,7 +229,7 @@ export default function WorkoutCard({
             {exercise.name}
             <button
               onClick={() => setShowGuide(true)}
-              className="text-slate-500 hover:text-indigo-400 active:scale-90 transition-all flex-shrink-0"
+              className="text-slate-500 hover:text-orange-400 active:scale-90 transition-all flex-shrink-0"
               title="Ausführungsplan"
             >
               <IconInfo size={16} />
@@ -328,7 +347,7 @@ export default function WorkoutCard({
           <button
             onClick={() => setShowPlates(p => !p)}
             className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm transition-all mb-3
-              ${showPlates ? 'bg-indigo-900/40 text-indigo-300' : 'bg-surface-3 text-slate-400'}`}
+              ${showPlates ? 'bg-orange-900/40 text-orange-300' : 'bg-surface-3 text-slate-400'}`}
           >
             <span className="flex items-center gap-1.5">
               {dumbbell ? <IconDumbbell size={14} /> : <IconBarbell size={14} />} {dumbbell ? 'Hantelgewicht' : 'Scheibenrechner'}
@@ -369,13 +388,11 @@ export default function WorkoutCard({
       )}
 
       {/* ─── Eingabe ───────────────────────────────────────────────────── */}
-      <div className="flex justify-around items-start py-2 mt-1">
+      <div className="grid grid-cols-3 gap-2 items-start py-2 mt-1">
         <Stepper label="Sets" value={exerciseLog.setsCompleted} min={0} max={exercise.setGoal + 2}
           onChange={v => updateField('setsCompleted', v)} />
-        <div className="w-px bg-white/10 self-stretch" />
         <Stepper label="Reps (Ist)" value={exerciseLog.repsActual} min={0} max={exercise.repsPerSet + 5}
           onChange={v => updateField('repsActual', v)} />
-        <div className="w-px bg-white/10 self-stretch" />
         <Stepper
           label="RIR letzter Satz"
           value={exerciseLog.rirOnLastSet}
@@ -434,7 +451,7 @@ function NextPlateTip({ targetWeight, barbellWeight, plateCounts, fmt, dumbbell 
   )
   if (!suggestion) return null
   return (
-    <div className="mt-2 px-3 py-2 rounded-xl bg-indigo-900/30 border border-indigo-700/40 text-xs text-indigo-200">
+    <div className="mt-2 px-3 py-2 rounded-xl bg-orange-900/30 border border-orange-700/40 text-xs text-orange-200">
       Mit deinen verfügbaren Scheiben sind <span className="font-bold">{targetWeight} kg</span> nicht
       darstellbar. Nächstes machbares Gewicht:{' '}
       <span className="font-bold text-white">{fmt ? fmt(suggestion.weight) : `${suggestion.weight} kg`}</span>

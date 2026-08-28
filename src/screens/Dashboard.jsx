@@ -265,7 +265,7 @@ export default function Dashboard({ onNavigate }) {
         )}
 
         {/* Aktuelle Einheit */}
-        <div className="card border border-primary/30 bg-gradient-to-br from-indigo-950/50 to-surface-2">
+        <div className="card border border-primary/30 bg-gradient-to-br from-orange-950/40 to-surface-2">
           <div className="flex justify-between items-start mb-4">
             <div>
               <div className="label-sm">Nächste Einheit</div>
@@ -274,7 +274,7 @@ export default function Dashboard({ onNavigate }) {
               </div>
             </div>
             <div className="bg-primary/20 rounded-xl px-3 py-2 text-center">
-              <div className="text-xs text-indigo-300">Woche</div>
+              <div className="text-xs text-orange-300">Woche</div>
               <div className="text-2xl font-bold text-primary">{week}</div>
             </div>
           </div>
@@ -297,7 +297,7 @@ export default function Dashboard({ onNavigate }) {
           )}
 
           {activeLog && (
-            <div className="mb-4 text-xs text-indigo-300 bg-indigo-900/20 border border-indigo-700/30 rounded-xl px-3 py-2">
+            <div className="mb-4 text-xs text-orange-300 bg-orange-900/20 border border-orange-700/30 rounded-xl px-3 py-2">
               Aktive Einheit erkannt. Beim Starten wird diese Einheit fortgesetzt.
             </div>
           )}

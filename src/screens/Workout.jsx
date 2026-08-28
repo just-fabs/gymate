@@ -229,6 +229,13 @@ export default function Workout({ onNavigate }) {
   }, [logId])
 
   const log = useLiveQuery(() => logId ? db.workoutLogs.get(logId) : null, [logId, refreshTick])
+  // Cardio-Warmup-Status pro Einheit (logId) — einmal übersprungen/abgeschlossen bleibt es
+  const cardioByLog = useLiveQuery(async () => (await db.appState.get('cardioByLog'))?.value ?? {}, [refreshTick])
+  const cardioDone = logId ? !!cardioByLog[logId] : false
+  async function markCardioDone() {
+    if (!logId) return
+    await db.appState.put({ key: 'cardioByLog', value: { ...(cardioByLog ?? {}), [logId]: true } })
+  }
   const exercises = useLiveQuery(async () => {
     const all = await db.exercises.toArray()
     return all.reduce((acc, e) => { acc[e.id] = e; return acc }, {})
@@ -530,7 +537,7 @@ export default function Workout({ onNavigate }) {
     return (
       <div className="screen items-center justify-center">
         <div className="text-center px-8">
-          <div className="text-indigo-300 mb-4 flex justify-center"><IconPause size={48} /></div>
+          <div className="text-orange-300 mb-4 flex justify-center"><IconPause size={48} /></div>
           <h2 className="text-2xl font-bold text-white mb-2">Training pausiert</h2>
           <p className="text-slate-400">Du kannst die Einheit später fortsetzen.</p>
         </div>
@@ -611,8 +618,8 @@ export default function Workout({ onNavigate }) {
       </div>
 
       {isWorkoutPaused && (
-        <div className="mx-4 mb-2 px-3 py-2 rounded-xl bg-indigo-900/30 border border-indigo-700/30 flex items-center justify-between">
-          <span className="text-xs text-indigo-200">Workout pausiert</span>
+        <div className="mx-4 mb-2 px-3 py-2 rounded-xl bg-orange-900/30 border border-orange-700/30 flex items-center justify-between">
+          <span className="text-xs text-orange-200">Workout pausiert</span>
           <button
             onClick={handleResumeWorkout}
             disabled={completing}
@@ -702,7 +709,7 @@ export default function Workout({ onNavigate }) {
       <div className={`screen-content ${isWorkoutPaused ? 'opacity-70' : ''}`}>
         {log && exercises ? (
           <>
-            <CardioWarmup />
+            <CardioWarmup initialDone={cardioDone} onDone={markCardioDone} />
             {log.exercises.map(exLog => (
               <WorkoutCard
                 key={exLog.exerciseId}

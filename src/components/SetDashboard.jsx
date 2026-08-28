@@ -124,7 +124,7 @@ export default function SetDashboard({
         {/* Kompakter Pausentimer */}
         {pauseActive ? (
           <div className={`mt-2 flex items-center gap-2 rounded-xl px-3 py-1.5 transition-all
-            ${pauseDone ? 'bg-green-900/30' : 'bg-indigo-900/20'}`}>
+            ${pauseDone ? 'bg-green-900/30' : 'bg-surface-3/50'}`}>
             {pauseDone ? (
               <span className="text-green-400 text-xs font-bold flex-1 animate-pulse">Pause vorbei – los!</span>
             ) : (

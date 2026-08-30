@@ -9,11 +9,11 @@ import { completeWorkout, skipWorkout, forceCompleteWorkout, findActiveLog } fro
 import { calcWarmupSets } from '../logic/warmup'
 import { calcPlatesPerSide } from '../logic/plateCalculator'
 import { effectiveBarWeight, usesBarbellPlates } from '../logic/equipment'
+import { dayName } from '../logic/program'
 import {
   IconDots, IconPlay, IconPause, IconSkip, IconStop, IconTrash, IconCheck, IconInfo
 } from '../components/Icons'
 
-const DAY_NAMES = { 1: 'Tag A', 2: 'Tag B', 3: 'Tag C' }
 const WARMUP_COUNT = 5
 
 function computeCurrentSet(activeCardId, log, exercises, warmupCheckedMap, warmupSetsMap, barbellConfig) {
@@ -560,7 +560,7 @@ export default function Workout({ onNavigate }) {
     <div className="screen">
       <div className="px-4 pt-4 pb-2 flex justify-between items-start">
         <div>
-          <h1 className="text-xl font-bold text-white">Woche {week} — {DAY_NAMES[day]}</h1>
+          <h1 className="text-xl font-bold text-white">Woche {week} — {dayName(day, log?.program)}</h1>
           <p className="text-xs text-slate-500">{filledCount}/{totalCount} Übungen eingetragen</p>
           {prevDuration !== null && (
             <p className="text-xs text-slate-600">Letzte Zeit: {formatElapsed(prevDuration)}</p>

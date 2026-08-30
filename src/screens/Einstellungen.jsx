@@ -5,6 +5,7 @@ import { PLATE_SIZES, PLATE_COLORS, DEFAULT_PLATE_COUNTS } from '../logic/plateC
 import { calcBMR } from '../logic/calories'
 import { exportBackup, daysSince, getLocalBackup, restoreLocalBackup } from '../logic/backup'
 import { IconCheck, IconAlert, IconDownload, IconUpload } from '../components/Icons'
+import ProgramSwitch from '../components/ProgramSwitch'
 
 function TMInput({ exercise, onUpdate }) {
   const [val, setVal] = useState(exercise.trainingMax)
@@ -71,6 +72,7 @@ function PlateRow({ size, count, onChange }) {
 }
 
 export default function Einstellungen() {
+  const [program, setProgram]             = useState('sbs')
   const [frequency, setFrequency]         = useState(3)
   const [barbellWeight, setBarbellWeight] = useState(20)
   const [plateCounts, setPlateCounts]     = useState(DEFAULT_PLATE_COUNTS)
@@ -92,6 +94,8 @@ export default function Einstellungen() {
       const bd = await db.appState.get('bodyData')
       const lg = await db.appState.get('liftGoals')
       const ab = await db.appState.get('autoBackupEnabled')
+      const pr = await db.appState.get('program')
+      if (pr) setProgram(pr.value)
       if (f)  setFrequency(f.value)
       if (bw) setBarbellWeight(bw.value)
       if (pc) setPlateCounts(pc.value)
@@ -112,6 +116,18 @@ export default function Einstellungen() {
   function flash() {
     setSaved(true)
     setTimeout(() => setSaved(false), 1500)
+  }
+
+  async function saveProgram(next) {
+    setProgram(next)
+    await db.appState.put({ key: 'program', value: next })
+    if (next === 'ppl') {
+      setFrequency(3)
+      await db.appState.put({ key: 'frequency', value: 3 })
+      const d = await db.appState.get('currentDay')
+      if ((d?.value ?? 1) > 3) await db.appState.put({ key: 'currentDay', value: 3 })
+    }
+    flash()
   }
 
   async function saveFrequency(val) {
@@ -264,6 +280,12 @@ export default function Einstellungen() {
               <IconCheck size={13} /> Gespeichert
             </span>
           )}
+        </div>
+
+        {/* Trainingsprogramm */}
+        <div className="card mb-3">
+          <h2 className="text-sm font-semibold text-slate-300 mb-3">Trainingsprogramm</h2>
+          <ProgramSwitch program={program} onChange={saveProgram} />
         </div>
 
         {/* Trainingsfrequenz */}

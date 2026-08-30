@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { calculateNewTrainingMax, getSwapCandidates, getDaySlots, getAdjustmentLabel } from '../autoregulation'
+import { calculateNewTrainingMax, getSwapCandidates, getDaySlots, getAdjustmentLabel, nextSlot } from '../autoregulation'
 
 const mainExercise = { type: 'main', trainingMax: 100, intensity: 0.85, rounding: 2.5, swapGroup: 'squat' }
 
@@ -72,6 +72,57 @@ describe('getDaySlots', () => {
   it('filtert swap options raus', () => {
     const slots = getDaySlots(all, 1)
     expect(slots.map(s => s.id)).toEqual(['a', 'c'])
+  })
+
+  // ─── PPL-Programm-Auflösung (Default program='sbs' bleibt Rückwärts-kompatibel) ───
+  it('ohne program-Argument liefert SBS-Slots (Backward-Compat)', () => {
+    const slots = getDaySlots(all, 1)
+    expect(slots.map(s => s.id)).toEqual(['a', 'c'])
+  })
+  it('ppl: nutzt pplDays statt dayAssignment, sortiert nach pplOrder', () => {
+    const setup = [
+      { id: 'push1', type: 'main', pplDays: [1], pplOrder: 2 },
+      { id: 'push2', type: 'main', pplDays: [1], pplOrder: 1 },
+      { id: 'other', type: 'main', dayAssignment: [1] }, // kein pplDays -> fällt raus
+      { id: 'swap', type: 'accessory', pplDays: [1], pplOrder: 3, isSwapOption: true }, // gefiltert
+    ]
+    const slots = getDaySlots(setup, 1, 'ppl')
+    expect(slots.map(s => s.id)).toEqual(['push2', 'push1'])
+  })
+  it('ppl: Übung mit pplOrder vor einer ohne (Fallback auf order)', () => {
+    const setup = [
+      { id: 'x', type: 'main', pplDays: [1], order: 9 },
+      { id: 'y', type: 'main', pplDays: [1], pplOrder: 1 },
+    ]
+    const slots = getDaySlots(setup, 1, 'ppl')
+    expect(slots.map(s => s.id)).toEqual(['y', 'x'])
+  })
+  it('kein Leck zwischen Programmen: pplDays ueberschneidet sich nicht mit dayAssignment', () => {
+    const setup = [
+      { id: 'nurSBS', type: 'main', dayAssignment: [1] },
+      { id: 'nurPPL', type: 'main', pplDays: [1] },
+    ]
+    expect(getDaySlots(setup, 1, 'sbs').map(s => s.id)).toEqual(['nurSBS'])
+    expect(getDaySlots(setup, 1, 'ppl').map(s => s.id)).toEqual(['nurPPL'])
+  })
+  it('isSwapOption wird auch im PPL-Modus gefiltert', () => {
+    const setup = [
+      { id: 'a', type: 'accessory', pplDays: [1], isSwapOption: false },
+      { id: 'b', type: 'accessory', pplDays: [1], isSwapOption: true },
+    ]
+    expect(getDaySlots(setup, 1, 'ppl').map(s => s.id)).toEqual(['a'])
+  })
+})
+
+describe('nextSlot', () => {
+  it('Legs (day 3) -> Push (day 1) mit Wochenwechsel, inkl. PPL', () => {
+    expect(nextSlot(3, 6, 3)).toEqual({ nextDay: 1, nextWeek: 7 })
+  })
+  it('day 1 -> day 2, gleiche Woche', () => {
+    expect(nextSlot(1, 6, 3)).toEqual({ nextDay: 2, nextWeek: 6 })
+  })
+  it('letzter Tag einer höheren Frequenz -> Tag 1, Wochenwechsel', () => {
+    expect(nextSlot(4, 6, 4)).toEqual({ nextDay: 1, nextWeek: 7 })
   })
 })
 

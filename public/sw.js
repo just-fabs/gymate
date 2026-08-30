@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sbs-pwa-v3'
+const CACHE_NAME = 'sbs-pwa-v4'
 const SHELL = ['/', '/index.html', '/manifest.json', '/icon-192.png', '/icon-512.png']
 
 // Beim Install: App-Shell cachen

@@ -6,8 +6,8 @@ import {
   IconChevronDown, IconChevronUp, IconTrash, IconClock
 } from './Icons'
 import { formatWeight } from '../logic/equipment'
+import { dayName } from '../logic/program'
 
-const DAY_NAMES   = { 1: 'Tag A', 2: 'Tag B', 3: 'Tag C' }
 const DAY_LETTERS = { 1: 'A', 2: 'B', 3: 'C' }
 const DAY_COLORS  = { 1: '#f97316', 2: '#14b8a6', 3: '#f59e0b' }
 const WEEKDAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
@@ -236,7 +236,7 @@ export default function HistoryView() {
               <div className="flex items-center justify-between">
                 <div>
                   <div className="font-semibold text-white text-sm">
-                    {DAY_NAMES[log.day]} — Woche {log.week}
+                    {dayName(log.day, log.program ?? 'sbs')} — Woche {log.week}
                   </div>
                   <div className="text-xs text-slate-500 flex items-center gap-1.5">
                     {log.date}
@@ -281,7 +281,7 @@ export default function HistoryView() {
                 >
                   <div className="text-left">
                     <div className="font-semibold text-white text-sm">
-                      Woche {log.week} — {DAY_NAMES[log.day]}
+                      Woche {log.week} — {dayName(log.day, log.program ?? 'sbs')}
                     </div>
                     <div className="text-xs text-slate-500">{log.date}</div>
                   </div>

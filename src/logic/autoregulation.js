@@ -66,6 +66,13 @@ export function calculateNewTrainingMax(exercise, log) {
   return exercise.trainingMax * (1 + adjustment)
 }
 
+/** Nächster Trainingstag/-woche nach einer erledigten oder übersprungenen Einheit. */
+export function nextSlot(day, week, frequency) {
+  const nextDay = day >= frequency ? 1 : day + 1
+  const nextWeek = nextDay === 1 ? week + 1 : week
+  return { nextDay, nextWeek }
+}
+
 /**
  * Schließt eine Trainingseinheit ab:
  * - Aktualisiert Training Maxes aller absolvierten Übungen
@@ -107,9 +114,7 @@ export async function completeWorkout(logId, frequency) {
   })
 
   // Nächsten Tag/Woche berechnen
-  const currentDay = log.day
-  const nextDay = currentDay >= frequency ? 1 : currentDay + 1
-  const nextWeek = nextDay === 1 ? log.week + 1 : log.week
+  const { nextDay, nextWeek } = nextSlot(log.day, log.week, frequency)
 
   await db.appState.put({ key: 'currentWeek', value: nextWeek })
   await db.appState.put({ key: 'currentDay', value: nextDay })
@@ -117,35 +122,6 @@ export async function completeWorkout(logId, frequency) {
   await checkDeloadSuggestions()
 
   return { nextWeek, nextDay }
-}
-
-/**
- * Erstellt oder lädt den aktiven Workout-Log für die aktuelle Einheit.
- */
-export async function getOrCreateActiveLog(week, day) {
-  // Existierenden unvollständigen Log suchen
-  const log = await findActiveLog(week, day)
-
-  if (log) return log
-
-  // Übungen für diesen Tag laden
-  const allExercises = await db.exercises.toArray()
-  const dayExercises = allExercises
-    .filter(e => e.dayAssignment.includes(day))
-    .sort((a, b) => a.order - b.order)
-
-  const exerciseLogs = buildExerciseLogs(dayExercises)
-
-  const id = await db.workoutLogs.add({
-    week,
-    day,
-    date: new Date().toISOString().split('T')[0],
-    startedAt: Date.now(),
-    exercises: exerciseLogs,
-    completed: false
-  })
-
-  return await db.workoutLogs.get(id)
 }
 
 /**
@@ -160,11 +136,17 @@ export function getSwapCandidates(slotExercise, allExercises) {
   return allExercises.filter(e => e.type !== 'accessory' && e.swapGroup === slotExercise.swapGroup)
 }
 
-/** Die Slots eines Trainingstags: alle zugewiesenen Übungen außer reinen Tausch-Optionen. */
-export function getDaySlots(allExercises, day) {
+/**
+ * Die Slots eines Trainingstags: alle zugewiesenen Übungen außer reinen Tausch-Optionen.
+ * Im PPL-Programm zählen `pplDays`/`pplOrder` statt `dayAssignment`/`order`.
+ */
+export function getDaySlots(allExercises, day, program = 'sbs') {
+  const days = e => (program === 'ppl' ? e.pplDays : e.dayAssignment) ?? []
+  const ord  = e => (program === 'ppl' ? (e.pplOrder ?? e.order) : e.order)
+
   return allExercises
-    .filter(e => e.dayAssignment.includes(day) && !(e.type === 'accessory' && e.isSwapOption))
-    .sort((a, b) => a.order - b.order)
+    .filter(e => days(e).includes(day) && !(e.type === 'accessory' && e.isSwapOption))
+    .sort((a, b) => ord(a) - ord(b))
 }
 
 /**
@@ -173,15 +155,15 @@ export function getDaySlots(allExercises, day) {
  * Die getauschte Übung nutzt ihren eigenen TM / Intensität / Schema,
  * behält aber die Position des Slots im Tagesplan.
  */
-export async function createActiveLogWithSelections(week, day, selections = {}) {
+export async function createActiveLogWithSelections(week, day, selections = {}, program = 'sbs') {
   const existing = await findActiveLog(week, day)
   if (existing) return existing
 
   const allExercises = await db.exercises.toArray()
-  const slots = getDaySlots(allExercises, day)
+  const slots = getDaySlots(allExercises, day, program)
 
   const usedIds = new Set()
-  const finalExercises = slots.map(slot => {
+  const finalExercises = slots.map((slot, slotIndex) => {
     const candidates = getSwapCandidates(slot, allExercises)
     const wanted = candidates.find(e => e.id === selections[slot.id] && !usedIds.has(e.id))
     // Reihenfolge der Fallbacks KORREKT: nur unbenutzte Übungen wählen. Der frühere
@@ -195,7 +177,9 @@ export async function createActiveLogWithSelections(week, day, selections = {}) 
       null
     if (!resolved) return null
     usedIds.add(resolved.id)
-    return { exercise: resolved, order: slot.order }
+    // Slot-Position statt `slot.order`: getDaySlots sortiert bereits programm-abhängig
+    // (PPL nutzt pplOrder), `order` würde die PPL-Reihenfolge wieder zerwürfeln.
+    return { exercise: resolved, order: slotIndex }
   }).filter(Boolean)
 
   const exerciseLogs = buildExerciseLogs(
@@ -205,6 +189,7 @@ export async function createActiveLogWithSelections(week, day, selections = {}) 
   const id = await db.workoutLogs.add({
     week,
     day,
+    program,
     date: new Date().toISOString().split('T')[0],
     startedAt: Date.now(),
     exercises: exerciseLogs,
@@ -224,8 +209,7 @@ export async function skipWorkout(week, day, frequency) {
   const existing = logs.find(l => l.week === week && l.day === day && !l.completed)
   if (existing) await db.workoutLogs.delete(existing.id)
 
-  const nextDay  = day >= frequency ? 1 : day + 1
-  const nextWeek = nextDay === 1 ? week + 1 : week
+  const { nextDay, nextWeek } = nextSlot(day, week, frequency)
 
   await db.appState.put({ key: 'currentWeek', value: nextWeek })
   await db.appState.put({ key: 'currentDay',  value: nextDay })

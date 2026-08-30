@@ -19,7 +19,11 @@ db.version(2).stores({
 // ─── Seed Data ────────────────────────────────────────────────────────────────
 // Aktueller Stand: Woche 6, Februar 2026
 
-const EXERCISES_SEED = [
+// pplDays/pplOrder sind additiv zu dayAssignment/order: dieselbe Übungs-ID wird im
+// PPL-Programm (1=Push, 2=Pull, 3=Legs) an anderer Stelle einsortiert, teilt sich aber
+// TM und Rekorde mit dem SBS-Plan. Fehlt pplDays, ist die Übung kein fester PPL-Slot
+// (bleibt über swapGroup/muscleGroup eintauschbar).
+export const EXERCISES_SEED = [
   // === HAUPTHEBUNGEN ===
   {
     id: 'squat',
@@ -34,6 +38,8 @@ const EXERCISES_SEED = [
     lastSetRIRTarget: 0,
     dayAssignment: [1],
     order: 1,
+    pplDays: [3],
+    pplOrder: 1,
     rounding: 2.5
   },
   {
@@ -49,6 +55,8 @@ const EXERCISES_SEED = [
     lastSetRIRTarget: 0,
     dayAssignment: [2],
     order: 1,
+    pplDays: [1],
+    pplOrder: 1,
     rounding: 2.5
   },
   {
@@ -64,6 +72,8 @@ const EXERCISES_SEED = [
     lastSetRIRTarget: 0,
     dayAssignment: [3],
     order: 1,
+    pplDays: [2],
+    pplOrder: 1,
     rounding: 2.5
   },
   {
@@ -79,6 +89,8 @@ const EXERCISES_SEED = [
     lastSetRIRTarget: 0,
     dayAssignment: [1],
     order: 2,
+    pplDays: [1],
+    pplOrder: 2,
     rounding: 2.5
   },
 
@@ -145,6 +157,24 @@ const EXERCISES_SEED = [
     rounding: 2.5
   },
   {
+    // Nur PPL-Slot, im SBS über swapGroup 'bench' eintauschbar (kein dayAssignment).
+    // Variation = prozentuale Progression; TM bewusst unter Flachbank, Autoregulation zieht hoch.
+    id: 'incline_db_press',
+    name: 'Incline DB Press',
+    type: 'variation',
+    mainLift: 'bench_press',
+    swapGroup: 'bench',
+    equipment: 'dumbbell',
+    trainingMax: 15,
+    intensity: 0.75,
+    repsPerSet: 8,
+    setGoal: 3,
+    lastSetRIRTarget: 0,
+    pplDays: [1],
+    pplOrder: 3,
+    rounding: 2.5
+  },
+  {
     id: 'rdl',
     name: 'Romanian Deadlift',
     type: 'variation',
@@ -157,6 +187,39 @@ const EXERCISES_SEED = [
     lastSetRIRTarget: 0,
     dayAssignment: [1],
     order: 4,
+    pplDays: [3],
+    pplOrder: 2,
+    rounding: 2.5
+  },
+  {
+    id: 'bulgarian_split_squat',
+    name: 'Bulgarian Split Squat',
+    type: 'variation',
+    mainLift: 'squat',
+    swapGroup: 'squat',
+    equipment: 'dumbbell',
+    trainingMax: 20,
+    intensity: 0.75,
+    repsPerSet: 8,
+    setGoal: 3,
+    lastSetRIRTarget: 1,
+    pplDays: [3],
+    pplOrder: 3,
+    rounding: 2.5
+  },
+  {
+    id: 'wadenheben',
+    name: 'Wadenheben',
+    type: 'accessory',
+    muscleGroup: 'calves',
+    equipment: 'dumbbell',
+    trainingMax: 20,
+    intensity: 1.0,
+    repsPerSet: 15,
+    setGoal: 3,
+    lastSetRIRTarget: 2,
+    pplDays: [3],
+    pplOrder: 4,
     rounding: 2.5
   },
   {
@@ -188,6 +251,8 @@ const EXERCISES_SEED = [
     lastSetRIRTarget: 0,
     dayAssignment: [2],
     order: 4,
+    pplDays: [2],
+    pplOrder: 3,
     rounding: 2.5
   },
   {
@@ -220,10 +285,47 @@ const EXERCISES_SEED = [
     lastSetRIRTarget: 0,
     dayAssignment: [1],
     order: 5,
+    pplDays: [2],
+    pplOrder: 4,
     rounding: 2.5
   },
 
   // === ACCESSORIES ===
+  {
+    // Körpergewicht: TM 0 = Zusatzgewicht am Gürtel. Als accessory läuft die
+    // Progression additiv (+1,25/+2,5 kg) — prozentual wäre bei TM 0 ein No-Op.
+    id: 'dips',
+    name: 'Dips',
+    type: 'accessory',
+    muscleGroup: 'chest_triceps',
+    mainLift: null,
+    equipment: 'bodyweight',
+    trainingMax: 0,
+    intensity: 1.0,
+    repsPerSet: 8,
+    setGoal: 3,
+    lastSetRIRTarget: 1,
+    pplDays: [1],
+    pplOrder: 4,
+    rounding: 1.25
+  },
+  {
+    // Wie Dips: TM 0 = Zusatzgewicht, additive Progression.
+    id: 'pull_ups',
+    name: 'Klimmzüge',
+    type: 'accessory',
+    muscleGroup: 'lats',
+    mainLift: null,
+    equipment: 'bodyweight',
+    trainingMax: 0,
+    intensity: 1.0,
+    repsPerSet: 8,
+    setGoal: 3,
+    lastSetRIRTarget: 1,
+    pplDays: [2],
+    pplOrder: 2,
+    rounding: 1.25
+  },
   {
     id: 'trizeps_pushdowns',
     name: 'Trizeps Pushdowns',
@@ -238,6 +340,8 @@ const EXERCISES_SEED = [
     lastSetRIRTarget: 2,
     dayAssignment: [1],
     order: 6,
+    pplDays: [1],
+    pplOrder: 6,
     rounding: 2.5
   },
   {
@@ -254,6 +358,8 @@ const EXERCISES_SEED = [
     lastSetRIRTarget: 2,
     dayAssignment: [1, 3],
     order: 7,
+    pplDays: [2],
+    pplOrder: 5,
     rounding: 2.5
   },
   {
@@ -270,6 +376,8 @@ const EXERCISES_SEED = [
     lastSetRIRTarget: 2,
     dayAssignment: [2],
     order: 6,
+    pplDays: [2],
+    pplOrder: 6,
     rounding: 2.5
   },
   {
@@ -286,6 +394,8 @@ const EXERCISES_SEED = [
     lastSetRIRTarget: 2,
     dayAssignment: [2],
     order: 7,
+    pplDays: [3],
+    pplOrder: 5,
     rounding: 2.5
   },
   {
@@ -302,6 +412,8 @@ const EXERCISES_SEED = [
     lastSetRIRTarget: 2,
     dayAssignment: [3],
     order: 5,
+    pplDays: [1],
+    pplOrder: 5,
     rounding: 2.5
   },
   {
@@ -458,6 +570,24 @@ async function _initDBImpl() {
         }
       }
 
+      // PPL-Belegung (pplDays/pplOrder) aus dem Seed nachziehen. Rein additiv —
+      // dayAssignment/order der SBS-Belegung bleiben unangetastet. Nicht mehr im Seed
+      // belegte Übungen (z.B. db_bench) verlieren ihre PPL-Felder wieder (undefined
+      // löscht die Property in Dexie), sonst blieben Geister-Slots im PPL stehen.
+      for (const exercise of existing) {
+        const seed = seedById[exercise.id]
+        if (!seed) continue
+        const days = seed.pplDays ?? null
+        const ord = seed.pplOrder ?? null
+        const daysDiffer = JSON.stringify(exercise.pplDays ?? null) !== JSON.stringify(days)
+        if (daysDiffer || (exercise.pplOrder ?? null) !== ord) {
+          await db.exercises.update(exercise.id, {
+            pplDays: days ?? undefined,
+            pplOrder: ord ?? undefined
+          })
+        }
+      }
+
       // equipment für Kurzhantel-Übungen nachziehen (Zwei-Hantel-Darstellung)
       const DUMBBELL_IDS = new Set(['db_bench', 'db_ohp', 'seitheben', 'hammer_curls', 'reverse_flys'])
       for (const exercise of existing) {
@@ -516,6 +646,7 @@ async function _initDBImpl() {
     { key: 'liftGoals',           value: {} },
     { key: 'autoBackupEnabled',   value: true },
     { key: 'lastBackupAt',        value: null },
+    { key: 'program',             value: 'sbs' },
   ]
   for (const { key, value } of newKeys) {
     const existing = await db.appState.get(key)

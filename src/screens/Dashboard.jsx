@@ -4,15 +4,19 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { applyDeload, createActiveLogWithSelections, findActiveLog, getSwapCandidates, getDaySlots } from '../logic/autoregulation'
 import { exportBackup, backupOverdue, daysSince } from '../logic/backup'
 import { formatWeight } from '../logic/equipment'
+import { dayName, PROGRAM_LABELS } from '../logic/program'
+import ProgramSwitch from '../components/ProgramSwitch'
 import { IconAlert, IconPlay, IconSwap, IconChevronDown, IconChevronUp, IconDownload, IconTrendDown, IconTrendUp } from '../components/Icons'
 
-const DAY_NAMES = { 1: 'Tag A', 2: 'Tag B', 3: 'Tag C' }
 const MUSCLE_GROUP_LABELS = {
   triceps: 'Trizeps',
   biceps: 'Bizeps',
   rear_delts_upper_back: 'Hintere Schulter / oberer Ruecken',
   core: 'Core',
   side_delts: 'Seitliche Schulter',
+  calves: 'Waden',
+  lats: 'Latissimus',
+  chest_triceps: 'Brust / Trizeps',
 }
 const SWAP_GROUP_LABELS = {
   squat: 'Squat-Familie',
@@ -45,6 +49,7 @@ export default function Dashboard({ onNavigate }) {
   }, [])
 
   const allExercises = useLiveQuery(() => db.exercises.toArray())
+  const program = useLiveQuery(async () => (await db.appState.get('program'))?.value ?? 'sbs') ?? 'sbs'
   const deloadSuggestions = useLiveQuery(async () => {
     const entry = await db.appState.get('deloadSuggestions')
     return entry?.value ?? []
@@ -60,8 +65,8 @@ export default function Dashboard({ onNavigate }) {
   const showBackupBanner = backupOverdue(lastBackupAt, recentLogs?.length ?? 0)
 
   const slots = useMemo(
-    () => (allExercises ? getDaySlots(allExercises, day) : []),
-    [allExercises, day]
+    () => (allExercises ? getDaySlots(allExercises, day, program) : []),
+    [allExercises, day, program]
   )
   const exerciseById = useMemo(
     () => Object.fromEntries((allExercises ?? []).map(e => [e.id, e])),
@@ -92,13 +97,16 @@ export default function Dashboard({ onNavigate }) {
     })
   }, [recentLogs, exerciseById])
 
+  // Programm-spezifischer Schlüssel: SBS behält den alten Number-Key
+  const selKey = program === 'ppl' ? 'ppl' + day : day
+
   // Auswahl initialisieren: zuletzt verwendete Auswahl für diesen Tag übernehmen
   useEffect(() => {
     if (!allExercises || slots.length === 0) return
     let cancelled = false
     async function init() {
       const saved = (await getState('lastSelections')) ?? {}
-      const daySaved = saved[day] ?? {}
+      const daySaved = saved[selKey] ?? {}
       if (cancelled) return
       const next = {}
       const used = new Set()
@@ -113,7 +121,7 @@ export default function Dashboard({ onNavigate }) {
     }
     init()
     return () => { cancelled = true }
-  }, [day, allExercises, slots])
+  }, [selKey, allExercises, slots])
 
   const workoutPreview = activeLog
     ? activeLog.exercises
@@ -162,12 +170,20 @@ export default function Dashboard({ onNavigate }) {
       if (!currentActiveLog) {
         // Auswahl für das nächste Mal merken
         const saved = (await getState('lastSelections')) ?? {}
-        await setState('lastSelections', { ...saved, [day]: selections })
-        await createActiveLogWithSelections(week, day, selections)
+        await setState('lastSelections', { ...saved, [selKey]: selections })
+        await createActiveLogWithSelections(week, day, selections, program)
       }
       onNavigate('workout')
     } finally {
       setStarting(false)
+    }
+  }
+
+  async function handleProgramChange(next) {
+    await setState('program', next)
+    if (next === 'ppl') {
+      await setState('frequency', 3)
+      if (day > 3) { await setState('currentDay', 3); setDay(3) }
     }
   }
 
@@ -185,7 +201,7 @@ export default function Dashboard({ onNavigate }) {
         {/* Header */}
         <div className="mb-6">
           <h1 className="text-2xl font-bold text-white mb-1">Gutes Training, Fabian</h1>
-          <p className="text-slate-400 text-sm">SBS Linear Progression</p>
+          <p className="text-slate-400 text-sm">{PROGRAM_LABELS[program]}</p>
         </div>
 
         {/* Deload-Banner */}
@@ -264,13 +280,23 @@ export default function Dashboard({ onNavigate }) {
           </div>
         )}
 
+        {/* Programmwahl */}
+        <div className="mb-3">
+          <ProgramSwitch program={program} onChange={handleProgramChange} disabled={!!activeLog} />
+          {activeLog && (
+            <div className="text-[10px] text-slate-500 mt-1 text-center">
+              Programmwechsel erst nach Abschluss/Verwerfen der aktiven Einheit
+            </div>
+          )}
+        </div>
+
         {/* Aktuelle Einheit */}
         <div className="card border border-primary/30 bg-gradient-to-br from-orange-950/40 to-surface-2">
           <div className="flex justify-between items-start mb-4">
             <div>
               <div className="label-sm">Nächste Einheit</div>
               <div className="text-3xl font-bold text-white">
-                Woche {week} — {DAY_NAMES[day]}
+                Woche {week} — {dayName(day, program)}
               </div>
             </div>
             <div className="bg-primary/20 rounded-xl px-3 py-2 text-center">
@@ -364,7 +390,7 @@ export default function Dashboard({ onNavigate }) {
               <div key={log.id} className="card flex justify-between items-center">
                 <div>
                   <div className="text-white font-semibold">
-                    Woche {log.week} — {DAY_NAMES[log.day]}
+                    Woche {log.week} — {dayName(log.day, log.program ?? 'sbs')}
                   </div>
                   <div className="text-xs text-slate-500">{log.date}</div>
                 </div>

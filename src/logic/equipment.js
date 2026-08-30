@@ -31,8 +31,10 @@ export function effectiveBarWeight(exercise, barbellWeight) {
  * Gewichtsangabe für die Anzeige. Kurzhantel-Gewichte werden intern als
  * Gesamtgewicht (beide Hanteln) gespeichert, dem Nutzer aber überall als
  * Gewicht pro Hantel angezeigt — sonst lädt man die doppelte Last auf.
+ * Körpergewichtsübungen zeigen "Körpergewicht" statt eines irreführenden "0 kg".
  */
 export function formatWeight(exercise, weight) {
   if (weight == null) return '–'
+  if (exercise?.equipment === 'bodyweight') return weight > 0 ? `KG + ${weight} kg` : 'Körpergewicht'
   return isDumbbell(exercise) ? `${weight / 2} kg/Hantel` : `${weight} kg`
 }

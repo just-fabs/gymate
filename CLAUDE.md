@@ -21,9 +21,9 @@ This is a **mobile-first PWA** for tracking the Stronger By Science (SBS) Linear
 ### Data Layer (`src/db/database.js`)
 
 Dexie.js schema (v2, adds `[week+day]` compound index) with three tables:
-- `exercises` — lift definitions; 22 exercises seeded. Key fields: `id`, `type` (`main`/`variation`/`accessory`), `trainingMax`, `intensity`, `repsPerSet`, `setGoal`, `lastSetRIRTarget`, `dayAssignment` (array of day numbers), `order`, `rounding`, `muscleGroup` + `isSwapOption` (accessories), `swapGroup` (main/variation lift families: `squat`/`bench`/`deadlift`/`press`/`pull`)
-- `workoutLogs` — session records. Key fields: `week`, `day`, `date`, `completed`, `startedAt`, `endedAt`, `pausedAt`, `totalPausedMs`, `exercises` (array of per-exercise logs with `exerciseId`, `weight`, `setsCompleted`, `rirOnLastSet`, `manuallyClosed`, `prevTrainingMax`, `newTrainingMax`)
-- `appState` — key-value store. Keys: `currentWeek`, `currentDay`, `frequency`, `barbellWeight`, `plateCounts`, `deloadSuggestions`, `pauseTimerEnabled`, `pauseTimerDurations`, `lastSelections` (per-day exercise swap choices), `bodyData` (weightKg/heightCm/age/sex for calorie estimate), `weightLog` (array of {date, weightKg}, appended via weekly prompt in WorkoutSummary), `liftGoals` ({exerciseId: target e1RM kg} for main lifts), `autoBackupEnabled`, `lastBackupAt`
+- `exercises` — lift definitions; 22+5 exercises seeded. Key fields: `id`, `type` (`main`/`variation`/`accessory`), `trainingMax`, `intensity`, `repsPerSet`, `setGoal`, `lastSetRIRTarget`, `dayAssignment` (array of day numbers for SBS), `order`, `rounding`, `muscleGroup` + `isSwapOption` (accessories), `swapGroup` (main/variation lift families: `squat`/`bench`/`deadlift`/`press`/`pull`). **PPL:** `pplDays`/`pplOrder` belegen eine Übung zusätzlich im PPL-Zyklus (1=Push/2=Pull/3=Legs + Position); fehlt `pplDays` = kein fester PPL-Slot. Shared IDs → TM, e1RM-Rekorde & History automatisch zwischen SBS und PPL geteilt. Neue PPL-Homegym-Übungen: dips, pull_ups, incline_db_press, bulgarian_split_squat, wadenheben.
+- `workoutLogs` — session records. Key fields: `week`, `day`, `date`, `completed`, `startedAt`, `endedAt`, `pausedAt`, `totalPausedMs`, `program` (which cycle this log belongs to, default 'sbs'), `exercises` (array of per-exercise logs with `exerciseId`, `weight`, `setsCompleted`, `rirOnLastSet`, `manuallyClosed`, `prevTrainingMax`, `newTrainingMax`)
+- `appState` — key-value store. Keys: `currentWeek`, `currentDay`, `frequency`, `program` ('sbs'|'ppl'), `previousFrequency` (saved before switching to ppl, restored on return), `barbellWeight`, `plateCounts`, `deloadSuggestions`, `pauseTimerEnabled`, `pauseTimerDurations`, `lastSelections` (per-day exercise swap choices), `bodyData` (weightKg/heightCm/age/sex for calorie estimate), `weightLog` (array of {date, weightKg}, appended via weekly prompt in WorkoutSummary), `liftGoals` ({exerciseId: target e1RM kg} for main lifts), `autoBackupEnabled`, `lastBackupAt`
 
 `calcWeight(trainingMax, intensity, rounding)` computes working weight from TM × intensity, rounded to nearest `rounding` increment.
 
@@ -33,12 +33,14 @@ Reactive DB access throughout uses `useLiveQuery` from `dexie-react-hooks`.
 
 ### Business Logic (`src/logic/`)
 
-- **`autoregulation.js`** — Core session lifecycle. `calculateNewTrainingMax()` adjusts TM per the SBS algorithm (see table below); accessories never decrease TM. `completeWorkout()` updates TMs (storing `prevTrainingMax`/`newTrainingMax` on each exercise log), marks log complete, and advances week/day. `getSwapCandidates()`/`getDaySlots()` power the exercise-swap system; `createActiveLogWithSelections(week, day, selections)` takes a map of slot-exercise-id → chosen-exercise-id. Also exports: `findActiveLog`, `skipWorkout`, `forceCompleteWorkout`, `checkDeloadSuggestions`, `applyDeload`.
+- **`autoregulation.js`** — Core session lifecycle. `calculateNewTrainingMax()` adjusts TM per the SBS algorithm (see table below); accessories never decrease TM. `completeWorkout()` updates TMs (storing `prevTrainingMax`/`newTrainingMax` on each exercise log), marks log complete, and advances week/day via `nextSlot(day, week, frequency)`. `getSwapCandidates()`/`getDaySlots(all, day, program)` power the exercise-swap system (PPL via `pplDays`/`pplOrder`, default 'sbs'); `createActiveLogWithSelections(week, day, selections, program)` builds the log and returns `null` if a day has no exercises. Also exports: `findActiveLog`, `skipWorkout`, `forceCompleteWorkout`, `checkDeloadSuggestions`, `applyDeload`.
+- **`program.js`** — PPL/SBS programme constants + `dayName(day, program)` (sbs→Tag A/B/C, ppl→Push/Pull/Legs). Single source for day labels across Dashboard/Workout/History/Fortschritt.
 - **`warmup.js`** — Generates 5 warm-up sets (bar only → 50% → 80% → 90% → 110% of working weight) with plate calculations per set.
 - **`plateCalculator.js`** — Greedy algorithm distributing weight across available plates per side. Exports `PLATE_SIZES`, `PLATE_COLORS`, `DEFAULT_PLATE_COUNTS`, `calcPlatesPerSide`, `platesToList`.
 - **`e1rm.js`** — Estimated 1RM (Epley incl. RIR). `sessionE1RM()` per log entry, `collectPRs()` finds new records in a session, `countPRs()` totals record events, `strengthGainPct()` averages main-lift e1RM growth for the summary screen.
 - **`calories.js`** — Calorie estimate per session: `calcBMR()` (Mifflin-St Jeor from `appState['bodyData']`: weightKg/heightCm/age/sex) and `calcWorkoutCalories()` (MET 5.0 × BMR/24 × active hours). Shown only in WorkoutSummary.
-- **`backup.js`** — `exportBackup()` (JSON download of all tables, stamps `appState['lastBackupAt']`), `daysSince()`, `backupOverdue()` (never backed up or >7 days, with ≥1 completed log). Used by Einstellungen (manual + auto toggle), Dashboard banner, and WorkoutSummary (auto-backup on "Fertig" when `autoBackupEnabled`).
+- **`backup.js`** — `exportBackup()` (JSON download of all tables, stamps `appState['lastBackupAt']`), `daysSince()`, `backupOverdue()` (never backed up or >7 days, with ≥1 completed log). Used by Einstellungen (manual + auto toggle), Dashboard banner, and WorkoutSummary (auto-backup on "Fertig" when `autoBackupEnabled`). **`restoreLocalBackup()` uses `bulkPut`** (not `bulkAdd`) so existing appState keys are replaced without a `ConstraintError`.
+- **`equipment.js`** — `formatWeight(exercise, weight)` is the single formatter (handles `dumbbell` → "X kg/Hantel"; `bodyweight` → "Körpergewicht" / "KG + X kg"). Reuse it in UI components — do not roll a local `fmtWeight`.
 
 ### Navigation & Screens
 
@@ -53,6 +55,7 @@ Screens in `src/screens/`:
 ### Key Components (`src/components/`)
 
 - **`Icons.jsx`** — inline SVG icon set (no emoji in UI).
+- **`ProgramSwitch.jsx`** — two-button SBS/PPL segment control (used in Einstellungen only; the Dashboard shows the program label but no switch).
 - **`SetDashboard.jsx`** — fixed panel at top of workout screen: current set, `BarbellView` plate visualization, "Satz erledigt" button, compact pause timer with presets (vibrates on completion). Auto-expands when RIR entry is pending; shows complete button when all exercises are logged.
 - **`BarbellView.jsx`** — barbell plate visualization, shared by SetDashboard and WorkoutCard.
 - **`WorkoutCard.jsx`** — Per-exercise detail: sets/RIR steppers, warm-up tracker, plate calculator, manual-close, notes. Compact status row when not active.
@@ -64,7 +67,7 @@ Screens in `src/screens/`:
 - **`AnatomyFigure.jsx`** — stilized SVG body (front + back view); colors primary muscles red and secondary muscles amber based on the region lists in `data/exerciseGuides.js`.
 - **`MovementLoop.jsx`** — stateless SVG animation library, one component per movement pattern (`squat`, `hinge`, `bench`, `press`, `row`, `bentraise`, `pulldown`, `curl`, `pushdown`, `raise`, `facepull`, `crunch`, `legraise`). Each exercise maps to one pattern in `data/exerciseGuides.js`.
 
-`src/data/exerciseGuides.js` holds the guide content for all 22 exercises (target muscles, movement pattern, steps, tips, curated `videoId`, search query) plus `youtubeSearchUrl()`. `App.jsx` has a dev-only pattern preview at `/?debug=patterns` (gated behind `import.meta.env.DEV`, tree-shaken out of production builds).
+`src/data/exerciseGuides.js` holds the guide content for all 27 exercises (target muscles, movement pattern, steps, tips, curated `videoId`, search query) plus `youtubeSearchUrl()`. `App.jsx` has a dev-only pattern preview at `/?debug=patterns` (gated behind `import.meta.env.DEV`, tree-shaken out of production builds). The 5 PPL-only exercises use existing `MovementLoop` patterns — no new SVG components.
 
 ### Exercise Swap System
 

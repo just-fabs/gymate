@@ -60,10 +60,12 @@ export async function restoreLocalBackup(data) {
   await db.transaction('rw', db.exercises, db.workoutLogs, db.appState, async () => {
     await db.exercises.clear()
     await db.workoutLogs.clear()
-    // appState NICHT komplett leeren: localBackup/lastBackupAt/autoBackupEnabled behalten
-    await db.appState.bulkAdd(data.state.filter(s => s.key !== 'localBackup' && s.key !== 'lastBackupAt'))
-    await db.exercises.bulkAdd(data.exercises)
-    await db.workoutLogs.bulkAdd(data.logs)
+    // appState NICHT komplett leeren: localBackup/lastBackupAt/autoBackupEnabled behalten.
+    // bulkPut statt bulkAdd: bestehende Keys (currentWeek, ...) würden sonst einen
+    // ConstraintError werfen und die ganze Transaktion still zurückrollen.
+    await db.appState.bulkPut(data.state.filter(s => s.key !== 'localBackup' && s.key !== 'lastBackupAt'))
+    await db.exercises.bulkPut(data.exercises)
+    await db.workoutLogs.bulkPut(data.logs)
   })
   return true
 }

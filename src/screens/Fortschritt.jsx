@@ -9,6 +9,7 @@ import { Line } from 'react-chartjs-2'
 import HistoryView from '../components/HistoryView'
 import { calcE1RM, sessionE1RM, countPRs, latestE1RM } from '../logic/e1rm'
 import { IconStar } from '../components/Icons'
+import { dayName } from '../logic/program'
 
 ChartJS.register(LineElement, PointElement, LinearScale, CategoryScale, Tooltip, Legend, Filler)
 
@@ -63,7 +64,9 @@ export default function Fortschritt() {
           // Echte Kalenderzeit statt nur Programm-Woche: startedAt als Zeitbasis,
           // daraus kurzes Datums-Label für eine zeitlich korrekte Fortschrittskurve.
           const ts = log.endedAt ?? log.startedAt ?? Date.parse(log.date)
-          return { week: log.week, day: log.day, value, date: log.date, ts, wlabel: `W${log.week}${['A','B','C'][log.day - 1] ?? log.day}` }
+          // "Tag " weglassen hält das Achsen-Label kurz: W3 A (SBS) bzw. W3 Push (PPL)
+          const dn = dayName(log.day, log.program ?? 'sbs').replace('Tag ', '')
+          return { week: log.week, day: log.day, value, date: log.date, ts, wlabel: `W${log.week} ${dn}` }
         })
         .filter(Boolean)
         .sort((a, b) => (a.ts || 0) - (b.ts || 0))
@@ -292,7 +295,7 @@ export default function Fortschritt() {
                   <div key={log.id} className="flex justify-between items-center
                                                 bg-surface-3 rounded-xl px-3 py-2">
                     <span className="text-sm text-slate-300">
-                      W{log.week} Tag {log.day} — {log.date}
+                      W{log.week} {dayName(log.day, log.program ?? 'sbs')} — {log.date}
                     </span>
                     <div className="flex items-center gap-3 text-sm">
                       <span className="text-slate-400">

@@ -2,6 +2,7 @@ import React, { useEffect } from 'react'
 import BarbellView from './BarbellView'
 import DumbbellView from './DumbbellView'
 import { IconCheck, IconSkip, IconChevronDown, IconChevronUp, IconX } from './Icons'
+import { formatWeight } from '../logic/equipment'
 
 /**
  * Festes Satz-Dashboard im oberen Bereich des Workout-Screens.
@@ -58,7 +59,7 @@ export default function SetDashboard({
               <>
                 <div className="text-xs text-slate-400 truncate leading-tight">{currentSet.exerciseName}</div>
                 <div className="text-base font-bold text-white leading-snug">
-                  {currentSet.setLabel} · {dumbbell ? currentSet.weight / 2 : currentSet.weight} kg{dumbbell ? '/Hantel' : ''}
+                  {currentSet.setLabel} · {formatWeight(currentSet, currentSet.weight)}
                   {currentSet.reps ? ` × ${currentSet.reps} Wdh.` : ' – freie Wdh.'}
                 </div>
               </>

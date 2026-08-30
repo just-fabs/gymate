@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
-import { db } from '../db/database'
+import { db, EXERCISES_SEED } from '../db/database'
 import { useLiveQuery } from 'dexie-react-hooks'
+import { findActiveLog } from '../logic/autoregulation'
 import { PLATE_SIZES, PLATE_COLORS, DEFAULT_PLATE_COUNTS } from '../logic/plateCalculator'
 import { calcBMR } from '../logic/calories'
 import { exportBackup, daysSince, getLocalBackup, restoreLocalBackup } from '../logic/backup'
@@ -110,6 +111,13 @@ export default function Einstellungen() {
 
   const exercises = useLiveQuery(() => db.exercises.toArray(), [tick])
   const lastBackupAt = useLiveQuery(async () => (await db.appState.get('lastBackupAt'))?.value ?? null)
+  // Aktive (unvollständige) Einheit — sperrt den Programmwechsel wie im Dashboard,
+  // sonst verwaist der Log beim Wechsel auf ein anderes Tages-Schema.
+  const activeLog = useLiveQuery(async () => {
+    const w = (await db.appState.get('currentWeek'))?.value ?? 1
+    const d = (await db.appState.get('currentDay'))?.value ?? 1
+    return findActiveLog(w, d)
+  })
   const mainExercises  = exercises?.filter(e => e.type === 'main') ?? []
   const otherExercises = exercises?.filter(e => e.type !== 'main') ?? []
 
@@ -119,18 +127,29 @@ export default function Einstellungen() {
   }
 
   async function saveProgram(next) {
+    if (activeLog) return
     setProgram(next)
     await db.appState.put({ key: 'program', value: next })
     if (next === 'ppl') {
+      // Alte Frequenz merken, damit sie beim Rückwechsel auf SBS wieder da ist.
+      if (frequency !== 3) await db.appState.put({ key: 'previousFrequency', value: frequency })
       setFrequency(3)
       await db.appState.put({ key: 'frequency', value: 3 })
       const d = await db.appState.get('currentDay')
       if ((d?.value ?? 1) > 3) await db.appState.put({ key: 'currentDay', value: 3 })
+    } else {
+      const prev = (await db.appState.get('previousFrequency'))?.value
+      if (prev) {
+        setFrequency(prev)
+        await db.appState.put({ key: 'frequency', value: prev })
+        await db.appState.delete('previousFrequency')
+      }
     }
     flash()
   }
 
   async function saveFrequency(val) {
+    if (program === 'ppl' && val !== 3) return // PPL kennt nur Tag 1–3
     setFrequency(val)
     await db.appState.put({ key: 'frequency', value: val })
     flash()
@@ -236,6 +255,17 @@ export default function Einstellungen() {
         throw new Error('Ungültiges Backup-Format')
       }
       if (exercises.length === 0) throw new Error('Backup enthält keine Übungen')
+      // Feld-Check: ein Record mit falschem Typ (z.B. dayAssignment als String) kommt
+      // sonst durch und crasht erst beim Rendern → weißer Screen.
+      if (!exercises.every(x => x?.id && typeof x.name === 'string' && Array.isArray(x.dayAssignment))) {
+        throw new Error('Ungültiges Backup-Format')
+      }
+      if (!logs.every(l => l?.week > 0 && l?.day > 0 && Array.isArray(l.exercises))) {
+        throw new Error('Ungültiges Backup-Format')
+      }
+      if (!state.every(s => typeof s?.key === 'string')) {
+        throw new Error('Ungültiges Backup-Format')
+      }
 
       const count = `${exercises.length} Übungen, ${logs.length} Einheiten`
       if (!confirm(`Backup importieren (${count})?\n\nAlle aktuellen Trainingsdaten in dieser App werden dabei ersetzt.`)) return
@@ -246,9 +276,11 @@ export default function Einstellungen() {
         await db.exercises.clear()
         await db.workoutLogs.clear()
         await db.appState.clear()
-        await db.exercises.bulkAdd(exercises)
-        if (logs.length) await db.workoutLogs.bulkAdd(logs)
-        if (state.length) await db.appState.bulkAdd(state)
+        // bulkPut statt bulkAdd: doppelte Keys im Backup würden sonst einen
+        // ConstraintError werfen und die ganze Transaktion zurückrollen.
+        await db.exercises.bulkPut(exercises)
+        if (logs.length) await db.workoutLogs.bulkPut(logs)
+        if (state.length) await db.appState.bulkPut(state)
       })
 
       setTick(t => t + 1)
@@ -263,10 +295,24 @@ export default function Einstellungen() {
 
   // ─── Reset ───────────────────────────────────────────────────────────────
   async function resetProgress() {
-    if (!confirm('Gesamten Trainingsfortschritt löschen? Kann nicht rückgängig gemacht werden.')) return
-    await db.workoutLogs.clear()
-    await db.appState.put({ key: 'currentWeek', value: 1 })
-    await db.appState.put({ key: 'currentDay', value: 1 })
+    if (!confirm(
+      'Gesamten Trainingsfortschritt löschen?\n\n' +
+      'Betrifft: Einheiten, lokale Sicherung, Körperdaten, Gewichtsverlauf und alle Training Maxes ' +
+      '(zurück auf Startwerte). Kann nicht rückgängig gemacht werden.'
+    )) return
+    await db.transaction('rw', db.workoutLogs, db.appState, db.exercises, async () => {
+      await db.workoutLogs.clear()
+      await db.appState.bulkDelete(['localBackup', 'weightLog', 'lastBackupAt', 'deloadSuggestions', 'lastSelections'])
+      await db.appState.put({ key: 'currentWeek', value: 1 })
+      await db.appState.put({ key: 'currentDay', value: 1 })
+      await db.appState.put({ key: 'bodyData', value: { weightKg: null, age: null, heightCm: null, sex: 'male' } })
+      // TMs zurück auf die Seed-Startwerte — sonst überlebt der Fortschritt den Reset.
+      for (const s of EXERCISES_SEED) {
+        await db.exercises.update(s.id, { trainingMax: s.trainingMax })
+      }
+    })
+    setBodyData({ weightKg: null, age: null, heightCm: null, sex: 'male' })
+    setTick(t => t + 1)
     alert('Fortschritt wurde zurückgesetzt.')
   }
 
@@ -285,7 +331,12 @@ export default function Einstellungen() {
         {/* Trainingsprogramm */}
         <div className="card mb-3">
           <h2 className="text-sm font-semibold text-slate-300 mb-3">Trainingsprogramm</h2>
-          <ProgramSwitch program={program} onChange={saveProgram} />
+          <ProgramSwitch program={program} onChange={saveProgram} disabled={!!activeLog} />
+          {activeLog && (
+            <div className="text-[10px] text-slate-500 mt-1 text-center">
+              Programmwechsel erst nach Abschluss/Verwerfen der aktiven Einheit
+            </div>
+          )}
         </div>
 
         {/* Trainingsfrequenz */}
@@ -296,15 +347,22 @@ export default function Einstellungen() {
               <button
                 key={f}
                 onClick={() => saveFrequency(f)}
+                disabled={program === 'ppl' && f !== 3}
                 className={`py-2 rounded-xl font-bold text-sm transition-all
                   ${frequency === f
                     ? 'bg-primary text-white shadow-lg'
-                    : 'bg-surface-3 text-slate-400'}`}
+                    : 'bg-surface-3 text-slate-400'}
+                  ${program === 'ppl' && f !== 3 ? 'opacity-40' : ''}`}
               >
                 {f}×
               </button>
             ))}
           </div>
+          {program === 'ppl' && (
+            <div className="text-[10px] text-slate-500 mt-2 text-center">
+              PPL = 3 Tage (Push/Pull/Legs)
+            </div>
+          )}
         </div>
 
         {/* Körperdaten */}

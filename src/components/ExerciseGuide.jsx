@@ -121,7 +121,9 @@ export default function ExerciseGuide({ exercise, guide, onClose }) {
                     src={`https://www.youtube-nocookie.com/embed/${guide.videoId}?rel=0`}
                     title={`Video-Tutorial: ${exercise.name}`}
                     className="w-full h-full"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allow="encrypted-media; picture-in-picture"
+                    referrerPolicy="strict-origin-when-cross-origin"
+                    loading="lazy"
                     allowFullScreen
                   />
                 </div>

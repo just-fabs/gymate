@@ -8,7 +8,11 @@ import {
 import { formatWeight } from '../logic/equipment'
 import { dayName } from '../logic/program'
 
-const DAY_LETTERS = { 1: 'A', 2: 'B', 3: 'C' }
+// Kurzform für das Kalender-Badge — pro Programm, damit PPL nicht als A/B/C erscheint.
+const DAY_BADGE = {
+  sbs: { 1: 'A', 2: 'B', 3: 'C' },
+  ppl: { 1: 'Pu', 2: 'Pl', 3: 'L' }
+}
 const DAY_COLORS  = { 1: '#f97316', 2: '#14b8a6', 3: '#f59e0b' }
 const WEEKDAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
 const MONTH_NAMES = [
@@ -212,10 +216,10 @@ export default function HistoryView() {
                   <span>{d}</span>
                   {hasLogs && (
                     <span
-                      className="w-4 h-4 rounded-full text-[10px] leading-4 font-bold text-white mt-0.5"
+                      className="min-w-[1rem] h-4 px-1 rounded-full text-[10px] leading-4 font-bold text-white mt-0.5"
                       style={{ backgroundColor: color }}
                     >
-                      {DAY_LETTERS[dayLogs[0].day] ?? '•'}
+                      {DAY_BADGE[dayLogs[0].program ?? 'sbs']?.[dayLogs[0].day] ?? '•'}
                     </span>
                   )}
                 </button>

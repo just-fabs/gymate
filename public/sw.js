@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sbs-pwa-v4'
+const CACHE_NAME = 'sbs-pwa-v5'
 const SHELL = ['/', '/index.html', '/manifest.json', '/icon-192.png', '/icon-512.png']
 
 // Beim Install: App-Shell cachen
@@ -32,8 +32,12 @@ self.addEventListener('fetch', event => {
     event.respondWith(
       fetch(request)
         .then(response => {
-          const toCache = response.clone()
-          caches.open(CACHE_NAME).then(cache => cache.put('/index.html', toCache))
+          // Nur echte Erfolge cachen — sonst landet eine 404/500/Wartungsseite
+          // dauerhaft als Offline-Shell im Cache.
+          if (response.ok) {
+            const toCache = response.clone()
+            caches.open(CACHE_NAME).then(cache => cache.put('/index.html', toCache))
+          }
           return response
         })
         .catch(() => caches.match('/index.html'))

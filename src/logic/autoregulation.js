@@ -182,6 +182,10 @@ export async function createActiveLogWithSelections(week, day, selections = {}, 
     return { exercise: resolved, order: slotIndex }
   }).filter(Boolean)
 
+  // Ohne Übungen keinen Log anlegen: ein leerer Log liesse sich nie abschliessen
+  // (allDone wird nie wahr) und blockierte den Tag dauerhaft.
+  if (finalExercises.length === 0) return null
+
   const exerciseLogs = buildExerciseLogs(
     finalExercises.sort((a, b) => a.order - b.order).map(f => f.exercise)
   )

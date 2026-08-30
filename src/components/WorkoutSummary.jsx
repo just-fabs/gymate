@@ -12,6 +12,18 @@ function activeDurationMs(log) {
   return ms > 0 ? ms : null
 }
 
+function round1(v) { return Math.round(v * 10) / 10 }
+
+/** TM-Zeile: bei Körpergewichtsübungen ist der TM das Zusatzgewicht, nicht die Last. */
+function tmLine(ex, exLog) {
+  if (ex.equipment !== 'bodyweight') {
+    return `TM ${round1(exLog.prevTrainingMax)} → ${round1(exLog.newTrainingMax)} kg`
+  }
+  return exLog.newTrainingMax > 0 || exLog.prevTrainingMax > 0
+    ? `Körpergewicht · Zusatz ${round1(exLog.prevTrainingMax)} → ${round1(exLog.newTrainingMax)} kg`
+    : 'Körpergewicht · ohne Zusatzgewicht'
+}
+
 function tmChangePct(exLog) {
   if (exLog.prevTrainingMax == null || exLog.newTrainingMax == null || exLog.prevTrainingMax === 0) return null
   return Math.round((exLog.newTrainingMax / exLog.prevTrainingMax - 1) * 1000) / 10
@@ -131,7 +143,7 @@ export default function WorkoutSummary({ logId, onDone }) {
               <div>
                 <div className="text-sm text-white font-semibold">{ex.name}</div>
                 <div className="text-xs text-slate-500">
-                  TM {Math.round(exLog.prevTrainingMax * 10) / 10} → {Math.round(exLog.newTrainingMax * 10) / 10} kg
+                  {tmLine(ex, exLog)}
                   {pr ? ` · e1RM ${pr} kg` : ''}
                 </div>
               </div>

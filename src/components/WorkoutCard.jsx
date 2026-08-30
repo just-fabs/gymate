@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react'
 import { db } from '../db/database'
 import { calcPlatesPerSide, nextAchievableWeight } from '../logic/plateCalculator'
-import { isDumbbell, usesBarbellPlates, effectiveBarWeight } from '../logic/equipment'
+import { isDumbbell, usesBarbellPlates, effectiveBarWeight, formatWeight } from '../logic/equipment'
 import BarbellView from './BarbellView'
 import DumbbellView from './DumbbellView'
 import ExerciseGuide from './ExerciseGuide'
@@ -127,7 +127,8 @@ export default function WorkoutCard({
   if (!exercise) return null
 
   const dumbbell = isDumbbell(exercise)
-  const fmtWeight = w => dumbbell ? `${w / 2} kg/Hantel` : `${w} kg`
+  const bodyweight = exercise.equipment === 'bodyweight'
+  const fmtWeight = w => formatWeight(exercise, w)
 
   const weight = exerciseLog.weight
   const manuallyClosed = exerciseLog.manuallyClosed ?? false
@@ -264,7 +265,7 @@ export default function WorkoutCard({
           className="text-center cursor-pointer active:opacity-70"
           onClick={() => { setWeightInput(String(dumbbell ? weight / 2 : weight)); setEditingWeight(true) }}
         >
-          <div className="label-sm">{dumbbell ? 'Gewicht/Hantel' : 'Gewicht'} <IconEdit size={10} /></div>
+          <div className="label-sm">{bodyweight ? 'Zusatzgewicht' : dumbbell ? 'Gewicht/Hantel' : 'Gewicht'} <IconEdit size={10} /></div>
           {editingWeight ? (
             <input
               type="number"

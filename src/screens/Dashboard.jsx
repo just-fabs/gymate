@@ -37,6 +37,7 @@ export default function Dashboard({ onNavigate }) {
   const [selections, setSelections] = useState({})
   const [showCustomize, setShowCustomize] = useState(false)
   const [starting, setStarting] = useState(false)
+  const [startError, setStartError] = useState(null)
 
   useEffect(() => {
     async function loadState() {
@@ -123,6 +124,8 @@ export default function Dashboard({ onNavigate }) {
     return () => { cancelled = true }
   }, [selKey, allExercises, slots])
 
+  // Log-Reihenfolge ist bereits korrekt (per slotIndex gespeichert) — nicht nachsortieren:
+  // `exercise.order` fehlt den PPL-Übungen (nur `pplOrder`) und ergäbe NaN.
   const workoutPreview = activeLog
     ? activeLog.exercises
       .map(exLog => {
@@ -131,7 +134,6 @@ export default function Dashboard({ onNavigate }) {
         return {
           id: exLog.exerciseId,
           name: exercise.name,
-          order: exercise.order,
           exercise,
           weight: exLog.weight,
           repsPerSet: exLog.repsPerSet,
@@ -139,7 +141,6 @@ export default function Dashboard({ onNavigate }) {
         }
       })
       .filter(Boolean)
-      .sort((a, b) => a.order - b.order)
     : slots.map(slot => {
         const chosen = exerciseById[selections[slot.id]] ?? slot
         return {
@@ -171,8 +172,13 @@ export default function Dashboard({ onNavigate }) {
         // Auswahl für das nächste Mal merken
         const saved = (await getState('lastSelections')) ?? {}
         await setState('lastSelections', { ...saved, [selKey]: selections })
-        await createActiveLogWithSelections(week, day, selections, program)
+        const created = await createActiveLogWithSelections(week, day, selections, program)
+        if (!created) {
+          setStartError(`Für ${dayName(day, program)} sind keine Übungen hinterlegt. Prüfe Programm und Frequenz in den Einstellungen.`)
+          return
+        }
       }
+      setStartError(null)
       onNavigate('workout')
     } finally {
       setStarting(false)
@@ -296,7 +302,7 @@ export default function Dashboard({ onNavigate }) {
             <div>
               <div className="label-sm">Nächste Einheit</div>
               <div className="text-3xl font-bold text-white">
-                Woche {week} — {dayName(day, program)}
+                Woche {week} — {dayName(day, activeLog?.program ?? program)}
               </div>
             </div>
             <div className="bg-primary/20 rounded-xl px-3 py-2 text-center">
@@ -334,6 +340,12 @@ export default function Dashboard({ onNavigate }) {
               ? 'Training wird gestartet...'
               : <>{activeLog ? 'Training fortsetzen' : 'Training starten'} <IconPlay size={13} /></>}
           </button>
+
+          {startError && (
+            <div className="mt-3 text-xs text-red-300 bg-red-950/30 border border-red-700/40 rounded-xl px-3 py-2">
+              {startError}
+            </div>
+          )}
 
           {/* Übungen anpassen — eingeklappt, Tauschen ist die Ausnahme */}
           {!activeLog && swappableSlots.length > 0 && (

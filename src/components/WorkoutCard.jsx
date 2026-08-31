@@ -131,9 +131,13 @@ export default function WorkoutCard({
   const fmtWeight = w => formatWeight(exercise, w)
 
   const weight = exerciseLog.weight
+  // Soll-Werte kommen aus dem Log (Wochenschema/Raster) — die Übung dient nur als
+  // Fallback für Alt-Logs, die diese Felder noch nicht gespeichert haben.
+  const setGoal    = exerciseLog.setGoal ?? exercise.setGoal
+  const repsPerSet = exerciseLog.repsPerSet ?? exercise.repsPerSet
   const manuallyClosed = exerciseLog.manuallyClosed ?? false
   const isDone = manuallyClosed || (exerciseLog.setsCompleted !== null && exerciseLog.rirOnLastSet !== null)
-  const isComplete = manuallyClosed || ((exerciseLog.setsCompleted ?? -1) >= exercise.setGoal && exerciseLog.rirOnLastSet !== null)
+  const isComplete = manuallyClosed || ((exerciseLog.setsCompleted ?? -1) >= setGoal && exerciseLog.rirOnLastSet !== null)
   const checked = warmupChecked ?? [false, false, false, false, false]
   const warmupDone = checked.filter(Boolean).length
 
@@ -149,7 +153,7 @@ export default function WorkoutCard({
     )
     await db.workoutLogs.update(logId, { exercises: updatedExercises })
     // TM ableiten ohne NaN/Infinity zu persistieren (fehlende/0-Intensity wollte bisher NaN schreiben)
-    const intensity = Number(exercise.intensity)
+    const intensity = Number(exerciseLog.intensity ?? exercise.intensity)
     const newTM = intensity > 0 ? newWeight / intensity : exercise.trainingMax
     if (Number.isFinite(newTM) && newTM > 0) {
       await db.exercises.update(exercise.id, { trainingMax: newTM })
@@ -209,10 +213,10 @@ export default function WorkoutCard({
           <div className="font-semibold text-white text-sm leading-tight truncate">{exercise.name}</div>
           <div className="text-xs text-slate-400 mt-0.5">
             {manuallyClosed
-              ? `Manuell beendet · ${exerciseLog.setsCompleted ?? 0}/${exercise.setGoal} Sätze`
+              ? `Manuell beendet · ${exerciseLog.setsCompleted ?? 0}/${setGoal} Sätze`
               : isDone
-                ? `${fmtWeight(weight)} · ${exerciseLog.setsCompleted}/${exercise.setGoal} Sätze · RIR ${exerciseLog.rirOnLastSet}`
-                : `${fmtWeight(weight)} · ${exercise.repsPerSet} × ${exercise.setGoal}${exerciseLog.setsCompleted ? ` · Satz ${exerciseLog.setsCompleted}/${exercise.setGoal}` : ''}`}
+                ? `${fmtWeight(weight)} · ${exerciseLog.setsCompleted}/${setGoal} Sätze · RIR ${exerciseLog.rirOnLastSet}`
+                : `${fmtWeight(weight)} · ${repsPerSet} × ${setGoal}${exerciseLog.setsCompleted ? ` · Satz ${exerciseLog.setsCompleted}/${setGoal}` : ''}`}
           </div>
         </div>
         <IconChevronRight size={14} className="text-slate-500 flex-shrink-0" />
@@ -285,7 +289,7 @@ export default function WorkoutCard({
         </div>
         <div className="text-center">
           <div className="label-sm">Reps × Sätze</div>
-          <div className="value-lg">{exercise.repsPerSet}×{exercise.setGoal}</div>
+          <div className="value-lg">{repsPerSet}×{setGoal}</div>
         </div>
         <div className="text-center">
           <div className="label-sm">RIR-Ziel</div>
@@ -390,9 +394,9 @@ export default function WorkoutCard({
 
       {/* ─── Eingabe ───────────────────────────────────────────────────── */}
       <div className="grid grid-cols-3 gap-2 items-start py-2 mt-1">
-        <Stepper label="Sets" value={exerciseLog.setsCompleted} min={0} max={exercise.setGoal + 2}
+        <Stepper label="Sets" value={exerciseLog.setsCompleted} min={0} max={setGoal + 2}
           onChange={v => updateField('setsCompleted', v)} />
-        <Stepper label="Reps (Ist)" value={exerciseLog.repsActual} min={0} max={exercise.repsPerSet + 5}
+        <Stepper label="Reps (Ist)" value={exerciseLog.repsActual} min={0} max={repsPerSet + 5}
           onChange={v => updateField('repsActual', v)} />
         <Stepper
           label="RIR letzter Satz"
@@ -400,7 +404,7 @@ export default function WorkoutCard({
           min={0} max={10}
           onChange={v => updateField('rirOnLastSet', v)}
           extra={
-            (exerciseLog.setsCompleted ?? 0) >= exercise.setGoal && !manuallyClosed && exerciseLog.rirOnLastSet === null
+            (exerciseLog.setsCompleted ?? 0) >= setGoal && !manuallyClosed && exerciseLog.rirOnLastSet === null
               ? (
                 <button
                   onClick={handleConfirmRIR}
@@ -414,7 +418,7 @@ export default function WorkoutCard({
       </div>
       {exerciseLog.repsActual && (
         <div className="text-[11px] text-slate-500 -mt-1 text-center">
-          e1RM nutzt die tatsächlichen Reps (Soll: {exercise.repsPerSet}).
+          e1RM nutzt die tatsächlichen Reps (Soll: {repsPerSet}).
         </div>
       )}
 

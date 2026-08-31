@@ -48,6 +48,14 @@ describe('EXERCISES_SEED — PPL-Integrität', () => {
     }
   })
 
+  it('Kurzhantel-Übungen runden auf 5 kg gesamt = 2,5 kg pro Hantel (einstellbares Raster)', () => {
+    const dumbbells = EXERCISES_SEED.filter(e => e.equipment === 'dumbbell')
+    expect(dumbbells.length).toBeGreaterThan(0)
+    for (const ex of dumbbells) {
+      expect(ex.rounding, `${ex.id} rounding`).toBe(5)
+    }
+  })
+
   it('Körpergewichts-Übungen (Dips/Klimmzüge) sind accessory mit TM 0 (additive Progression)', () => {
     const dips = EXERCISES_SEED.find(e => e.id === 'dips')
     const pull_ups = EXERCISES_SEED.find(e => e.id === 'pull_ups')

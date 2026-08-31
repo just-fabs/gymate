@@ -6,6 +6,28 @@ export function isDumbbell(exercise) {
   return exercise?.equipment === 'dumbbell'
 }
 
+// ─── Verstellbare Kurzhanteln (Braingain) ────────────────────────────────────
+// Einstellbar in 2,5-kg-Rasten pro Hantel bis 32 kg. Intern liegen Kurzhantel-
+// gewichte als Gesamtgewicht beider Hanteln vor → 5er-Raster gesamt.
+export const ADJUSTABLE_DB_STEP = 2.5 // pro Hantel
+export const ADJUSTABLE_DB_MAX = 32   // pro Hantel
+
+/**
+ * Gewicht pro Hantel aus dem Gesamtgewicht: auf die nächste einstellbare Raste
+ * AUFgerundet (ein Zwischenwert wie 6,25 kg lässt sich nicht auflegen), gedeckelt
+ * beim Maximum der Hantel.
+ */
+export function dumbbellPerHand(totalKg) {
+  // toFixed gegen Float-Reste (7.5/2.5 = 2.9999… würde sonst eine Raste zu hoch runden)
+  const steps = Math.ceil(Number(((totalKg / 2) / ADJUSTABLE_DB_STEP).toFixed(6)))
+  return Math.min(ADJUSTABLE_DB_MAX, steps * ADJUSTABLE_DB_STEP)
+}
+
+/** Auf das Hantel-Raster gerastetes Gesamtgewicht (beide Hanteln). */
+export function dumbbellTotal(totalKg) {
+  return 2 * dumbbellPerHand(totalKg)
+}
+
 /** Ob eine Übung mit der SZ-Stange statt der geraden Langhantel ausgeführt wird. */
 export function isEzBar(exercise) {
   return exercise?.equipment === 'ezbar'

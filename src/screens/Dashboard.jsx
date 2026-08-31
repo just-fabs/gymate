@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { db, calcWeight, getState, setState } from '../db/database'
+import { db, getState, setState } from '../db/database'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { applyDeload, createActiveLogWithSelections, findActiveLog, getSwapCandidates, getDaySlots } from '../logic/autoregulation'
+import { applyDeload, buildExerciseLogs, createActiveLogWithSelections, findActiveLog, getSwapCandidates, getDaySlots } from '../logic/autoregulation'
 import { exportBackup, backupOverdue, daysSince } from '../logic/backup'
 import { formatWeight } from '../logic/equipment'
-import { dayName, PROGRAM_LABELS } from '../logic/program'
+import { countPPLIn, dayName, PROGRAM_LABELS } from '../logic/program'
 import { IconAlert, IconPlay, IconSwap, IconChevronDown, IconChevronUp, IconDownload } from '../components/Icons'
 
 const MUSCLE_GROUP_LABELS = {
@@ -28,6 +28,21 @@ const SWAP_GROUP_LABELS = {
 function slotGroupLabel(slot) {
   if (slot.type === 'accessory') return MUSCLE_GROUP_LABELS[slot.muscleGroup] ?? 'Assistenz'
   return SWAP_GROUP_LABELS[slot.swapGroup] ?? 'Übung'
+}
+
+/**
+ * Vorschauwerte einer Übung — exakt die Werte, die beim Start im Log landen
+ * (PPL-Wechsel 5×3 ↔ 3×3, Kurzhantel-Raster). Eine Quelle: buildExerciseLogs.
+ * Solange die Logs noch laden, wird das Standardschema gezeigt statt einer
+ * geratenen Parität.
+ */
+function previewValues(exercise, program, completedLogs) {
+  const [entry] = buildExerciseLogs(
+    [exercise],
+    completedLogs ? program : 'sbs',
+    { [exercise.id]: countPPLIn(completedLogs ?? [], exercise.id) }
+  )
+  return entry
 }
 
 export default function Dashboard({ onNavigate }) {
@@ -118,14 +133,15 @@ export default function Dashboard({ onNavigate }) {
       .filter(Boolean)
     : slots.map(slot => {
         const chosen = exerciseById[selections[slot.id]] ?? slot
+        const preview = previewValues(chosen, program, recentLogs)
         return {
           id: slot.id,
           name: chosen.name,
           order: slot.order,
           exercise: chosen,
-          weight: calcWeight(chosen.trainingMax, chosen.intensity, chosen.rounding),
-          repsPerSet: chosen.repsPerSet,
-          setGoal: chosen.setGoal,
+          weight: preview.weight,
+          repsPerSet: preview.repsPerSet,
+          setGoal: preview.setGoal,
         }
       })
 
@@ -310,9 +326,10 @@ export default function Dashboard({ onNavigate }) {
                               ([sId, id]) => sId !== slot.id && id === option.id
                             )
                             const isCurrent = selected === option.id
+                            const preview = previewValues(option, program, recentLogs)
                             return (
                               <option key={option.id} value={option.id} disabled={chosenElsewhere && !isCurrent}>
-                                {option.name} — {formatWeight(option, calcWeight(option.trainingMax, option.intensity, option.rounding))} · {option.repsPerSet}×{option.setGoal}
+                                {option.name} — {formatWeight(option, preview.weight)} · {preview.repsPerSet}×{preview.setGoal}
                               </option>
                             )
                           })}

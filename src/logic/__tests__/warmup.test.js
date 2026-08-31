@@ -7,12 +7,17 @@ describe('calcWarmupSets barbell', () => {
   const sets = calcWarmupSets(100, 20, 2.5, counts, 'barbell')
   it('5 Sätze', () => expect(sets).toHaveLength(5))
   it('Satz 1 = Nur Stange (20)', () => expect(sets[0].weight).toBe(20))
-  it('Sätze 2-4 mindestens Stangengewicht', () => {
-    expect(sets[1].weight).toBe(50)  // 50% von 100
-    expect(sets[2].weight).toBe(80)
-    expect(sets[3].weight).toBe(90)
+  // Die Kette darf aufrunden (max +5 kg gesamt), damit weniger umgebaut werden muss
+  it('Sätze 2-4 treffen ihr Soll (ggf. aufgerundet)', () => {
+    [50, 80, 90].forEach((soll, i) => {
+      expect(sets[i + 1].weight).toBeGreaterThanOrEqual(soll)
+      expect(sets[i + 1].weight).toBeLessThanOrEqual(soll + 5)
+    })
   })
-  it('Satz 5 = 110%', () => expect(sets[4].weight).toBe(110))
+  it('Satz 5 ≈ 110%', () => {
+    expect(sets[4].weight).toBeGreaterThanOrEqual(110)
+    expect(sets[4].weight).toBeLessThanOrEqual(115)
+  })
   it('jeder Satz hat plates (barbell)', () => expect(sets.every(s => s.plates)).toBe(true))
 })
 

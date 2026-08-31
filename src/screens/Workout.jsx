@@ -47,14 +47,16 @@ function computeCurrentSet(activeCardId, log, exercises, warmupCheckedMap, warmu
     }
   }
 
-  // Arbeitssätze
+  // Arbeitssätze — Soll kommt aus dem Log (Wochenschema), Übung nur als Fallback für Alt-Logs
+  const setGoal    = exLog.setGoal ?? exercise.setGoal
+  const repsPerSet = exLog.repsPerSet ?? exercise.repsPerSet
   const setsCompleted = exLog.setsCompleted ?? 0
-  if (setsCompleted < exercise.setGoal) {
+  if (setsCompleted < setGoal) {
     return {
       exerciseName: exercise.name,
-      setLabel: `Satz ${setsCompleted + 1}/${exercise.setGoal}`,
+      setLabel: `Satz ${setsCompleted + 1}/${setGoal}`,
       weight: exLog.weight,
-      reps: exercise.repsPerSet,
+      reps: repsPerSet,
       isWarmup: false,
       plates: plated ? calcPlatesPerSide(exLog.weight, barWeight, barbellConfig.plateCounts) : null,
       type: exercise.type,

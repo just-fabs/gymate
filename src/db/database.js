@@ -154,7 +154,7 @@ export const EXERCISES_SEED = [
     lastSetRIRTarget: 0,
     dayAssignment: [1],
     order: 3,
-    rounding: 2.5
+    rounding: 5
   },
   {
     // Nur PPL-Slot, im SBS über swapGroup 'bench' eintauschbar (kein dayAssignment).
@@ -172,7 +172,7 @@ export const EXERCISES_SEED = [
     lastSetRIRTarget: 0,
     pplDays: [1],
     pplOrder: 3,
-    rounding: 2.5
+    rounding: 5
   },
   {
     id: 'rdl',
@@ -205,7 +205,7 @@ export const EXERCISES_SEED = [
     lastSetRIRTarget: 1,
     pplDays: [3],
     pplOrder: 3,
-    rounding: 2.5
+    rounding: 5
   },
   {
     id: 'wadenheben',
@@ -220,7 +220,7 @@ export const EXERCISES_SEED = [
     lastSetRIRTarget: 2,
     pplDays: [3],
     pplOrder: 4,
-    rounding: 2.5
+    rounding: 5
   },
   {
     id: 'db_ohp',
@@ -236,7 +236,7 @@ export const EXERCISES_SEED = [
     lastSetRIRTarget: 0,
     dayAssignment: [2],
     order: 3,
-    rounding: 2.5
+    rounding: 5
   },
   {
     id: 'barbell_rows',
@@ -414,7 +414,7 @@ export const EXERCISES_SEED = [
     order: 5,
     pplDays: [1],
     pplOrder: 5,
-    rounding: 2.5
+    rounding: 5
   },
   {
     id: 'oh_triceps_extension',
@@ -448,7 +448,7 @@ export const EXERCISES_SEED = [
     dayAssignment: [1, 2, 3],
     isSwapOption: true,
     order: 8,
-    rounding: 2.5
+    rounding: 5
   },
   {
     id: 'reverse_flys',
@@ -465,7 +465,7 @@ export const EXERCISES_SEED = [
     dayAssignment: [1, 2, 3],
     isSwapOption: true,
     order: 8,
-    rounding: 2.5
+    rounding: 5
   },
   {
     id: 'hanging_leg_raise',
@@ -588,12 +588,16 @@ async function _initDBImpl() {
         }
       }
 
-      // equipment für Kurzhantel-Übungen nachziehen (Zwei-Hantel-Darstellung)
-      const DUMBBELL_IDS = new Set(['db_bench', 'db_ohp', 'seitheben', 'hammer_curls', 'reverse_flys'])
+      // Kurzhantel-Übungen: equipment (Zwei-Hantel-Darstellung) + 5er-Raster nachziehen.
+      // Gewichte liegen als Gesamtgewicht beider Hanteln vor, die verstellbaren Hanteln
+      // rasten in 2,5-kg-Schritten pro Hantel → alles unter 5er-Raster wäre nicht auflegbar
+      // (2,5 gesamt = 1,25/Hantel gibt es nicht).
       for (const exercise of existing) {
-        if (DUMBBELL_IDS.has(exercise.id) && exercise.equipment !== 'dumbbell') {
-          await db.exercises.update(exercise.id, { equipment: 'dumbbell' })
-        }
+        if (seedById[exercise.id]?.equipment !== 'dumbbell') continue
+        const patch = {}
+        if (exercise.equipment !== 'dumbbell') patch.equipment = 'dumbbell'
+        if (exercise.rounding !== 5) patch.rounding = 5
+        if (Object.keys(patch).length > 0) await db.exercises.update(exercise.id, patch)
       }
 
       // equipment für SZ-Stangen-Übungen nachziehen (eigenes, festes Stangengewicht)

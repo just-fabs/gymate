@@ -111,6 +111,126 @@ export function platesToList(plates) {
   return list
 }
 
+/** Gesamtgewicht einer Bestückung (je Seite). */
+function configWeight(config) {
+  return Math.round(config.reduce((s, p) => s + p.size * p.count, 0) * 1000) / 1000
+}
+
+/** Anzahl Scheiben einer Bestückung (je Seite). */
+function configPlateCount(config) {
+  return config.reduce((s, p) => s + p.count, 0)
+}
+
+/**
+ * Alle Bestückungen je Seite, deren Gewicht im Fenster [lo, hi] liegt und die
+ * höchstens `maxPlates` Scheiben brauchen. Basis für den Aufwärm-Ketten-Solver:
+ * statt nur der exakten Lösung brauchen wir die Alternativen, um die mit dem
+ * geringsten Umbauaufwand wählen zu können.
+ *
+ * @param {number} loPerSide - untere Gewichtsgrenze je Seite (kg)
+ * @param {number} hiPerSide - obere Gewichtsgrenze je Seite (kg)
+ * @param {Object} avail     - verfügbare Scheiben je Seite (aus availablePerSide)
+ * @returns {Array<Array<{size,count}>>} absteigend sortierte Bestückungen
+ */
+export function enumConfigs(loPerSide, hiPerSide, avail, maxPlates = 6) {
+  const out = []
+  // Maximal noch erreichbares Restgewicht ab Index i — für den Abbruch nach unten
+  const restMax = new Array(PLATE_SIZES.length + 1).fill(0)
+  for (let i = PLATE_SIZES.length - 1; i >= 0; i--) {
+    restMax[i] = restMax[i + 1] + PLATE_SIZES[i] * (avail[PLATE_SIZES[i]] ?? 0)
+  }
+
+  const stack = []
+  function dfs(idx, sum, used) {
+    // Blatt: keine Größen mehr übrig oder Scheibendeckel erreicht
+    if (idx >= PLATE_SIZES.length || used >= maxPlates) {
+      if (sum >= loPerSide - 0.001 && sum <= hiPerSide + 0.001) out.push(stack.map(p => ({ ...p })))
+      return
+    }
+    if (sum + restMax[idx] < loPerSide - 0.001) return // Fenster nach unten unerreichbar
+
+    const size = PLATE_SIZES[idx]
+    const maxCount = Math.min(
+      avail[size] ?? 0,
+      maxPlates - used,
+      Math.floor((hiPerSide - sum + 0.001) / size)
+    )
+    for (let c = maxCount; c >= 1; c--) {
+      stack.push({ size, count: c })
+      dfs(idx + 1, Math.round((sum + c * size) * 1000) / 1000, used + c)
+      stack.pop()
+    }
+    dfs(idx + 1, sum, used) // diese Größe auslassen
+  }
+  dfs(0, 0, 0)
+  return out
+}
+
+/**
+ * Umbaukosten zwischen zwei Bestückungen: Abnehmen zählt doppelt, Auflegen einfach.
+ * Grund: eine Scheibe runternehmen und woanders hinlegen ist im Gym der lästigere
+ * Handgriff als eine zusätzliche Scheibe draufzuschieben.
+ */
+export function plateDiffCost(prev, cand) {
+  const a = {}, b = {}
+  for (const p of prev ?? []) a[p.size] = (a[p.size] ?? 0) + p.count
+  for (const p of cand ?? []) b[p.size] = (b[p.size] ?? 0) + p.count
+  let cost = 0
+  for (const size of PLATE_SIZES) {
+    const d = (b[size] ?? 0) - (a[size] ?? 0)
+    cost += d > 0 ? d : -2 * d
+  }
+  return cost
+}
+
+/**
+ * Wählt für eine Folge von Ziel-Gewichten (je Seite) die Bestückungen so, dass
+ * zwischen den Sätzen möglichst wenig umgebaut werden muss. Vorwärts-Greedy,
+ * Start = leere Stange. Aufrunden bis `maxOvershoot` je Seite ist erlaubt.
+ *
+ * ponytail: greedy statt DP über die ganze Kette — bei 5 Aufwärmsätzen ist der
+ * Unterschied minimal; auf DP umstellen, falls die Kette mal deutlich länger wird.
+ *
+ * @param {number[]} targetsPerSide - Mindestgewichte je Seite (kg)
+ * @param {Object} plateCounts      - Gesamtanzahl Scheiben (beide Seiten)
+ * @returns {Array<{plates,perSide,remainder,possible,weight}>} gleiche Länge wie targetsPerSide
+ */
+export function chainPlates(targetsPerSide, plateCounts, { maxOvershoot = 2.5, maxPlates = 6 } = {}) {
+  const avail = availablePerSide(plateCounts)
+  let prev = []
+
+  return targetsPerSide.map(target => {
+    const t = Math.round((target ?? 0) * 1000) / 1000
+    if (t < 0) {
+      return { plates: [], perSide: t, remainder: t, possible: false, weight: t * 2, error: 'Gewicht unter Stangengewicht' }
+    }
+
+    const cands = enumConfigs(t, t + maxOvershoot, avail, maxPlates)
+    if (!cands.length) {
+      // Inventar reicht nicht → bisheriges Verhalten: so nah wie möglich packen
+      const fb = calcPlatesPerSide(t * 2, 0, plateCounts)
+      prev = fb.plates
+      return { ...fb, weight: fb.perSide * 2 }
+    }
+
+    let best = null, bestKey = null
+    for (const cand of cands) {
+      // Sortierschlüssel: wenig Umbau → wenige Scheiben → wenig Aufrundung
+      const key = [plateDiffCost(prev, cand), configPlateCount(cand), configWeight(cand) - t]
+      if (!bestKey || key[0] < bestKey[0] ||
+          (key[0] === bestKey[0] && (key[1] < bestKey[1] ||
+          (key[1] === bestKey[1] && key[2] < bestKey[2])))) {
+        best = cand
+        bestKey = key
+      }
+    }
+
+    prev = best
+    const perSide = configWeight(best)
+    return { plates: best, perSide, remainder: 0, possible: true, weight: perSide * 2 }
+  })
+}
+
 /**
  * Nächste erreichbare Gesamtgewicht (kg), das mit dem verfügbaren Scheibeninventar
  * exakt (pro Seite) bestückt werden kann. Springt von `targetWeight` aufwärts im

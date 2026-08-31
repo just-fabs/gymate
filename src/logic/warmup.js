@@ -1,4 +1,5 @@
-import { calcPlatesPerSide } from './plateCalculator'
+import { chainPlates } from './plateCalculator'
+import * as equipmentLib from './equipment'
 
 /**
  * Berechnet die 5 Aufwärmsätze für eine Übung.
@@ -11,8 +12,12 @@ import { calcPlatesPerSide } from './plateCalculator'
  * @returns {Array} Aufwärmsätze
  */
 export function calcWarmupSets(workingWeight, barbellWeight, rounding, plateCounts, equipment = 'barbell') {
+  // Verstellbare Kurzhanteln haben ein hartes Maximum — der 110%-Satz darf da nicht drüber.
+  const dbMax = equipmentLib.ADJUSTABLE_DB_MAX
+  const cap = equipment === 'dumbbell' && typeof dbMax === 'number' ? dbMax * 2 : Infinity
+
   function rounded(w) {
-    return Math.round(w / rounding) * rounding
+    return Math.min(cap, Math.round(w / rounding) * rounding)
   }
   // Nur Lang-/SZ-Stange haben eine feste Leergewicht-Referenz und werden mit Scheiben beladen.
   const plated = equipment === 'barbell' || equipment === 'ezbar'
@@ -35,9 +40,22 @@ export function calcWarmupSets(workingWeight, barbellWeight, rounding, plateCoun
         { label: 'Satz 5', description: '110%', weight: rounded(workingWeight * 1.1), reps: 1, repsLabel: '× 1' },
       ]
 
-  // Scheiben nur für Stangen-Übungen berechnen — sonst kein Stangengewicht-Abzug
-  return sets.map(s => ({
-    ...s,
-    plates: plated ? calcPlatesPerSide(s.weight, barbellWeight, plateCounts) : null,
-  }))
+  if (!plated) return sets.map(s => ({ ...s, plates: null }))
+
+  // Scheiben über alle Sätze gemeinsam lösen: möglichst wenig Umbau zwischen den
+  // Sätzen (Satz 1 = leere Stange ist der Kettenstart). Aufrunden ist erlaubt,
+  // deshalb kann das Ist-Gewicht leicht über dem Soll liegen.
+  const chain = chainPlates(sets.map(s => (s.weight - barbellWeight) / 2), plateCounts)
+
+  return sets.map((s, i) => {
+    const plates = chain[i]
+    const weight = Math.round((barbellWeight + 2 * plates.perSide) * 100) / 100
+    return {
+      ...s,
+      weight,
+      // Aufgerundetes Ist-Gewicht kenntlich machen ("~80%")
+      description: weight !== s.weight && s.description.endsWith('%') ? `~${s.description}` : s.description,
+      plates,
+    }
+  })
 }

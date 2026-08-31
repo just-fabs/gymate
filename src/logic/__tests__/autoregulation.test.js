@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { calculateNewTrainingMax, getSwapCandidates, getDaySlots, getAdjustmentLabel, nextSlot } from '../autoregulation'
+import { calculateNewTrainingMax, getSwapCandidates, getDaySlots, getAdjustmentLabel, nextSlot, buildExerciseLogs } from '../autoregulation'
 
 const mainExercise = { type: 'main', trainingMax: 100, intensity: 0.85, rounding: 2.5, swapGroup: 'squat' }
 
@@ -123,6 +123,55 @@ describe('nextSlot', () => {
   })
   it('letzter Tag einer höheren Frequenz -> Tag 1, Wochenwechsel', () => {
     expect(nextSlot(4, 6, 4)).toEqual({ nextDay: 1, nextWeek: 7 })
+  })
+})
+
+describe('buildExerciseLogs — PPL-Wechsel + Kurzhantel-Raster', () => {
+  const squat = { id: 'squat', type: 'main', trainingMax: 50, intensity: 0.875, rounding: 2.5, repsPerSet: 3, setGoal: 3, lastSetRIRTarget: 0 }
+  const seitheben = { id: 'seitheben', type: 'accessory', equipment: 'dumbbell', trainingMax: 12.5, intensity: 1.0, rounding: 5, repsPerSet: 15, setGoal: 3, lastSetRIRTarget: 2 }
+
+  it('PPL, gerade Einheit: 5 Sätze mit reduziertem Gewicht', () => {
+    const [log] = buildExerciseLogs([squat], 'ppl', { squat: 0 })
+    expect(log.setGoal).toBe(5)
+    expect(log.intensity).toBe(0.82)
+    expect(log.weight).toBe(40) // 50 × 0,82 = 41 -> 2,5er-Raster
+    expect(log.repsPerSet).toBe(3)
+  })
+
+  it('PPL, ungerade Einheit: 3 Sätze mit vollem Gewicht', () => {
+    const [log] = buildExerciseLogs([squat], 'ppl', { squat: 1 })
+    expect(log.setGoal).toBe(3)
+    expect(log.intensity).toBe(0.875)
+    expect(log.weight).toBe(45)
+  })
+
+  it('SBS ignoriert die Zähler komplett', () => {
+    const [log] = buildExerciseLogs([squat], 'sbs', { squat: 0 })
+    expect(log.setGoal).toBe(3)
+    expect(log.intensity).toBe(0.875)
+  })
+
+  it('ohne Argumente = Standardschema (Backward-Compat)', () => {
+    const [log] = buildExerciseLogs([squat])
+    expect(log.setGoal).toBe(3)
+    expect(log.weight).toBe(45)
+  })
+
+  it('Accessory im PPL bleibt beim Standard', () => {
+    const [log] = buildExerciseLogs([seitheben], 'ppl', { seitheben: 0 })
+    expect(log.setGoal).toBe(3)
+    expect(log.intensity).toBe(1.0)
+  })
+
+  it('Kurzhantel-Gewicht rastet aufs einstellbare Raster (5er gesamt)', () => {
+    const [log] = buildExerciseLogs([seitheben], 'ppl', {})
+    expect(log.weight).toBe(15) // 7,5 kg pro Hantel
+  })
+
+  it('Alt-Bestand mit rounding 2.5 wird trotzdem auflegbar gerastet', () => {
+    const [log] = buildExerciseLogs([{ ...seitheben, rounding: 2.5 }])
+    expect(log.weight).toBe(15) // 12,5 gesamt = 6,25/Hantel -> auf 7,5 aufgerundet
+    expect(log.weight % 5).toBe(0)
   })
 })
 

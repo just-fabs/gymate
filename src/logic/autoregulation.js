@@ -1,16 +1,34 @@
 import { db, calcWeight } from '../db/database'
+import { pplScheme, countPPLIn } from './program'
+import { isDumbbell, dumbbellTotal } from './equipment'
 
-function buildExerciseLogs(exercises) {
-  return exercises.map(e => ({
-    exerciseId: e.id,
-    weight: calcWeight(e.trainingMax, e.intensity, e.rounding),
-    repsPerSet: e.repsPerSet,
-    setGoal: e.setGoal,
-    setsCompleted: null,
-    rirOnLastSet: null,
-    lastSetRIRTarget: e.lastSetRIRTarget,
-    notes: ''
-  }))
+/** Arbeitsgewicht inkl. Hantel-Raster: Kurzhanteln nur in einstellbaren Stufen. */
+function workingWeight(exercise, intensity) {
+  const weight = calcWeight(exercise.trainingMax, intensity, exercise.rounding)
+  return isDumbbell(exercise) ? dumbbellTotal(weight) : weight
+}
+
+/**
+ * Baut die Übungs-Logs einer Einheit.
+ * `counts` = absolvierte PPL-Einheiten je Übungs-ID; steuert für PPL-Haupthebungen
+ * den Wechsel zwischen Volumen- (5×3, leichter) und Intensitätseinheit (3×3).
+ */
+export function buildExerciseLogs(exercises, program = 'sbs', counts = {}) {
+  return exercises.map(e => {
+    const scheme = pplScheme(counts[e.id], e, program)
+    const intensity = scheme?.intensity ?? e.intensity
+    return {
+      exerciseId: e.id,
+      weight: workingWeight(e, intensity),
+      repsPerSet: e.repsPerSet,
+      intensity,
+      setGoal: scheme?.setGoal ?? e.setGoal,
+      setsCompleted: null,
+      rirOnLastSet: null,
+      lastSetRIRTarget: e.lastSetRIRTarget,
+      notes: ''
+    }
+  })
 }
 
 export async function findActiveLog(week, day) {
@@ -93,7 +111,7 @@ export async function completeWorkout(logId, frequency) {
     if (!exercise) continue
 
     const newTM = calculateNewTrainingMax(exercise, exerciseLog)
-    const newWeight = calcWeight(newTM, exercise.intensity, exercise.rounding)
+    const newWeight = workingWeight({ ...exercise, trainingMax: newTM }, exercise.intensity)
 
     await db.exercises.update(exerciseLog.exerciseId, {
       trainingMax: newTM
@@ -186,8 +204,17 @@ export async function createActiveLogWithSelections(week, day, selections = {}, 
   // (allDone wird nie wahr) und blockierte den Tag dauerhaft.
   if (finalExercises.length === 0) return null
 
+  // Parität der PPL-Haupthebungen: wie oft wurde die Übung im PPL bereits absolviert?
+  const allLogs = await db.workoutLogs.toArray()
+  const counts = {}
+  for (const { exercise } of finalExercises) {
+    if (exercise.type === 'main') counts[exercise.id] = countPPLIn(allLogs, exercise.id)
+  }
+
   const exerciseLogs = buildExerciseLogs(
-    finalExercises.sort((a, b) => a.order - b.order).map(f => f.exercise)
+    finalExercises.sort((a, b) => a.order - b.order).map(f => f.exercise),
+    program,
+    counts
   )
 
   const id = await db.workoutLogs.add({

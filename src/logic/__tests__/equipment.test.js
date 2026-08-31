@@ -7,7 +7,7 @@ import {
   ADJUSTABLE_DB_STEP,
 } from '../equipment'
 
-describe('dumbbellPerHand — verstellbare Hanteln (2,5er-Raster, max 32)', () => {
+describe('dumbbellPerHand — verstellbare Hanteln (2,5er-Raster, max 30)', () => {
   it('Gesamtgewicht auf dem Raster bleibt unverändert', () => {
     expect(dumbbellPerHand(15)).toBe(7.5)
     expect(dumbbellPerHand(30)).toBe(15)
@@ -23,7 +23,7 @@ describe('dumbbellPerHand — verstellbare Hanteln (2,5er-Raster, max 32)', () =
   })
   it('deckelt beim Maximum der Hantel', () => {
     expect(dumbbellPerHand(200)).toBe(ADJUSTABLE_DB_MAX)
-    expect(dumbbellTotal(200)).toBe(64)
+    expect(dumbbellTotal(200)).toBe(60)
   })
   it('jedes Ergebnis liegt auf dem 2,5er-Raster (bzw. beim Maximum) und nie unter dem Bedarf', () => {
     for (let total = 0; total <= 80; total += 1.25) {

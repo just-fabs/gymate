@@ -108,7 +108,7 @@ describe('enumConfigs', () => {
 describe('calcWarmupSets Kurzhantel-Deckel', () => {
   const sets = calcWarmupSets(70, 20, 2.5, defaultCounts, 'dumbbell')
 
-  it('kein Satz über der max. einstellbaren Hantel (2 × 32 kg)', () => {
+  it('kein Satz über der max. einstellbaren Hantel (2 × 30 kg)', () => {
     sets.forEach(s => expect(s.weight).toBeLessThanOrEqual(ADJUSTABLE_DB_MAX * 2))
   })
   it('der 110%-Satz wird gedeckelt', () => {

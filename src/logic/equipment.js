@@ -7,10 +7,11 @@ export function isDumbbell(exercise) {
 }
 
 // ─── Verstellbare Kurzhanteln (Braingain) ────────────────────────────────────
-// Einstellbar in 2,5-kg-Rasten pro Hantel bis 32 kg. Intern liegen Kurzhantel-
-// gewichte als Gesamtgewicht beider Hanteln vor → 5er-Raster gesamt.
+// Einstellbar in 2,5-kg-Rasten pro Hantel, oberste Raste 30 kg (Hardware-Bestätigung
+// des Nutzers: der letzte Sprung geht bis 30 kg). Intern liegen Kurzhantel-Gewichte
+// als Gesamtgewicht beider Hanteln vor → 5er-Raster gesamt.
 export const ADJUSTABLE_DB_STEP = 2.5 // pro Hantel
-export const ADJUSTABLE_DB_MAX = 32   // pro Hantel
+export const ADJUSTABLE_DB_MAX = 30   // pro Hantel (oberste Raste der Braingain-Hantel)
 
 /**
  * Gewicht pro Hantel aus dem Gesamtgewicht: auf die nächste einstellbare Raste

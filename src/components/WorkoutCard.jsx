@@ -393,7 +393,8 @@ export default function WorkoutCard({
       )}
 
       {/* ─── Eingabe ───────────────────────────────────────────────────── */}
-      <div className="grid grid-cols-3 gap-2 items-start py-2 mt-1">
+      {/* Stepper untereinander: volle Breite je Zeile, damit auf schmalen Handys nichts quetscht */}
+      <div className="flex flex-col gap-3 py-2 mt-1">
         <Stepper label="Sets" value={exerciseLog.setsCompleted} min={0} max={setGoal + 2}
           onChange={v => updateField('setsCompleted', v)} />
         <Stepper label="Reps (Ist)" value={exerciseLog.repsActual} min={0} max={repsPerSet + 5}

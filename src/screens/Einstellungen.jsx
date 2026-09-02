@@ -7,6 +7,7 @@ import { calcBMR } from '../logic/calories'
 import { exportBackup, daysSince, getLocalBackup, restoreLocalBackup } from '../logic/backup'
 import { IconCheck, IconAlert, IconDownload, IconUpload } from '../components/Icons'
 import ProgramSwitch from '../components/ProgramSwitch'
+import { version as APP_VERSION } from '../../package.json'
 
 function TMInput({ exercise, onUpdate }) {
   const [val, setVal] = useState(exercise.trainingMax)
@@ -617,7 +618,7 @@ export default function Einstellungen() {
         </div>
 
         <div className="text-center text-slate-600 text-xs py-4">
-          SBS Linear Progression v1.0 · Fabian Schmidt · 2026
+          SBS Linear Progression · Version {APP_VERSION} · Fabian Schmidt · 2026
         </div>
       </div>
     </div>

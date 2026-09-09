@@ -282,7 +282,7 @@ export const EXERCISE_GUIDES = {
   oh_triceps_extension: {
     primary: ['triceps'],
     secondary: [],
-    pattern: 'pushdown',
+    pattern: 'ohext',
     steps: [
       'Gewicht über dem Kopf, Ellbogen zeigen nach vorn',
       'Unterarme langsam hinter den Kopf ablassen',
@@ -426,7 +426,7 @@ export const EXERCISE_GUIDES = {
   dips: {
     primary: ['chest', 'triceps'],
     secondary: ['shoulders_front'],
-    pattern: 'pushdown',
+    pattern: 'dip',
     steps: [
       'Auf die Holme stützen, Arme gestreckt, Schultern tief',
       'Oberkörper leicht nach vorn neigen, Beine ruhig',
@@ -443,7 +443,7 @@ export const EXERCISE_GUIDES = {
   pull_ups: {
     primary: ['lats', 'biceps'],
     secondary: ['traps', 'forearms'],
-    pattern: 'pulldown',
+    pattern: 'pullup',
     steps: [
       'Stange etwas breiter als schulterbreit greifen, Daumen umschließt',
       'Aus dem Hang die Schultern aktiv nach unten ziehen',
@@ -460,7 +460,7 @@ export const EXERCISE_GUIDES = {
   incline_db_press: {
     primary: ['chest', 'shoulders_front'],
     secondary: ['triceps'],
-    pattern: 'bench',
+    pattern: 'incline_press',
     steps: [
       'Bank auf ca. 30° stellen, Hanteln auf den Knien ablegen',
       'Mit den Knien nach oben kicken, Schulterblätter zusammen',
@@ -477,7 +477,7 @@ export const EXERCISE_GUIDES = {
   bulgarian_split_squat: {
     primary: ['quads', 'glutes'],
     secondary: ['hamstrings', 'abs'],
-    pattern: 'squat',
+    pattern: 'split_squat',
     steps: [
       'Hinteren Fußrist auf Bank ablegen, ca. 60–70 cm Abstand',
       'Kurzhanteln seitlich halten, Oberkörper leicht vorgeneigt',
@@ -494,7 +494,7 @@ export const EXERCISE_GUIDES = {
   wadenheben: {
     primary: ['calves'],
     secondary: [],
-    pattern: 'raise',
+    pattern: 'calfraise',
     steps: [
       'Fußballen auf eine Erhöhung, Fersen frei in der Luft',
       'Gewicht halten (Kurzhanteln oder Stange auf dem Rücken)',

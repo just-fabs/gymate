@@ -12,7 +12,8 @@ function PatternDebug() {
   const patterns = [
     ['squat', {}], ['squat', { barFront: true }], ['hinge', {}], ['bench', {}],
     ['press', {}], ['row', {}], ['bentraise', {}], ['pulldown', {}],
-    ['curl', {}], ['pushdown', {}], ['raise', {}], ['facepull', {}],
+    ['pullup', {}], ['dip', {}], ['curl', {}], ['pushdown', {}],
+    ['ohext', {}], ['raise', {}], ['calfraise', {}], ['facepull', {}],
     ['crunch', {}], ['legraise', {}],
   ]
   return (

@@ -71,6 +71,49 @@ function Squat({ frozen, barFront }) {
     </>
   )
 }
+/**
+ * Bulgarian Split Squat: vorderes Bein trägt (Kette Knöchel -> Knie -> Hüfte),
+ * das hintere Bein hängt als zweite Kette an der Hüfte und ist so gewinkelt,
+ * dass der hintere Fuß in beiden Posen auf der Bank bleibt.
+ */
+function Splitsquat({ frozen }) {
+  return (
+    <>
+      <Ground />
+      <rect x="104" y="146" width="40" height="8" rx="3" fill={GROUND} />
+      <rect x="110" y="154" width="7" height="32" fill={GROUND} />
+      <rect x="133" y="154" width="7" height="32" fill={GROUND} />
+      <path d="M42 178 L58 178 L58 187 L52 187 Q39 187 42 178 Z" fill={LIMB} />
+      <Seg a={0} b={41} cx={52} cy={178} frozen={frozen}>
+        <path d="M52 178 L52 124" stroke={LIMB} strokeWidth="11" strokeLinecap="round" fill="none" />
+        <Seg a={0} b={-89} cx={52} cy={124} frozen={frozen}>
+          <path d="M52 124 L52 76" stroke={ACTIVE} strokeWidth="13" strokeLinecap="round" fill="none" />
+          <circle cx="52" cy="124" r="6" fill={BODY} />
+          <Seg a={0} b={54} cx={52} cy={74} frozen={frozen}>
+            <path d="M52 74 L81 122" stroke={LIMB} strokeWidth="11" strokeLinecap="round" fill="none" />
+            <Seg a={0} b={-49} cx={81} cy={122} frozen={frozen}>
+              <path d="M81 122 L116 145" stroke={LIMB} strokeWidth="10" strokeLinecap="round" fill="none" />
+              <path d="M110 140 L124 140 Q128 147 120 148 L112 148 Z" fill={LIMB} />
+              <circle cx="81" cy="122" r="5" fill={BODY} />
+            </Seg>
+          </Seg>
+          <Seg a={0} b={58} cx={52} cy={74} frozen={frozen}>
+            <circle cx="52" cy="74" r="7" fill={BODY} />
+            <path d="M45 74 C42 58 42 38 45 26 C47 17 57 17 59 26 C62 38 62 58 59 74 C56 79 48 79 45 74 Z" fill={BODY} />
+            <path d="M46 32 Q52 38 58 32" stroke="#1e293b" strokeWidth="2" fill="none" opacity="0.35" />
+            <circle cx="52" cy="12" r="10" fill={HEAD} />
+            <circle cx="45" cy="30" r="5" fill={BODY} />
+            <path d="M44 32 L42 62" stroke={LIMB} strokeWidth="6" strokeLinecap="round" />
+            <circle cx="41" cy="68" r="7" fill={WEIGHT} />
+            <circle cx="59" cy="30" r="5" fill={BODY} />
+            <path d="M60 32 L62 62" stroke={LIMB} strokeWidth="6" strokeLinecap="round" />
+            <circle cx="63" cy="68" r="7" fill={WEIGHT} />
+          </Seg>
+        </Seg>
+      </Seg>
+    </>
+  )
+}
 function Hinge({ frozen }) {
   return (
     <>
@@ -117,7 +160,32 @@ function Bench({ frozen, dumbbell = false }) {
     </>
   )
 }
-function Press({ frozen, dumbbell = false }) {
+/** Schrägbankdrücken: Rückenlehne auf ca. 30°, Kurzhantel senkrecht über der Brust. */
+function Inclinepress({ frozen }) {
+  return (
+    <>
+      <Ground />
+      <path d="M28 122 L74 148 L70 156 L24 130 Z" fill={GROUND} />
+      <rect x="72" y="148" width="40" height="8" rx="3" fill={GROUND} />
+      <rect x="30" y="132" width="8" height="54" fill={GROUND} />
+      <rect x="98" y="156" width="8" height="30" fill={GROUND} />
+      <path d="M83 140 L112 152 L116 184" stroke={LIMB} strokeWidth="10" strokeLinecap="round" fill="none" />
+      <path d="M41 116 L83 140" stroke={ACTIVE} strokeWidth="24" strokeLinecap="round" />
+      <path d="M46 118 Q56 128 66 130" stroke="#1e293b" strokeWidth="2" fill="none" opacity="0.3" />
+      <circle cx="31" cy="105" r="10" fill={HEAD} />
+      <Seg a={97} b={0} cx={47} cy={114} frozen={frozen}>
+        <circle cx="47" cy="114" r="8" fill={ACTIVE} />
+        <path d="M43 112 C41 104 41 96 43 88 C45 85 51 85 53 88 C55 96 55 104 53 112 C51 115 45 115 43 112 Z" fill={ACTIVE} />
+        <Seg a={-96} b={0} cx={47} cy={88} frozen={frozen}>
+          <path d="M44 90 C42 84 42 74 44 66 C45 63 49 63 50 66 C52 74 52 84 50 90 C49 92 45 92 44 90 Z" fill={LIMB} />
+          <circle cx="47" cy="58" r="8" fill={WEIGHT} />
+        </Seg>
+      </Seg>
+    </>
+  )
+}
+/** upperArc/foreArc: Oberarm- bzw. Unterarm-Winkel — Overhead-Extension fixiert den Oberarm. */
+function Press({ frozen, dumbbell = false, upperArc = [65, 0], foreArc = [-130, 0] }) {
   return (
     <>
       <Ground />
@@ -126,10 +194,10 @@ function Press({ frozen, dumbbell = false }) {
       <path d="M70 124 C67 108 67 86 71 68 C73 60 83 60 85 68 C89 86 89 108 86 124 C83 129 73 129 70 124 Z" fill={BODY} />
       <path d="M71 78 Q78 84 85 78" stroke="#1e293b" strokeWidth="2" fill="none" opacity="0.3" />
       <circle cx="70" cy="46" r="10" fill={HEAD} />
-      <Seg a={65} b={0} cx={78} cy={68} frozen={frozen}>
+      <Seg a={upperArc[0]} b={upperArc[1]} cx={78} cy={68} frozen={frozen}>
         <circle cx="78" cy="66" r="7" fill={ACTIVE} />
         <path d="M74 68 C72 60 72 50 74 42 C75 39 81 39 82 42 C84 50 84 60 82 68 C81 71 75 71 74 68 Z" fill={ACTIVE} />
-        <Seg a={-130} b={0} cx={78} cy={42} frozen={frozen}>
+        <Seg a={foreArc[0]} b={foreArc[1]} cx={78} cy={42} frozen={frozen}>
           <path d="M75 44 C73 37 73 24 75 16 C76 13 81 13 82 16 C84 24 84 37 82 44 C81 47 76 47 75 44 Z" fill={LIMB} />
           {dumbbell
             ? <circle cx="78" cy="12" r="8" fill={WEIGHT} />
@@ -201,6 +269,86 @@ function Pulldown({ frozen }) {
         <path d="M76 114 L80 114 L79 132 L77 132 Z" fill={LIMB} />
         <line x1="62" y1="132" x2="94" y2="132" stroke={BODY} strokeWidth="4" />
         <circle cx="78" cy="134" r="7" fill={WEIGHT} />
+      </Seg>
+    </>
+  )
+}
+/**
+ * Klimmzug: Hände fix an der Stange, der Körper hängt an der Armkette und
+ * zieht sich nach oben (kein Kabelturm). Beide Arme sind gespiegelte Ketten,
+ * der Rumpf hängt in der rechten und wird per Gegenrotation aufrecht gehalten.
+ */
+function Pullup({ frozen }) {
+  return (
+    <>
+      <line x1="26" y1="14" x2="134" y2="14" stroke={GROUND} strokeWidth="4" />
+      <Seg a={0} b={62} cx={70} cy={16} frozen={frozen}>
+        <path d="M66 18 C64 28 64 40 66 50 C67 53 73 53 74 50 C76 40 76 28 74 18 C73 15 67 15 66 18 Z" fill={ACTIVE} />
+        <Seg a={0} b={-124} cx={70} cy={50} frozen={frozen}>
+          <circle cx="70" cy="50" r="5" fill={ACTIVE} />
+          <path d="M66 52 C64 62 64 74 66 84 C67 87 73 87 74 84 C76 74 76 62 74 52 C73 49 67 49 66 52 Z" fill={ACTIVE} />
+        </Seg>
+      </Seg>
+      <Seg a={0} b={-62} cx={86} cy={16} frozen={frozen}>
+        <path d="M82 18 C80 28 80 40 82 50 C83 53 89 53 90 50 C92 40 92 28 90 18 C89 15 83 15 82 18 Z" fill={ACTIVE} />
+        <Seg a={0} b={124} cx={86} cy={50} frozen={frozen}>
+          <circle cx="86" cy="50" r="5" fill={ACTIVE} />
+          <path d="M82 52 C80 62 80 74 82 84 C83 87 89 87 90 84 C92 74 92 62 90 52 C89 49 83 49 82 52 Z" fill={ACTIVE} />
+          <Seg a={0} b={-62} cx={86} cy={84} frozen={frozen}>
+            <path d="M74 138 L71 160 L80 174" stroke={LIMB} strokeWidth="10" strokeLinecap="round" fill="none" />
+            <path d="M84 138 L81 160 L90 174" stroke={LIMB} strokeWidth="10" strokeLinecap="round" fill="none" />
+            <path d="M70 84 C67 100 67 118 70 138 C72 144 84 144 86 138 C89 118 89 100 86 84 C83 78 73 78 70 84 Z" fill={BODY} />
+            <path d="M71 92 C69 106 69 122 72 136 C68 122 67 106 70 92 C71 87 74 86 76 88 C73 89 71 90 71 92 Z" fill={ACTIVE} />
+            <path d="M85 92 C87 106 87 122 84 136 C88 122 89 106 86 92 C85 87 82 86 80 88 C83 89 85 90 85 92 Z" fill={ACTIVE} />
+            <circle cx="78" cy="62" r="10" fill={HEAD} />
+          </Seg>
+        </Seg>
+      </Seg>
+      <circle cx="70" cy="16" r="4" fill={GROUND} />
+      <circle cx="86" cy="16" r="4" fill={GROUND} />
+    </>
+  )
+}
+/** Dips am Barren: Hand fix am Holm, der Körper sinkt zwischen den Holmen ab. */
+function Dip({ frozen }) {
+  return (
+    <>
+      <Ground />
+      <path d="M42 136 L42 186 M112 136 L112 186" stroke={GROUND} strokeWidth="4" />
+      <line x1="34" y1="136" x2="120" y2="136" stroke={GROUND} strokeWidth="5" strokeLinecap="round" />
+      <Seg a={0} b={34} cx={86} cy={136} frozen={frozen}>
+        <path d="M82 104 C80 114 80 126 82 134 C83 137 89 137 90 134 C92 126 92 114 90 104 C89 101 83 101 82 104 Z" fill={ACTIVE} />
+        <Seg a={0} b={-111} cx={86} cy={102} frozen={frozen}>
+          <circle cx="86" cy="102" r="5" fill={ACTIVE} />
+          <path d="M82 70 C80 80 80 92 82 100 C83 103 89 103 90 100 C92 92 92 80 90 70 C89 67 83 67 82 70 Z" fill={ACTIVE} />
+          <Seg a={0} b={70} cx={86} cy={68} frozen={frozen}>
+            <path d="M78 112 L66 128 L80 138" stroke={LIMB} strokeWidth="11" strokeLinecap="round" fill="none" />
+            <path d="M72 114 C69 98 69 80 73 64 C75 56 85 56 87 64 C91 80 91 98 88 114 C85 119 75 119 72 114 Z" fill={BODY} />
+            <path d="M70 66 C74 60 82 60 86 66 C88 70 88 76 85 79 C79 83 73 81 71 77 C69 73 68 69 70 66 Z" fill={ACTIVE} />
+            <circle cx="70" cy="42" r="10" fill={HEAD} />
+          </Seg>
+        </Seg>
+      </Seg>
+      <circle cx="86" cy="136" r="5" fill={LIMB} />
+    </>
+  )
+}
+/** Wadenheben: Fußballen auf der Erhöhung, Ferse senkt sich und drückt hoch. */
+function Calfraise({ frozen }) {
+  return (
+    <>
+      <Ground />
+      <rect x="74" y="166" width="46" height="12" rx="2" fill={GROUND} />
+      <Seg a={-14} b={32} cx={92} cy={166} frozen={frozen}>
+        <path d="M64 152 L86 152 Q98 156 98 165 L64 165 Q56 165 64 152 Z" fill={LIMB} />
+        <Seg a={14} b={-32} cx={76} cy={160} frozen={frozen}>
+          <path d="M78 108 L76 132" stroke={LIMB} strokeWidth="12" strokeLinecap="round" fill="none" />
+          <path d="M76 132 L76 156" stroke={ACTIVE} strokeWidth="11" strokeLinecap="round" fill="none" />
+          <path d="M70 108 C67 92 67 70 71 52 C73 44 83 44 85 52 C89 70 89 92 86 108 C83 113 73 113 70 108 Z" fill={BODY} />
+          <path d="M84 56 L88 100" stroke={LIMB} strokeWidth="7" strokeLinecap="round" fill="none" />
+          <circle cx="89" cy="106" r="8" fill={WEIGHT} />
+          <circle cx="78" cy="28" r="10" fill={HEAD} />
+        </Seg>
       </Seg>
     </>
   )
@@ -323,19 +471,26 @@ function Legraise({ frozen }) {
 }
 const PATTERNS = {
   squat:     (p) => <Squat {...p} />,
+  split_squat: (p) => <Splitsquat {...p} />,
   hinge:     (p) => <Hinge {...p} />,
   bench:     (p) => <Bench {...p} />,
+  incline_press: (p) => <Inclinepress {...p} />,
   press:     (p) => <Press {...p} />,
   row:       (p) => <Row {...p} />,
   bentraise: (p) => <Bentraise {...p} dumbbell />,
   pulldown:  (p) => <Pulldown {...p} />,
+  pullup:    (p) => <Pullup {...p} />,
+  dip:       (p) => <Dip {...p} />,
   curl:      (p) => <Curl {...p} />,
   pushdown:  (p) => <Pushdown {...p} />,
+  ohext:     (p) => <Press {...p} upperArc={[0, 0]} foreArc={[150, 8]} />,
   raise:     (p) => <Raise {...p} />,
+  calfraise: (p) => <Calfraise {...p} />,
   facepull:  (p) => <Facepull {...p} />,
   crunch:    (p) => <Crunch {...p} />,
   legraise:  (p) => <Legraise {...p} />,
 }
+export const PATTERN_NAMES = Object.keys(PATTERNS)
 /** Animierter Bewegungs-Loop einer Übung (stilisierte Seiten-/Frontansicht). */
 export default function MovementLoop({ pattern, barFront = false, dumbbell = false, frozen = null, width = 190 }) {
   const render = PATTERNS[pattern]

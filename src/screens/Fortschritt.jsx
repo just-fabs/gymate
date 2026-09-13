@@ -2,16 +2,18 @@ import React, { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, calcWeight } from '../db/database'
 import {
-  Chart as ChartJS, LineElement, PointElement, LinearScale,
+  Chart as ChartJS, LineElement, PointElement, LinearScale, BarElement,
   CategoryScale, Tooltip, Legend, Filler
 } from 'chart.js'
-import { Line } from 'react-chartjs-2'
+import { Line, Bar } from 'react-chartjs-2'
 import HistoryView from '../components/HistoryView'
+import ExerciseHistory from '../components/ExerciseHistory'
 import { calcE1RM, sessionE1RM, countPRs, latestE1RM } from '../logic/e1rm'
 import { IconStar } from '../components/Icons'
 import { dayName } from '../logic/program'
+import { weeklyTonnage, setsByMuscleGroup } from '../logic/stats'
 
-ChartJS.register(LineElement, PointElement, LinearScale, CategoryScale, Tooltip, Legend, Filler)
+ChartJS.register(LineElement, PointElement, LinearScale, BarElement, CategoryScale, Tooltip, Legend, Filler)
 
 const MAIN_LIFTS = [
   { id: 'squat',       label: 'Squat',       color: '#f97316' },
@@ -29,6 +31,7 @@ const CHART_MODES = [
 export default function Fortschritt() {
   const [selectedLift, setSelectedLift] = useState('squat')
   const [chartMode, setChartMode]       = useState('weight')
+  const [historyFor, setHistoryFor]     = useState(null)
 
   const logs = useLiveQuery(async () => {
     const all = await db.workoutLogs.toArray()
@@ -158,6 +161,26 @@ export default function Fortschritt() {
   const totalSessions = logs?.length ?? 0
   const totalPRs = logs ? countPRs(logs) : 0
 
+  // Volumen & Satzverteilung
+  const currentWeek = useLiveQuery(async () => (await db.appState.get('currentWeek'))?.value ?? null)
+  const tonnage = React.useMemo(() => weeklyTonnage(logs ?? []).slice(-8), [logs])
+  const weekSets = React.useMemo(
+    () => (currentWeek != null ? setsByMuscleGroup(logs ?? [], exercises ?? {}, currentWeek) : []),
+    [logs, exercises, currentWeek]
+  )
+  const maxSets = weekSets[0]?.sets ?? 0
+  const tonnageData = tonnage.length > 0 ? {
+    labels: tonnage.map(t => `W${t.week}`),
+    datasets: [{
+      label: 'Volumen (kg)',
+      data: tonnage.map(t => t.tonnage),
+      backgroundColor: '#f9731699',
+      borderColor: '#f97316',
+      borderWidth: 1,
+      borderRadius: 6,
+    }]
+  } : null
+
   const selectedLiftData = MAIN_LIFTS.find(l => l.id === selectedLift)
   const chartTitle = `${selectedLiftData?.label} — ${
     chartMode === 'weight' ? 'Arbeitsgewicht' :
@@ -249,7 +272,53 @@ export default function Fortschritt() {
               </div>
             )}
           </div>
+
+          <button
+            onClick={() => setHistoryFor(selectedLift)}
+            className="btn-secondary w-full mt-3 py-2.5 text-sm"
+          >
+            Übungs-Historie & Notizen
+          </button>
         </div>
+
+        {/* Trainingsvolumen pro Woche */}
+        {tonnageData && (
+          <div className="card mt-2">
+            <div className="flex justify-between items-baseline mb-3">
+              <h2 className="font-semibold text-white">Volumen pro Woche</h2>
+              <span className="text-xs text-slate-500">Gewicht × Sätze × Wdh.</span>
+            </div>
+            <div className="h-40">
+              <Bar data={tonnageData} options={chartOptions} />
+            </div>
+          </div>
+        )}
+
+        {/* Sätze je Muskelgruppe (laufende Woche) */}
+        {weekSets.length > 0 && (
+          <div className="card mt-2">
+            <div className="flex justify-between items-baseline mb-3">
+              <h2 className="font-semibold text-white">Sätze je Muskelgruppe</h2>
+              <span className="text-xs text-slate-500">Woche {currentWeek}</span>
+            </div>
+            <div className="space-y-2">
+              {weekSets.map(g => (
+                <div key={g.group}>
+                  <div className="flex justify-between text-xs mb-0.5">
+                    <span className="text-slate-300">{g.label}</span>
+                    <span className="text-slate-400 font-semibold">{g.sets}</span>
+                  </div>
+                  <div className="h-1.5 bg-surface-3 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-primary rounded-full"
+                      style={{ width: `${maxSets ? (g.sets / maxSets) * 100 : 0}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Körpergewicht */}
         {(weightChartData || lastWeight) && (
@@ -314,6 +383,15 @@ export default function Fortschritt() {
               })}
             </div>
           </div>
+        )}
+
+        {historyFor && (
+          <ExerciseHistory
+            exercises={Object.values(exercises ?? {})}
+            logs={logs}
+            initialId={historyFor}
+            onClose={() => setHistoryFor(null)}
+          />
         )}
       </div>
     </div>

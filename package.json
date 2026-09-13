@@ -5,9 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "node scripts/sync-sw-version.mjs && vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "version": "node scripts/sync-sw-version.mjs && git add public/sw.js",
+    "deploy": "netlify deploy --dir dist --prod --site ef5fd305-1070-4338-be84-de1c59181a07",
+    "release": "npm test && npm version minor -m \"release v%s\" && npm run build && npm run deploy"
   },
   "dependencies": {
     "chart.js": "^4.4.0",

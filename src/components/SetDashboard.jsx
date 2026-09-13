@@ -3,6 +3,7 @@ import BarbellView from './BarbellView'
 import DumbbellView from './DumbbellView'
 import { IconCheck, IconSkip, IconChevronDown, IconChevronUp, IconX } from './Icons'
 import { formatWeight } from '../logic/equipment'
+import { beep } from '../logic/pause'
 
 /**
  * Festes Satz-Dashboard im oberen Bereich des Workout-Screens.
@@ -14,16 +15,16 @@ export default function SetDashboard({
   isMinimized, onToggle,
   onSetDone, onSkip, onComplete,
   pauseRemaining, pauseTotal, pauseRunning, onPauseStart, onPauseReset, pausePresets,
-  barbellWeight,
+  barbellWeight, soundEnabled = true,
 }) {
   const pauseActive = pauseRunning || pauseRemaining === 0
   const pauseDone   = pauseRemaining === 0
 
-  // Vibration wenn Pausentimer abgelaufen
+  // Vibration + Ton wenn Pausentimer abgelaufen
   useEffect(() => {
-    if (pauseRemaining === 0 && navigator.vibrate) {
-      navigator.vibrate([200, 100, 200, 100, 400])
-    }
+    if (pauseRemaining !== 0) return
+    if (navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 400])
+    if (soundEnabled) beep()
   }, [pauseRemaining === 0])
 
   if (isMinimized) {

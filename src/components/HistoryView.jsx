@@ -7,6 +7,7 @@ import {
 } from './Icons'
 import { formatWeight } from '../logic/equipment'
 import { dayName } from '../logic/program'
+import LogNachtragen from './LogNachtragen'
 
 // Kurzform für das Kalender-Badge — pro Programm, damit PPL nicht als A/B/C erscheint.
 const DAY_BADGE = {
@@ -101,6 +102,7 @@ export default function HistoryView() {
   const [selectedDate, setSelectedDate] = useState(null)
   const [expandedLog, setExpandedLog] = useState(null)
   const [confirmDelete, setConfirmDelete] = useState(null)
+  const [showBackdate, setShowBackdate] = useState(false)
 
   const logs = useLiveQuery(async () => {
     const all = await db.workoutLogs.toArray()
@@ -167,6 +169,15 @@ export default function HistoryView() {
           </button>
         </div>
       </div>
+
+      <button
+        onClick={() => setShowBackdate(true)}
+        className="btn-secondary w-full py-2 text-xs mb-3"
+      >
+        Einheit nachtragen
+      </button>
+
+      {showBackdate && <LogNachtragen onClose={() => setShowBackdate(false)} />}
 
       {(!logs || logs.length === 0) && (
         <div className="text-center text-slate-500 py-8 text-sm">

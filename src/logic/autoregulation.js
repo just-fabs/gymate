@@ -1,10 +1,14 @@
-import { db, calcWeight } from '../db/database'
+import { db, calcWeight, getState, setState } from '../db/database'
 import { pplScheme, countPPLIn } from './program'
 import { isDumbbell, dumbbellTotal } from './equipment'
+import { daysSince } from './backup'
 
-/** Arbeitsgewicht inkl. Hantel-Raster: Kurzhanteln nur in einstellbaren Stufen. */
-function workingWeight(exercise, intensity) {
-  const weight = calcWeight(exercise.trainingMax, intensity, exercise.rounding)
+/**
+ * Arbeitsgewicht inkl. Hantel-Raster: Kurzhanteln nur in einstellbaren Stufen.
+ * `factor` < 1 senkt temporär die Last (Pausen-Deload), ohne den TM anzufassen.
+ */
+function workingWeight(exercise, intensity, factor = 1) {
+  const weight = calcWeight(exercise.trainingMax * factor, intensity, exercise.rounding)
   return isDumbbell(exercise) ? dumbbellTotal(weight) : weight
 }
 
@@ -12,14 +16,15 @@ function workingWeight(exercise, intensity) {
  * Baut die Übungs-Logs einer Einheit.
  * `counts` = absolvierte PPL-Einheiten je Übungs-ID; steuert für PPL-Haupthebungen
  * den Wechsel zwischen Volumen- (5×3, leichter) und Intensitätseinheit (3×3).
+ * `factor` = temporärer Gewichtsfaktor der Deload-Woche (1 = normal).
  */
-export function buildExerciseLogs(exercises, program = 'sbs', counts = {}) {
+export function buildExerciseLogs(exercises, program = 'sbs', counts = {}, factor = 1) {
   return exercises.map(e => {
     const scheme = pplScheme(counts[e.id], e, program)
     const intensity = scheme?.intensity ?? e.intensity
     return {
       exerciseId: e.id,
-      weight: workingWeight(e, intensity),
+      weight: workingWeight(e, intensity, factor),
       repsPerSet: e.repsPerSet,
       intensity,
       setGoal: scheme?.setGoal ?? e.setGoal,
@@ -29,6 +34,42 @@ export function buildExerciseLogs(exercises, program = 'sbs', counts = {}) {
       notes: ''
     }
   })
+}
+
+// ─── Pausen-Deload (>14 Tage ohne Training) ──────────────────────────────────
+// Bewusst getrennt von `deloadSuggestions` (3× TM-Absenkung): andere Ursache,
+// andere Semantik. Hier bleibt der TM unangetastet, nur die Last sinkt temporär
+// um 10 % — danach geht es automatisch wieder bei 100 % weiter.
+export const PAUSE_DELOAD_DAYS = 14
+export const PAUSE_DELOAD_FACTOR = 0.9
+
+/** Zeitpunkt der letzten abgeschlossenen Einheit (endedAt, sonst Datum). null wenn keine. */
+export function lastWorkoutTs(logs = []) {
+  return logs
+    .filter(l => l.completed)
+    .map(l => l.endedAt ?? Date.parse(l.date))
+    .filter(Number.isFinite)
+    .sort((a, b) => b - a)[0] ?? null
+}
+
+/** Soll eine Deload-Woche vorgeschlagen werden? */
+export function pauseDeloadDue(lastTs, promptedFor, activeState) {
+  if (activeState || !lastTs || promptedFor === lastTs) return false
+  return daysSince(lastTs) > PAUSE_DELOAD_DAYS
+}
+
+/** Zählt die Deload-Phase eine Einheit herunter; null = zurück auf 100 %. */
+export function tickPauseDeload(state) {
+  if (!state) return null
+  const left = (state.remainingSessions ?? 0) - 1
+  return left > 0 ? { ...state, remainingSessions: left } : null
+}
+
+/** Startet die Deload-Woche: `frequency` Einheiten mit −10 % Last, TM eingefroren. */
+export async function startPauseDeload(frequency = 3) {
+  const state = { factor: PAUSE_DELOAD_FACTOR, remainingSessions: frequency, startedAt: Date.now() }
+  await setState('pauseDeload', state)
+  return state
 }
 
 export async function findActiveLog(week, day) {
@@ -84,6 +125,36 @@ export function calculateNewTrainingMax(exercise, log) {
   return exercise.trainingMax * (1 + adjustment)
 }
 
+/**
+ * Vorschau der TM-Anpassung aus einer laufenden Eingabe — dieselbe Rechnung wie
+ * beim Abschluss, nur vorgezogen. null, solange Sätze/RIR fehlen.
+ */
+export function previewTMChange(exercise, exLog) {
+  if (!exercise || exLog?.setsCompleted == null || exLog?.rirOnLastSet == null) return null
+  const filled = {
+    ...exLog,
+    setGoal: exLog.setGoal ?? exercise.setGoal,
+    lastSetRIRTarget: exLog.lastSetRIRTarget ?? exercise.lastSetRIRTarget,
+  }
+  const newTM = calculateNewTrainingMax(exercise, filled)
+  const delta = Math.round((newTM - exercise.trainingMax) * 100) / 100
+  // Auf 3 Nachkommastellen runden: 101/100−1 ergibt sonst 0.010000000000000009
+  // und rutscht in getAdjustmentLabel eine Stufe zu hoch.
+  const pct = exercise.trainingMax > 0
+    ? Math.round((newTM / exercise.trainingMax - 1) * 1000) / 1000
+    : 0
+  return {
+    newTM: Math.round(newTM * 10) / 10,
+    delta,
+    pct,
+    label: exercise.type === 'accessory'
+      ? (delta > 0
+        ? { text: `+${delta} kg`, color: 'text-green-400' }
+        : { text: '±0 kg (Ziel-RIR erreicht)', color: 'text-slate-400' })
+      : getAdjustmentLabel(pct),
+  }
+}
+
 /** Nächster Trainingstag/-woche nach einer erledigten oder übersprungenen Einheit. */
 export function nextSlot(day, week, frequency) {
   const nextDay = day >= frequency ? 1 : day + 1
@@ -101,6 +172,11 @@ export async function completeWorkout(logId, frequency) {
   const log = await db.workoutLogs.get(logId)
   if (!log) throw new Error('Log not found')
 
+  // Deload-Woche: TM eingefroren. Mit 10 % weniger Last meldet die Autoregulation
+  // systematisch hohe RIR und würde den TM hochziehen — dann käme man nie bei
+  // 100 % heraus. Ein Deload ist keine Progressionswoche.
+  const pauseDeload = await getState('pauseDeload')
+
   // Training Maxes updaten
   for (const exerciseLog of log.exercises) {
     if (exerciseLog.setsCompleted === null || exerciseLog.rirOnLastSet === null) continue
@@ -109,6 +185,13 @@ export async function completeWorkout(logId, frequency) {
 
     const exercise = await db.exercises.get(exerciseLog.exerciseId)
     if (!exercise) continue
+
+    if (pauseDeload) {
+      // Werte trotzdem eintragen, damit die Zusammenfassung "±0 %" statt einer Lücke zeigt
+      exerciseLog.prevTrainingMax = exercise.trainingMax
+      exerciseLog.newTrainingMax = exercise.trainingMax
+      continue
+    }
 
     const newTM = calculateNewTrainingMax(exercise, exerciseLog)
     const newWeight = workingWeight({ ...exercise, trainingMax: newTM }, exercise.intensity)
@@ -136,6 +219,8 @@ export async function completeWorkout(logId, frequency) {
 
   await db.appState.put({ key: 'currentWeek', value: nextWeek })
   await db.appState.put({ key: 'currentDay', value: nextDay })
+
+  if (pauseDeload) await setState('pauseDeload', tickPauseDeload(pauseDeload))
 
   await checkDeloadSuggestions()
 
@@ -211,10 +296,16 @@ export async function createActiveLogWithSelections(week, day, selections = {}, 
     if (exercise.type === 'main') counts[exercise.id] = countPPLIn(allLogs, exercise.id)
   }
 
+  // Läuft eine Deload-Woche, werden die Gewichte hier einmal mit dem Faktor
+  // gerechnet und im Log festgeschrieben (wie jede andere Einheit auch).
+  const pauseDeload = await getState('pauseDeload')
+  const factor = pauseDeload?.factor ?? 1
+
   const exerciseLogs = buildExerciseLogs(
     finalExercises.sort((a, b) => a.order - b.order).map(f => f.exercise),
     program,
-    counts
+    counts,
+    factor
   )
 
   const id = await db.workoutLogs.add({
@@ -224,6 +315,7 @@ export async function createActiveLogWithSelections(week, day, selections = {}, 
     date: new Date().toISOString().split('T')[0],
     startedAt: Date.now(),
     exercises: exerciseLogs,
+    ...(factor !== 1 ? { deload: true } : {}),
     completed: false
   })
 
@@ -244,6 +336,10 @@ export async function skipWorkout(week, day, frequency) {
 
   await db.appState.put({ key: 'currentWeek', value: nextWeek })
   await db.appState.put({ key: 'currentDay',  value: nextDay })
+
+  // Auch ein übersprungener Tag zählt für die Deload-Phase — sonst hängt sie fest.
+  const pauseDeload = await getState('pauseDeload')
+  if (pauseDeload) await setState('pauseDeload', tickPauseDeload(pauseDeload))
 
   return { nextWeek, nextDay }
 }

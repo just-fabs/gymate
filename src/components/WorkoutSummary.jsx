@@ -132,6 +132,12 @@ export default function WorkoutSummary({ logId, onDone }) {
           )}
         </div>
 
+        {log.deload && (
+          <div className="card border border-sky-700/40 bg-sky-950/20 text-xs text-sky-200">
+            Deload-Einheit — Gewichte um 10 % reduziert, Training Max bleibt unverändert (±0 %).
+          </div>
+        )}
+
         {rows.map(exLog => {
           const ex = exercises[exLog.exerciseId]
           if (!ex) return null

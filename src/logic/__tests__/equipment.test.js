@@ -3,6 +3,8 @@ import {
   dumbbellPerHand,
   dumbbellTotal,
   formatWeight,
+  effectiveBarWeight,
+  EZ_BAR_WEIGHT,
   ADJUSTABLE_DB_MAX,
   ADJUSTABLE_DB_STEP,
 } from '../equipment'
@@ -37,6 +39,19 @@ describe('dumbbellPerHand — verstellbare Hanteln (2,5er-Raster, max 30)', () =
   it('dumbbellTotal ist immer das Doppelte pro Hantel (5er-Raster gesamt)', () => {
     expect(dumbbellTotal(13)).toBe(15)
     expect(dumbbellTotal(15)).toBe(15)
+  })
+})
+
+describe('effectiveBarWeight — Stangenwahl pro Übung', () => {
+  it('Übungs-Override schlägt die globale Einstellung', () => {
+    expect(effectiveBarWeight({ barWeight: 5 }, 20)).toBe(5)
+  })
+  it('SZ-Stange gewinnt auch gegen einen Override', () => {
+    expect(effectiveBarWeight({ equipment: 'ezbar', barWeight: 5 }, 20)).toBe(EZ_BAR_WEIGHT)
+  })
+  it('ohne Override die globale Stange (auch bei Altbeständen ohne Feld)', () => {
+    expect(effectiveBarWeight({}, 20)).toBe(20)
+    expect(effectiveBarWeight(undefined, 15)).toBe(15)
   })
 })
 

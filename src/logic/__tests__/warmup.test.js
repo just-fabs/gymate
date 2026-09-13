@@ -21,6 +21,19 @@ describe('calcWarmupSets barbell', () => {
   it('jeder Satz hat plates (barbell)', () => expect(sets.every(s => s.plates)).toBe(true))
 })
 
+describe('calcWarmupSets mit 5-kg-Stange (Kreuzheben-Setup)', () => {
+  const sets = calcWarmupSets(60, 5, 2.5, counts, 'barbell')
+  it('Satz 1 = nur die leichte Stange', () => expect(sets[0].weight).toBe(5))
+  // 66 kg liegen nicht auf dem 2,5er-Raster → 65 kg, die Kette darf nach oben abweichen
+  it('Satz 5 ≈ 110% (65 kg auf dem Raster)', () => {
+    expect(sets[4].weight).toBeGreaterThanOrEqual(65)
+    expect(sets[4].weight).toBeLessThanOrEqual(70)
+  })
+  it('alle Sätze bleiben mit Scheiben lösbar', () => {
+    expect(sets.every(s => s.plates && s.plates.possible)).toBe(true)
+  })
+})
+
 describe('calcWarmupSets dumbbell', () => {
   const sets = calcWarmupSets(20, 20, 2.5, counts, 'dumbbell')
   it('ohne Stange: Satz1 leicht (40%, gerundet)', () => expect(sets[0].weight).toBe(7.5))  // round(20*0.4 /2.5)*2.5 = 7.5

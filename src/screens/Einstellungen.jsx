@@ -7,6 +7,8 @@ import { calcBMR } from '../logic/calories'
 import { exportBackup, daysSince, getLocalBackup, restoreLocalBackup } from '../logic/backup'
 import { IconCheck, IconAlert, IconDownload, IconUpload } from '../components/Icons'
 import ProgramSwitch from '../components/ProgramSwitch'
+import { primeAudio, beep } from '../logic/pause'
+import { DEFAULT_PAUSE_DURATIONS } from '../db/database'
 import { version as APP_VERSION } from '../../package.json'
 
 function TMInput({ exercise, onUpdate }) {
@@ -79,7 +81,8 @@ export default function Einstellungen() {
   const [barbellWeight, setBarbellWeight] = useState(20)
   const [plateCounts, setPlateCounts]     = useState(DEFAULT_PLATE_COUNTS)
   const [pauseEnabled, setPauseEnabled]   = useState(true)
-  const [pauseDurations, setPauseDurations] = useState({ main: 180, variation: 150, accessory: 90 })
+  const [pauseSound, setPauseSound]       = useState(true)
+  const [pauseDurations, setPauseDurations] = useState(DEFAULT_PAUSE_DURATIONS)
   const [bodyData, setBodyData] = useState({ weightKg: null, age: null, heightCm: null, sex: 'male' })
   const [liftGoals, setLiftGoals] = useState({})
   const [autoBackup, setAutoBackup] = useState(true)
@@ -97,6 +100,8 @@ export default function Einstellungen() {
       const lg = await db.appState.get('liftGoals')
       const ab = await db.appState.get('autoBackupEnabled')
       const pr = await db.appState.get('program')
+      const ps = await db.appState.get('pauseSoundEnabled')
+      if (ps) setPauseSound(ps.value)
       if (pr) setProgram(pr.value)
       if (f)  setFrequency(f.value)
       if (bw) setBarbellWeight(bw.value)
@@ -178,14 +183,28 @@ export default function Einstellungen() {
     flash()
   }
 
+  async function togglePauseSound() {
+    const val = !pauseSound
+    setPauseSound(val)
+    await db.appState.put({ key: 'pauseSoundEnabled', value: val })
+    if (val) { primeAudio(); beep(1) } // direkt im Klick: Hörprobe + AudioContext entsperren
+    flash()
+  }
+
   function updatePauseDuration(key, rawVal) {
     const num = parseInt(rawVal)
     if (isNaN(num) || num < 0) return
     setPauseDurations(prev => ({ ...prev, [key]: num }))
   }
 
-  async function savePauseDurations() {
-    await db.appState.put({ key: 'pauseTimerDurations', value: pauseDurations })
+  // Beim Speichern (nicht beim Tippen) auf mindestens 15 s heben — 0 s wäre kein Timer,
+  // ein Zwischenstand beim Tippen soll aber nicht blockiert werden.
+  async function savePauseDurations(next = pauseDurations) {
+    const clamped = Object.fromEntries(
+      Object.entries(next).map(([k, v]) => [k, Math.max(15, Number(v) || 0)])
+    )
+    setPauseDurations(clamped)
+    await db.appState.put({ key: 'pauseTimerDurations', value: clamped })
     flash()
   }
 
@@ -258,7 +277,10 @@ export default function Einstellungen() {
       if (exercises.length === 0) throw new Error('Backup enthält keine Übungen')
       // Feld-Check: ein Record mit falschem Typ (z.B. dayAssignment als String) kommt
       // sonst durch und crasht erst beim Rendern → weißer Screen.
-      if (!exercises.every(x => x?.id && typeof x.name === 'string' && Array.isArray(x.dayAssignment))) {
+      // dayAssignment ist optional: PPL-only-Übungen (dips, pull_ups, ...) haben keins —
+      // ein heute exportiertes Backup wäre sonst nicht mehr importierbar.
+      if (!exercises.every(x => x?.id && typeof x.name === 'string' &&
+            (x.dayAssignment === undefined || Array.isArray(x.dayAssignment)))) {
         throw new Error('Ungültiges Backup-Format')
       }
       if (!logs.every(l => l?.week > 0 && l?.day > 0 && Array.isArray(l.exercises))) {
@@ -482,6 +504,23 @@ export default function Einstellungen() {
             </button>
           </div>
 
+          {/* Ton-Toggle */}
+          <div className="flex items-center justify-between mb-3">
+            <div>
+              <div className="text-sm text-white">Ton bei Pausenende</div>
+              <div className="text-xs text-slate-500">Zusätzlich zur Vibration (Handy nicht stumm)</div>
+            </div>
+            <button
+              onClick={togglePauseSound}
+              className={`w-12 h-6 rounded-full transition-all relative flex-shrink-0
+                ${pauseSound ? 'bg-primary' : 'bg-surface-3'}`}
+            >
+              <div className={`absolute top-1 w-4 h-4 rounded-full bg-white transition-all
+                ${pauseSound ? 'left-7' : 'left-1'}`}
+              />
+            </button>
+          </div>
+
           {/* Zeiten */}
           <div className="space-y-2">
             {[
@@ -499,7 +538,7 @@ export default function Einstellungen() {
                     type="number"
                     value={pauseDurations[key]}
                     onChange={e => updatePauseDuration(key, e.target.value)}
-                    onBlur={savePauseDurations}
+                    onBlur={() => savePauseDurations()}
                     className="w-16 bg-surface-2 text-white text-right px-2 py-1 rounded-lg
                                border border-white/10 text-sm outline-none focus:border-primary/50"
                     step="15"
@@ -509,6 +548,16 @@ export default function Einstellungen() {
                 </div>
               </div>
             ))}
+          </div>
+
+          <div className="text-xs text-slate-500 mt-2 flex items-center justify-between gap-2">
+            <span>Die Preset-Buttons im Training zeigen immer drei verschiedene Zeiten.</span>
+            <button
+              onClick={() => savePauseDurations(DEFAULT_PAUSE_DURATIONS)}
+              className="px-3 py-1.5 rounded-lg bg-surface-3 text-slate-300 text-xs font-semibold active:scale-95 transition-all flex-shrink-0"
+            >
+              Standardwerte
+            </button>
           </div>
         </div>
 
@@ -618,7 +667,7 @@ export default function Einstellungen() {
         </div>
 
         <div className="text-center text-slate-600 text-xs py-4">
-          SBS Linear Progression · Version {APP_VERSION} · Fabian Schmidt · 2026
+          SBS Linear Progression · Version {APP_VERSION.replace(/\.0$/, '')} · Fabian Schmidt · 2026
         </div>
       </div>
     </div>

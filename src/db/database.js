@@ -3,6 +3,10 @@ import { DEFAULT_PLATE_COUNTS } from '../logic/plateCalculator'
 
 export const db = new Dexie('SBSLinearProgression')
 
+// Drei verschiedene Werte — sonst zeigt die Preset-Zeile im Training doppelte Buttons
+// (siehe pausePresets in logic/pause.js) und passt nicht zu den Empfehlungen in den Einstellungen.
+export const DEFAULT_PAUSE_DURATIONS = { main: 180, variation: 120, accessory: 60 }
+
 db.version(1).stores({
   exercises: 'id, type, mainLift',
   workoutLogs: '++id, week, day, date, completed',
@@ -29,6 +33,7 @@ export const EXERCISES_SEED = [
     id: 'squat',
     name: 'Squat',
     type: 'main',
+    muscleGroup: 'legs',
     mainLift: null,
     swapGroup: 'squat',
     trainingMax: 50,
@@ -46,6 +51,7 @@ export const EXERCISES_SEED = [
     id: 'bench_press',
     name: 'Bench Press',
     type: 'main',
+    muscleGroup: 'chest',
     mainLift: null,
     swapGroup: 'bench',
     trainingMax: 50,
@@ -63,6 +69,7 @@ export const EXERCISES_SEED = [
     id: 'deadlift',
     name: 'Deadlift',
     type: 'main',
+    muscleGroup: 'posterior_chain',
     mainLift: null,
     swapGroup: 'deadlift',
     trainingMax: 60,
@@ -74,12 +81,14 @@ export const EXERCISES_SEED = [
     order: 1,
     pplDays: [2],
     pplOrder: 1,
+    barWeight: 5,
     rounding: 2.5
   },
   {
     id: 'push_press',
     name: 'Push Press',
     type: 'main',
+    muscleGroup: 'shoulders',
     mainLift: null,
     swapGroup: 'press',
     trainingMax: 25,
@@ -99,6 +108,7 @@ export const EXERCISES_SEED = [
     id: 'front_squat',
     name: 'Front Squat',
     type: 'variation',
+    muscleGroup: 'legs',
     mainLift: 'squat',
     swapGroup: 'squat',
     trainingMax: 30,
@@ -114,6 +124,7 @@ export const EXERCISES_SEED = [
     id: 'squat_variation',
     name: 'Squat (Variation)',
     type: 'variation',
+    muscleGroup: 'legs',
     mainLift: 'squat',
     swapGroup: 'squat',
     trainingMax: 40,
@@ -129,6 +140,7 @@ export const EXERCISES_SEED = [
     id: 'close_grip_bench',
     name: 'Close Grip Bench',
     type: 'variation',
+    muscleGroup: 'chest',
     mainLift: 'bench_press',
     swapGroup: 'bench',
     trainingMax: 30,
@@ -144,6 +156,7 @@ export const EXERCISES_SEED = [
     id: 'db_bench',
     name: 'DB Bench',
     type: 'variation',
+    muscleGroup: 'chest',
     mainLift: 'bench_press',
     swapGroup: 'bench',
     equipment: 'dumbbell',
@@ -162,6 +175,7 @@ export const EXERCISES_SEED = [
     id: 'incline_db_press',
     name: 'Incline DB Press',
     type: 'variation',
+    muscleGroup: 'chest',
     mainLift: 'bench_press',
     swapGroup: 'bench',
     equipment: 'dumbbell',
@@ -178,6 +192,7 @@ export const EXERCISES_SEED = [
     id: 'rdl',
     name: 'Romanian Deadlift',
     type: 'variation',
+    muscleGroup: 'posterior_chain',
     mainLift: 'deadlift',
     swapGroup: 'deadlift',
     trainingMax: 50,
@@ -189,12 +204,14 @@ export const EXERCISES_SEED = [
     order: 4,
     pplDays: [3],
     pplOrder: 2,
+    barWeight: 5,
     rounding: 2.5
   },
   {
     id: 'bulgarian_split_squat',
     name: 'Bulgarian Split Squat',
     type: 'variation',
+    muscleGroup: 'legs',
     mainLift: 'squat',
     swapGroup: 'squat',
     equipment: 'dumbbell',
@@ -226,6 +243,7 @@ export const EXERCISES_SEED = [
     id: 'db_ohp',
     name: 'DB OHP',
     type: 'variation',
+    muscleGroup: 'shoulders',
     mainLift: 'push_press',
     swapGroup: 'press',
     equipment: 'dumbbell',
@@ -242,6 +260,7 @@ export const EXERCISES_SEED = [
     id: 'barbell_rows',
     name: 'Barbell Rows',
     type: 'variation',
+    muscleGroup: 'back',
     mainLift: null,
     swapGroup: 'pull',
     trainingMax: 20,
@@ -259,6 +278,7 @@ export const EXERCISES_SEED = [
     id: 'cs_rows',
     name: 'Chest Supported Rows',
     type: 'variation',
+    muscleGroup: 'back',
     mainLift: null,
     swapGroup: 'pull',
     equipment: 'cable',
@@ -275,6 +295,7 @@ export const EXERCISES_SEED = [
     id: 'pulldowns',
     name: 'Pull-downs',
     type: 'variation',
+    muscleGroup: 'back',
     mainLift: null,
     swapGroup: 'pull',
     equipment: 'cable',
@@ -568,6 +589,12 @@ async function _initDBImpl() {
         if (group && exercise.swapGroup !== group) {
           await db.exercises.update(exercise.id, { swapGroup: group })
         }
+        // muscleGroup auch für Haupt-/Variationsübungen (Satzverteilung im Fortschritt-Tab).
+        // Betrifft den Übungstausch nicht: der läuft für diese Typen über swapGroup.
+        const muscle = seedById[exercise.id]?.muscleGroup ?? null
+        if (muscle && exercise.muscleGroup !== muscle) {
+          await db.exercises.update(exercise.id, { muscleGroup: muscle })
+        }
       }
 
       // PPL-Belegung (pplDays/pplOrder) aus dem Seed nachziehen. Rein additiv —
@@ -608,6 +635,15 @@ async function _initDBImpl() {
         }
       }
 
+      // Stangen-Override (barWeight) einmalig aus dem Seed nachziehen — nur wenn die
+      // Übung noch keinen hat, damit eine im Training gewählte Stange nie überschrieben wird.
+      for (const exercise of existing) {
+        const seedBar = seedById[exercise.id]?.barWeight
+        if (seedBar != null && exercise.barWeight == null) {
+          await db.exercises.update(exercise.id, { barWeight: seedBar })
+        }
+      }
+
       // equipment für Kabel-/Körpergewichtsübungen nachziehen — kein Scheibenrechner,
       // sonst würde vom leichten Gewicht fälschlich das Langhantelgewicht abgezogen
       // ("je Seite −X kg / X kg offen").
@@ -643,7 +679,10 @@ async function _initDBImpl() {
     { key: 'plateCounts',    value: DEFAULT_PLATE_COUNTS },
     { key: 'deloadSuggestions',   value: [] },
     { key: 'pauseTimerEnabled',   value: true },
-    { key: 'pauseTimerDurations', value: { main: 180, variation: 150, accessory: 90 } },
+    { key: 'pauseSoundEnabled',   value: true },
+    { key: 'pauseTimerDurations', value: DEFAULT_PAUSE_DURATIONS },
+    { key: 'pauseDeload',         value: null },
+    { key: 'pauseDeloadPromptedFor', value: null },
     { key: 'lastSelections',      value: {} },
     { key: 'bodyData',            value: { weightKg: null, age: null, heightCm: null, sex: 'male' } },
     { key: 'weightLog',           value: [] },

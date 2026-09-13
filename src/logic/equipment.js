@@ -45,9 +45,18 @@ export function usesBarbellPlates(exercise) {
   return eq === 'barbell' || eq === 'ezbar'
 }
 
-/** Das für die Scheiben-/Aufwärmberechnung tatsächlich relevante Stangengewicht. */
+/** Auswählbare Stangen in der Übungskarte (z.B. leichte 5-kg-Stange fürs Kreuzheben). */
+export const BAR_WEIGHTS = [20, 15, 10, 5]
+
+/**
+ * Das für die Scheiben-/Aufwärmberechnung tatsächlich relevante Stangengewicht.
+ * Reihenfolge: SZ-Stange (festes Gewicht) → Übungs-Override → globale Einstellung.
+ * Beeinflusst NUR Scheibenverteilung und den "Nur Stange"-Aufwärmsatz, nie das
+ * Arbeitsgewicht (das kommt weiterhin aus TM × Intensität).
+ */
 export function effectiveBarWeight(exercise, barbellWeight) {
-  return isEzBar(exercise) ? EZ_BAR_WEIGHT : barbellWeight
+  if (isEzBar(exercise)) return EZ_BAR_WEIGHT
+  return exercise?.barWeight ?? barbellWeight
 }
 
 /**

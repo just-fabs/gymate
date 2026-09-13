@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { calculateNewTrainingMax, getSwapCandidates, getDaySlots, getAdjustmentLabel, nextSlot, buildExerciseLogs } from '../autoregulation'
+import { calculateNewTrainingMax, getSwapCandidates, getDaySlots, getAdjustmentLabel, nextSlot, buildExerciseLogs, previewTMChange } from '../autoregulation'
 
 const mainExercise = { type: 'main', trainingMax: 100, intensity: 0.85, rounding: 2.5, swapGroup: 'squat' }
 
@@ -172,6 +172,35 @@ describe('buildExerciseLogs — PPL-Wechsel + Kurzhantel-Raster', () => {
     const [log] = buildExerciseLogs([{ ...seitheben, rounding: 2.5 }])
     expect(log.weight).toBe(15) // 12,5 gesamt = 6,25/Hantel -> auf 7,5 aufgerundet
     expect(log.weight % 5).toBe(0)
+  })
+})
+
+describe('previewTMChange — Live-Vorschau während der Eingabe', () => {
+  const squat = { type: 'main', trainingMax: 110, intensity: 0.875, rounding: 2.5, setGoal: 3, lastSetRIRTarget: 0 }
+
+  it('null solange Sätze oder RIR fehlen', () => {
+    expect(previewTMChange(squat, { setsCompleted: 3, rirOnLastSet: null })).toBe(null)
+    expect(previewTMChange(squat, { setsCompleted: null, rirOnLastSet: 1 })).toBe(null)
+  })
+  it('Ziel erreicht, RIR 1 über Ziel => +1 % (kein Float-Ausrutscher ins Label)', () => {
+    const p = previewTMChange(squat, { setsCompleted: 3, rirOnLastSet: 1, setGoal: 3, lastSetRIRTarget: 0 })
+    expect(p.pct).toBe(0.01)
+    expect(p.label.text).toContain('+1%')
+    expect(p.newTM).toBe(111.1)
+  })
+  it('2 Sätze unter Ziel => −5 %', () => {
+    const p = previewTMChange(squat, { setsCompleted: 1, rirOnLastSet: 0, setGoal: 3, lastSetRIRTarget: 0 })
+    expect(p.pct).toBe(-0.05)
+    expect(p.label.text).toContain('−5%')
+  })
+  it('Accessory zeigt die additive Anpassung in kg', () => {
+    const acc = { type: 'accessory', trainingMax: 15, rounding: 2.5, setGoal: 3, lastSetRIRTarget: 2 }
+    expect(previewTMChange(acc, { setsCompleted: 3, rirOnLastSet: 4 }).label.text).toBe('+2.5 kg')
+    expect(previewTMChange(acc, { setsCompleted: 3, rirOnLastSet: 2 }).delta).toBe(0)
+  })
+  it('nimmt Soll-Werte aus der Übung, wenn der Log sie nicht hat (Alt-Logs)', () => {
+    const p = previewTMChange(squat, { setsCompleted: 3, rirOnLastSet: 0 })
+    expect(p.pct).toBe(0)
   })
 })
 

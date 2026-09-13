@@ -1,7 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { db, getState, setState } from '../db/database'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { applyDeload, buildExerciseLogs, createActiveLogWithSelections, findActiveLog, getSwapCandidates, getDaySlots } from '../logic/autoregulation'
+import {
+  applyDeload, buildExerciseLogs, createActiveLogWithSelections, findActiveLog,
+  getSwapCandidates, getDaySlots, lastWorkoutTs, pauseDeloadDue, startPauseDeload,
+  PAUSE_DELOAD_DAYS
+} from '../logic/autoregulation'
 import { exportBackup, backupOverdue, daysSince } from '../logic/backup'
 import { formatWeight } from '../logic/equipment'
 import { countPPLIn, dayName, PROGRAM_LABELS } from '../logic/program'
@@ -36,11 +40,12 @@ function slotGroupLabel(slot) {
  * Solange die Logs noch laden, wird das Standardschema gezeigt statt einer
  * geratenen Parität.
  */
-function previewValues(exercise, program, completedLogs) {
+function previewValues(exercise, program, completedLogs, factor = 1) {
   const [entry] = buildExerciseLogs(
     [exercise],
     completedLogs ? program : 'sbs',
-    { [exercise.id]: countPPLIn(completedLogs ?? [], exercise.id) }
+    { [exercise.id]: countPPLIn(completedLogs ?? [], exercise.id) },
+    factor
   )
   return entry
 }
@@ -78,6 +83,14 @@ export default function Dashboard({ onNavigate }) {
   })
   const lastBackupAt = useLiveQuery(async () => (await db.appState.get('lastBackupAt'))?.value ?? null)
   const showBackupBanner = backupOverdue(lastBackupAt, recentLogs?.length ?? 0)
+
+  // Pausen-Deload: Vorschlag nach >14 Tagen ohne Training bzw. Status der laufenden Phase
+  const pauseDeload = useLiveQuery(async () => (await db.appState.get('pauseDeload'))?.value ?? null)
+  const deloadPromptedFor = useLiveQuery(async () => (await db.appState.get('pauseDeloadPromptedFor'))?.value ?? null)
+  const lastTs = useMemo(() => lastWorkoutTs(recentLogs ?? []), [recentLogs])
+  const showPauseDeloadPrompt =
+    !activeLog && recentLogs != null && pauseDeloadDue(lastTs, deloadPromptedFor, pauseDeload)
+  const deloadFactor = pauseDeload?.factor ?? 1
 
   const slots = useMemo(
     () => (allExercises ? getDaySlots(allExercises, day, program) : []),
@@ -133,7 +146,7 @@ export default function Dashboard({ onNavigate }) {
       .filter(Boolean)
     : slots.map(slot => {
         const chosen = exerciseById[selections[slot.id]] ?? slot
-        const preview = previewValues(chosen, program, recentLogs)
+        const preview = previewValues(chosen, program, recentLogs, deloadFactor)
         return {
           id: slot.id,
           name: chosen.name,
@@ -152,6 +165,16 @@ export default function Dashboard({ onNavigate }) {
 
   async function handleIgnoreDeload() {
     await db.appState.put({ key: 'deloadSuggestions', value: [] })
+  }
+
+  async function handleStartPauseDeload() {
+    const freq = (await getState('frequency')) ?? 3
+    await startPauseDeload(freq)
+  }
+
+  /** "Nein danke" merkt sich das letzte Training — beim nächsten echten Training fragt die App wieder. */
+  async function handleDeclinePauseDeload() {
+    await setState('pauseDeloadPromptedFor', lastTs)
   }
 
   async function handleStartWorkout() {
@@ -193,8 +216,50 @@ export default function Dashboard({ onNavigate }) {
           <p className="text-slate-400 text-sm">{PROGRAM_LABELS[program]}</p>
         </div>
 
+        {/* Pausen-Deload: Vorschlag nach langer Trainingspause */}
+        {showPauseDeloadPrompt && (
+          <div className="card border border-sky-700/50 bg-sky-950/30 mb-4">
+            <div className="flex items-start gap-3">
+              <span className="text-sky-400 flex-shrink-0 mt-0.5"><IconAlert size={20} /></span>
+              <div className="flex-1">
+                <div className="text-sky-300 font-semibold text-sm mb-1">
+                  {daysSince(lastTs)} Tage Pause erkannt
+                </div>
+                <div className="text-xs text-slate-400 mb-3">
+                  Nach mehr als {PAUSE_DELOAD_DAYS} Tagen ohne Training empfiehlt sich eine Deload-Woche
+                  mit −10 % Gewicht. Dein Training Max bleibt gespeichert, danach geht es automatisch
+                  wieder bei 100 % weiter.
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    className="flex-1 py-2 rounded-xl bg-sky-700 text-white text-sm font-semibold active:scale-95 transition-all"
+                    onClick={handleStartPauseDeload}
+                  >
+                    Deload-Woche starten
+                  </button>
+                  <button
+                    className="py-2 px-4 rounded-xl bg-surface-3 text-slate-400 text-sm active:scale-95 transition-all"
+                    onClick={handleDeclinePauseDeload}
+                  >
+                    Nein danke
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Laufende Deload-Woche */}
+        {pauseDeload && (
+          <div className="card border border-sky-700/40 bg-sky-950/20 mb-4 text-xs text-sky-200">
+            Deload-Woche aktiv — noch {pauseDeload.remainingSessions} Einheit
+            {pauseDeload.remainingSessions === 1 ? '' : 'en'} mit
+            {' '}−{Math.round((1 - pauseDeload.factor) * 100)} % Gewicht. Training Max ist eingefroren.
+          </div>
+        )}
+
         {/* Deload-Banner */}
-        {deloadSuggestions?.length > 0 && (
+        {!showPauseDeloadPrompt && deloadSuggestions?.length > 0 && (
           <div className="card border border-amber-700/50 bg-amber-950/30 mb-4">
             <div className="flex items-start gap-3">
               <span className="text-amber-400 flex-shrink-0 mt-0.5"><IconAlert size={20} /></span>
@@ -326,7 +391,7 @@ export default function Dashboard({ onNavigate }) {
                               ([sId, id]) => sId !== slot.id && id === option.id
                             )
                             const isCurrent = selected === option.id
-                            const preview = previewValues(option, program, recentLogs)
+                            const preview = previewValues(option, program, recentLogs, deloadFactor)
                             return (
                               <option key={option.id} value={option.id} disabled={chosenElsewhere && !isCurrent}>
                                 {option.name} — {formatWeight(option, preview.weight)} · {preview.repsPerSet}×{preview.setGoal}

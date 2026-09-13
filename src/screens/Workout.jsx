@@ -10,6 +10,7 @@ import { calcWarmupSets } from '../logic/warmup'
 import { calcPlatesPerSide } from '../logic/plateCalculator'
 import { effectiveBarWeight, usesBarbellPlates } from '../logic/equipment'
 import { dayName } from '../logic/program'
+import { pausePresets, primeAudio } from '../logic/pause'
 import {
   IconDots, IconPlay, IconPause, IconSkip, IconStop, IconTrash, IconCheck, IconInfo
 } from '../components/Icons'
@@ -105,7 +106,8 @@ export default function Workout({ onNavigate }) {
   const [pauseTotal, setPauseTotal]             = useState(null)
   const [pauseRunning, setPauseRunning]         = useState(false)
   const [pauseEnabled, setPauseEnabled]         = useState(true)
-  const [pauseDurations, setPauseDurations]     = useState({ main: 180, variation: 150, accessory: 90 })
+  const [pauseDurations, setPauseDurations]     = useState({ main: 180, variation: 120, accessory: 60 })
+  const [pauseSound, setPauseSound]             = useState(true)
   const [leavingForLater, setLeavingForLater]   = useState(false)
   const [isWorkoutPaused, setIsWorkoutPaused]   = useState(false)
   const startRef                                = useRef(null)
@@ -143,8 +145,10 @@ export default function Workout({ onNavigate }) {
       // Pausentimer-Einstellungen laden
       const pe = await db.appState.get('pauseTimerEnabled')
       const pd = await db.appState.get('pauseTimerDurations')
+      const ps = await db.appState.get('pauseSoundEnabled')
       if (pe) setPauseEnabled(pe.value)
       if (pd) setPauseDurations(pd.value)
+      if (ps) setPauseSound(ps.value)
 
       // Letzte Dauer für diesen Tag laden
       const allLogs = await db.workoutLogs.toArray()
@@ -189,6 +193,9 @@ export default function Workout({ onNavigate }) {
   }, [pauseRunning])
 
   function startPauseTimer(duration) {
+    // Läuft immer aus einem User-Gesture heraus ("Satz erledigt"/Preset-Button) —
+    // genau hier erlaubt die Autoplay-Policy das Entsperren des AudioContext.
+    primeAudio()
     clearInterval(pauseIntervalRef.current)
     pauseStartedAtRef.current = Date.now()
     pauseTotalRef.current = duration
@@ -564,6 +571,9 @@ export default function Workout({ onNavigate }) {
         <div>
           <h1 className="text-xl font-bold text-white">Woche {week} — {dayName(day, log?.program)}</h1>
           <p className="text-xs text-slate-500">{filledCount}/{totalCount} Übungen eingetragen</p>
+          {log?.deload && (
+            <p className="text-xs text-sky-300">Deload-Woche · −10 % Gewicht · TM eingefroren</p>
+          )}
           {prevDuration !== null && (
             <p className="text-xs text-slate-600">Letzte Zeit: {formatElapsed(prevDuration)}</p>
           )}
@@ -703,7 +713,8 @@ export default function Workout({ onNavigate }) {
           pauseRunning={pauseRunning}
           onPauseStart={startPauseTimer}
           onPauseReset={resetPauseTimer}
-          pausePresets={[pauseDurations.main, pauseDurations.variation, pauseDurations.accessory]}
+          pausePresets={pausePresets(pauseDurations)}
+          soundEnabled={pauseSound}
           barbellWeight={barbellConfig.barbellWeight}
         />
       )}
@@ -728,6 +739,7 @@ export default function Workout({ onNavigate }) {
                 barbellWeight={barbellConfig.barbellWeight}
                 plateCounts={barbellConfig.plateCounts}
                 lastTime={lastByExercise[exLog.exerciseId]}
+                deloadActive={!!log.deload}
               />
             ))}
 

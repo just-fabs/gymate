@@ -1,7 +1,8 @@
 import React, { useState, useMemo } from 'react'
 import { db } from '../db/database'
 import { calcPlatesPerSide, nextAchievableWeight } from '../logic/plateCalculator'
-import { isDumbbell, usesBarbellPlates, effectiveBarWeight, formatWeight } from '../logic/equipment'
+import { previewTMChange } from '../logic/autoregulation'
+import { isDumbbell, usesBarbellPlates, effectiveBarWeight, formatWeight, isEzBar, BAR_WEIGHTS } from '../logic/equipment'
 import BarbellView from './BarbellView'
 import DumbbellView from './DumbbellView'
 import ExerciseGuide from './ExerciseGuide'
@@ -107,7 +108,8 @@ function WarmupRow({ set, checked = false, onCheck, barbellWeight, dumbbell = fa
 // ─── WorkoutCard ─────────────────────────────────────────────────────────────
 export default function WorkoutCard({
   exerciseLog, exercise, logId, onUpdate, onConfirmRIR, isActive, onActivate,
-  warmupChecked, onWarmupCheck, warmupSets, barbellWeight, plateCounts, lastTime
+  warmupChecked, onWarmupCheck, warmupSets, barbellWeight, plateCounts, lastTime,
+  deloadActive = false
 }) {
   const [showNotes, setShowNotes]     = useState(false)
   const [showPlates, setShowPlates]   = useState(false)
@@ -140,6 +142,7 @@ export default function WorkoutCard({
   const isComplete = manuallyClosed || ((exerciseLog.setsCompleted ?? -1) >= setGoal && exerciseLog.rirOnLastSet !== null)
   const checked = warmupChecked ?? [false, false, false, false, false]
   const warmupDone = checked.filter(Boolean).length
+  const tmPreview = previewTMChange(exercise, exerciseLog)
 
   async function handleWeightChange() {
     const inputValue = parseFloat(weightInput)
@@ -365,6 +368,22 @@ export default function WorkoutCard({
             {showPlates ? <IconChevronUp size={13} /> : <IconChevronDown size={13} />}
           </button>
 
+          {/* Stangenwahl — nur eine Belade-Frage, ändert das Arbeitsgewicht nicht */}
+          {showPlates && plated && !isEzBar(exercise) && (
+            <div className="flex items-center justify-between gap-2 bg-surface-3 rounded-xl px-3 py-2 mb-2">
+              <span className="text-xs text-slate-400">Stange</span>
+              <select
+                value={exercise.barWeight ?? barbellWeight}
+                onChange={e => db.exercises.update(exercise.id, { barWeight: Number(e.target.value) }).then(onUpdate)}
+                className="bg-surface-2 text-white px-2 py-1 rounded-lg border border-white/10 text-sm outline-none focus:border-primary/50"
+              >
+                {BAR_WEIGHTS.map(w => (
+                  <option key={w} value={w}>{w} kg{w === barbellWeight ? ' (Standard)' : ''}</option>
+                ))}
+              </select>
+            </div>
+          )}
+
           {showPlates && (
             dumbbell ? (
               <DumbbellView weightPerHand={(activeWarmupSet ? activeWarmupSet.weight : weight) / 2} />
@@ -422,6 +441,39 @@ export default function WorkoutCard({
           e1RM nutzt die tatsächlichen Reps (Soll: {repsPerSet}).
         </div>
       )}
+
+      {/* Live-Vorschau der Autoregulation — zeigt die Konsequenz der Eingabe sofort,
+          statt erst in der Zusammenfassung. */}
+      {tmPreview && (
+        <div className="mt-2 px-3 py-2 rounded-xl bg-surface-3/60 border border-white/5 text-xs text-slate-400 text-center">
+          {deloadActive ? (
+            <>Deload-Woche · TM bleibt bei {Math.round(exercise.trainingMax * 10) / 10} kg</>
+          ) : (
+            <>
+              {exerciseLog.setsCompleted}/{setGoal} Sätze, RIR {exerciseLog.rirOnLastSet} →{' '}
+              <span className={`font-semibold ${tmPreview.label.color}`}>TM {tmPreview.label.text}</span>
+              {' '}({Math.round(exercise.trainingMax * 10) / 10} → {tmPreview.newTM} kg)
+              {manuallyClosed && exerciseLog.setsCompleted < setGoal && ' · manuell beendet: kein TM-Update'}
+            </>
+          )}
+        </div>
+      )}
+
+      {/* Setup-Notiz — klebt an der Übung, nicht an der Einheit (Rack-Höhe, Bankwinkel, Griff) */}
+      <div className="mt-2 flex items-center gap-2 bg-surface-3 rounded-xl px-3 py-2">
+        <span className="text-xs text-slate-500 flex-shrink-0">Setup</span>
+        <input
+          type="text"
+          defaultValue={exercise.setupNote ?? ''}
+          placeholder="z.B. Rack Loch 7 · Bank 30° · Griff Ring"
+          onBlur={e => {
+            const val = e.target.value.trim()
+            if (val === (exercise.setupNote ?? '')) return
+            db.exercises.update(exercise.id, { setupNote: val }).then(onUpdate)
+          }}
+          className="flex-1 min-w-0 bg-transparent text-sm text-slate-200 outline-none placeholder:text-slate-600"
+        />
+      </div>
 
       {/* Notiz */}
       <button onClick={() => setShowNotes(p => !p)}

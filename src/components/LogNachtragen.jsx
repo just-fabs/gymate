@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, getState } from '../db/database'
-import { buildExerciseLogs, getDaySlots } from '../logic/autoregulation'
-import { countPPLIn, dayName } from '../logic/program'
+import { planExerciseLogs, getDaySlots } from '../logic/autoregulation'
+import { dayName } from '../logic/program'
 import { isDumbbell } from '../logic/equipment'
 import { IconX, IconCheck } from './Icons'
 
@@ -44,12 +44,11 @@ export default function LogNachtragen({ onClose }) {
 
   // Übungen des gewählten Tages mit den Standardwerten vorbelegen
   useEffect(() => {
-    if (!allExercises) return
+    // Erst rechnen, wenn die Logs geladen sind — sonst ergäbe der leere Snapshot
+    // die falsche PPL-Parität (5×3 statt 3×3) für den nachgetragenen Eintrag.
+    if (!allExercises || !allLogs) return
     const slots = getDaySlots(allExercises, day, program)
-    const counts = Object.fromEntries(
-      slots.filter(e => e.type === 'main').map(e => [e.id, countPPLIn(allLogs ?? [], e.id)])
-    )
-    setRows(buildExerciseLogs(slots, program, counts).map(entry => ({
+    setRows(planExerciseLogs(slots, program, allLogs).map(entry => ({
       ...entry,
       setsCompleted: entry.setGoal,
       rirOnLastSet: entry.lastSetRIRTarget,

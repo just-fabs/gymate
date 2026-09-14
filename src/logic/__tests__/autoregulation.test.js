@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { calculateNewTrainingMax, getSwapCandidates, getDaySlots, getAdjustmentLabel, nextSlot, buildExerciseLogs, previewTMChange } from '../autoregulation'
+import { calculateNewTrainingMax, getSwapCandidates, getDaySlots, getAdjustmentLabel, nextSlot, buildExerciseLogs, planExerciseLogs, previewTMChange } from '../autoregulation'
 
 const mainExercise = { type: 'main', trainingMax: 100, intensity: 0.85, rounding: 2.5, swapGroup: 'squat' }
 
@@ -209,5 +209,44 @@ describe('getAdjustmentLabel', () => {
     expect(getAdjustmentLabel(-0.05).text).toContain('−5%')
     expect(getAdjustmentLabel(0).text).toContain('±0%')
     expect(getAdjustmentLabel(0.03).text).toContain('+3%')
+  })
+})
+// Regression: Dashboard-Vorschau und der beim Start erzeugte Log müssen aus
+// derselben Rechnung kommen. Rechnete die Vorschau mit einem halb geladenen
+// Snapshot, stand im Plan 3×3 und in der Einheit dann 5×3.
+describe('planExerciseLogs — Plan == Einheit', () => {
+  const squat = { id: 'squat', type: 'main', trainingMax: 100, intensity: 0.875, rounding: 2.5, repsPerSet: 3, setGoal: 3, lastSetRIRTarget: 0 }
+  const wade  = { id: 'wadenheben', type: 'accessory', trainingMax: 40, intensity: 1, rounding: 2.5, repsPerSet: 15, setGoal: 3, lastSetRIRTarget: 2 }
+  const pplLog = ex => ({ completed: true, program: 'ppl', exercises: [{ exerciseId: ex }] })
+
+  it('gleicher Logs-Snapshot → identische Werte wie buildExerciseLogs', () => {
+    const logs = [pplLog('squat')]
+    expect(planExerciseLogs([squat, wade], 'ppl', logs))
+      .toEqual(buildExerciseLogs([squat, wade], 'ppl', { squat: 1 }))
+  })
+
+  it('Parität wechselt mit jeder absolvierten Einheit: 5 → 3 → 5 Sätze', () => {
+    const goal = logs => planExerciseLogs([squat], 'ppl', logs)[0].setGoal
+    expect(goal([])).toBe(5)
+    expect(goal([pplLog('squat')])).toBe(3)
+    expect(goal([pplLog('squat'), pplLog('squat')])).toBe(5)
+  })
+
+  it('unvollständiger Snapshot liefert ein ANDERES Schema — darum erst nach dem Laden anzeigen', () => {
+    const logs = [pplLog('squat')]
+    expect(planExerciseLogs([squat], 'ppl', [])[0].setGoal).not.toBe(
+      planExerciseLogs([squat], 'ppl', logs)[0].setGoal
+    )
+  })
+
+  it('unfertige Einheit zählt nicht mit — das Schema kippt nicht beim Starten', () => {
+    const laufend = { completed: false, program: 'ppl', exercises: [{ exerciseId: 'squat' }] }
+    expect(planExerciseLogs([squat], 'ppl', [laufend])[0].setGoal).toBe(5)
+  })
+
+  it('Deload-Faktor wird durchgereicht, das Schema bleibt', () => {
+    const [entry] = planExerciseLogs([squat], 'ppl', [], 0.9)
+    expect(entry.setGoal).toBe(5)
+    expect(entry.weight).toBe(75) // 100 × 0,9 × 0,82 = 73,8 → 2,5er-Raster
   })
 })

@@ -36,6 +36,20 @@ export function buildExerciseLogs(exercises, program = 'sbs', counts = {}, facto
   })
 }
 
+/**
+ * Plan-Werte einer Einheit aus einem Logs-Snapshot — eine Quelle für Dashboard-
+ * Vorschau, Nachtrag und den Log, der beim Start entsteht.
+ * `logs` MUSS der vollständige, geladene Bestand sein: ein Platzhalter-Snapshot
+ * (z.B. `[]`, solange useLiveQuery noch lädt) ergibt Parität 0 und damit ein
+ * anderes Schema als die Einheit später wirklich bekommt (5×3 statt 3×3).
+ */
+export function planExerciseLogs(exercises, program = 'sbs', logs = [], factor = 1) {
+  const counts = Object.fromEntries(
+    exercises.filter(e => e.type === 'main').map(e => [e.id, countPPLIn(logs, e.id)])
+  )
+  return buildExerciseLogs(exercises, program, counts, factor)
+}
+
 // ─── Pausen-Deload (>14 Tage ohne Training) ──────────────────────────────────
 // Bewusst getrennt von `deloadSuggestions` (3× TM-Absenkung): andere Ursache,
 // andere Semantik. Hier bleibt der TM unangetastet, nur die Last sinkt temporär
@@ -291,20 +305,16 @@ export async function createActiveLogWithSelections(week, day, selections = {}, 
 
   // Parität der PPL-Haupthebungen: wie oft wurde die Übung im PPL bereits absolviert?
   const allLogs = await db.workoutLogs.toArray()
-  const counts = {}
-  for (const { exercise } of finalExercises) {
-    if (exercise.type === 'main') counts[exercise.id] = countPPLIn(allLogs, exercise.id)
-  }
 
   // Läuft eine Deload-Woche, werden die Gewichte hier einmal mit dem Faktor
   // gerechnet und im Log festgeschrieben (wie jede andere Einheit auch).
   const pauseDeload = await getState('pauseDeload')
   const factor = pauseDeload?.factor ?? 1
 
-  const exerciseLogs = buildExerciseLogs(
+  const exerciseLogs = planExerciseLogs(
     finalExercises.sort((a, b) => a.order - b.order).map(f => f.exercise),
     program,
-    counts,
+    allLogs,
     factor
   )
 

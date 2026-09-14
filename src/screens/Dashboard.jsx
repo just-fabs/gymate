@@ -2,13 +2,13 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { db, getState, setState } from '../db/database'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
-  applyDeload, buildExerciseLogs, createActiveLogWithSelections, findActiveLog,
+  applyDeload, planExerciseLogs, createActiveLogWithSelections, findActiveLog,
   getSwapCandidates, getDaySlots, lastWorkoutTs, pauseDeloadDue, startPauseDeload,
   PAUSE_DELOAD_DAYS
 } from '../logic/autoregulation'
 import { exportBackup, backupOverdue, daysSince } from '../logic/backup'
 import { formatWeight } from '../logic/equipment'
-import { countPPLIn, dayName, PROGRAM_LABELS } from '../logic/program'
+import { dayName, sessionTargets, PROGRAM_LABELS } from '../logic/program'
 import { IconAlert, IconPlay, IconSwap, IconChevronDown, IconChevronUp, IconDownload } from '../components/Icons'
 
 const MUSCLE_GROUP_LABELS = {
@@ -36,17 +36,11 @@ function slotGroupLabel(slot) {
 
 /**
  * Vorschauwerte einer Übung — exakt die Werte, die beim Start im Log landen
- * (PPL-Wechsel 5×3 ↔ 3×3, Kurzhantel-Raster). Eine Quelle: buildExerciseLogs.
- * Solange die Logs noch laden, wird das Standardschema gezeigt statt einer
- * geratenen Parität.
+ * (PPL-Wechsel 5×3 ↔ 3×3, Kurzhantel-Raster). Eine Quelle: planExerciseLogs.
+ * Nur mit vollständig geladenen Logs aufrufen (siehe `planReady`).
  */
 function previewValues(exercise, program, completedLogs, factor = 1) {
-  const [entry] = buildExerciseLogs(
-    [exercise],
-    completedLogs ? program : 'sbs',
-    { [exercise.id]: countPPLIn(completedLogs ?? [], exercise.id) },
-    factor
-  )
+  const [entry] = planExerciseLogs([exercise], program, completedLogs, factor)
   return entry
 }
 
@@ -127,9 +121,19 @@ export default function Dashboard({ onNavigate }) {
     return () => { cancelled = true }
   }, [selKey, allExercises, slots])
 
+  // Der Plan wird erst gezeigt, wenn ALLE Quellen geladen sind. Rechnet die Vorschau
+  // mit Platzhaltern (noch keine Logs = Parität 0, kein Deload = Faktor 1), zeigt sie
+  // ein anderes Schema als der Log, der beim Start entsteht — genau das sah aus wie
+  // ein Wechsel von 3×3 auf 5×3 während der Einheit.
+  const planReady =
+    allExercises != null && recentLogs != null &&
+    pauseDeload !== undefined && activeLog !== undefined
+
   // Log-Reihenfolge ist bereits korrekt (per slotIndex gespeichert) — nicht nachsortieren:
   // `exercise.order` fehlt den PPL-Übungen (nur `pplOrder`) und ergäbe NaN.
-  const workoutPreview = activeLog
+  const workoutPreview = !planReady
+    ? []
+    : activeLog
     ? activeLog.exercises
       .map(exLog => {
         const exercise = exerciseById[exLog.exerciseId]
@@ -139,8 +143,7 @@ export default function Dashboard({ onNavigate }) {
           name: exercise.name,
           exercise,
           weight: exLog.weight,
-          repsPerSet: exLog.repsPerSet,
-          setGoal: exLog.setGoal,
+          ...sessionTargets(exLog, exercise),
         }
       })
       .filter(Boolean)
@@ -326,6 +329,10 @@ export default function Dashboard({ onNavigate }) {
             </div>
           </div>
 
+          {!planReady && (
+            <div className="mb-4 text-xs text-slate-500">Plan wird geladen…</div>
+          )}
+
           {workoutPreview.length > 0 && (
             <div className="space-y-2 mb-4">
               {workoutPreview.map(e => (
@@ -363,7 +370,7 @@ export default function Dashboard({ onNavigate }) {
           )}
 
           {/* Übungen anpassen — eingeklappt, Tauschen ist die Ausnahme */}
-          {!activeLog && swappableSlots.length > 0 && (
+          {planReady && !activeLog && swappableSlots.length > 0 && (
             <>
               <button
                 onClick={() => setShowCustomize(p => !p)}

@@ -42,6 +42,19 @@ export function pplScheme(count, exercise, program = 'sbs') {
   }
 }
 
+/**
+ * Soll-Werte einer laufenden Übung: IMMER die beim Start im Log eingefrorenen Werte.
+ * Live nachgerechnet würde das Schema mitten in der Einheit springen (5×3 ↔ 3×3),
+ * sobald sich die Historie ändert. Die Übung dient nur als Fallback für Alt-Logs,
+ * die setGoal/repsPerSet noch nicht mitspeichern.
+ */
+export function sessionTargets(exLog, exercise) {
+  return {
+    setGoal: exLog?.setGoal ?? exercise?.setGoal,
+    repsPerSet: exLog?.repsPerSet ?? exercise?.repsPerSet,
+  }
+}
+
 /** Anzahl abgeschlossener PPL-Einheiten, in denen die Übung vorkam (= Paritätszähler). */
 export async function countCompletedPPL(exerciseId) {
   const logs = await db.workoutLogs.toArray()

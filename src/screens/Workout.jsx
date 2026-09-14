@@ -9,7 +9,7 @@ import { completeWorkout, skipWorkout, forceCompleteWorkout, findActiveLog } fro
 import { calcWarmupSets } from '../logic/warmup'
 import { calcPlatesPerSide } from '../logic/plateCalculator'
 import { effectiveBarWeight, usesBarbellPlates } from '../logic/equipment'
-import { dayName } from '../logic/program'
+import { dayName, sessionTargets } from '../logic/program'
 import { pausePresets, primeAudio } from '../logic/pause'
 import {
   IconDots, IconPlay, IconPause, IconSkip, IconStop, IconTrash, IconCheck, IconInfo
@@ -49,8 +49,7 @@ function computeCurrentSet(activeCardId, log, exercises, warmupCheckedMap, warmu
   }
 
   // Arbeitssätze — Soll kommt aus dem Log (Wochenschema), Übung nur als Fallback für Alt-Logs
-  const setGoal    = exLog.setGoal ?? exercise.setGoal
-  const repsPerSet = exLog.repsPerSet ?? exercise.repsPerSet
+  const { setGoal, repsPerSet } = sessionTargets(exLog, exercise)
   const setsCompleted = exLog.setsCompleted ?? 0
   if (setsCompleted < setGoal) {
     return {

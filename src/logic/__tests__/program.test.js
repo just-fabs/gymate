@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { dayName, PROGRAMS, PROGRAM_LABELS, pplScheme, countPPLIn } from '../program'
+import { dayName, PROGRAMS, PROGRAM_LABELS, pplScheme, countPPLIn, sessionTargets } from '../program'
 
 describe('dayName — Programm-Tagesnamen', () => {
   it('ppl: Push/Pull/Legs', () => {
@@ -75,5 +75,29 @@ describe('countPPLIn — Zähler zählt Einheiten, nicht Wochen', () => {
   })
   it('verträgt Logs ohne exercises-Array', () => {
     expect(countPPLIn([{ completed: true, program: 'ppl' }], 'squat')).toBe(0)
+  })
+})
+// Regression: das Schema einer laufenden Übung darf sich nicht ändern, während
+// man sie macht. Gemeldet als "im Plan 3×3, in der Einheit plötzlich 5×3".
+describe('sessionTargets — Soll-Werte sind eingefroren', () => {
+  const squat = { id: 'squat', type: 'main', setGoal: 3, repsPerSet: 3 }
+
+  it('nimmt die Werte aus dem Log, nicht aus der Übung', () => {
+    const exLog = { exerciseId: 'squat', setGoal: 5, repsPerSet: 3 }
+    expect(sessionTargets(exLog, squat)).toEqual({ setGoal: 5, repsPerSet: 3 })
+  })
+
+  it('bleibt stabil, auch wenn die Historie mitten in der Einheit wächst', () => {
+    const exLog = { exerciseId: 'squat', setGoal: 5, repsPerSet: 3 }
+    const before = sessionTargets(exLog, squat)
+    // Nachgetragene/abgeschlossene Einheit kippt die Parität für die NÄCHSTE Einheit …
+    const logs = [{ completed: true, program: 'ppl', exercises: [{ exerciseId: 'squat' }] }]
+    expect(pplScheme(countPPLIn(logs, 'squat'), squat, 'ppl').setGoal).toBe(3)
+    // … der laufende Log behält seine 5 Sätze.
+    expect(sessionTargets(exLog, squat)).toEqual(before)
+  })
+
+  it('Alt-Logs ohne setGoal/repsPerSet fallen auf die Übung zurück', () => {
+    expect(sessionTargets({ exerciseId: 'squat' }, squat)).toEqual({ setGoal: 3, repsPerSet: 3 })
   })
 })

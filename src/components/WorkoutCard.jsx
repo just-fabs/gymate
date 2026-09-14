@@ -3,6 +3,7 @@ import { db } from '../db/database'
 import { calcPlatesPerSide, nextAchievableWeight } from '../logic/plateCalculator'
 import { previewTMChange } from '../logic/autoregulation'
 import { isDumbbell, usesBarbellPlates, effectiveBarWeight, formatWeight, isEzBar, BAR_WEIGHTS } from '../logic/equipment'
+import { sessionTargets } from '../logic/program'
 import BarbellView from './BarbellView'
 import DumbbellView from './DumbbellView'
 import ExerciseGuide from './ExerciseGuide'
@@ -135,8 +136,7 @@ export default function WorkoutCard({
   const weight = exerciseLog.weight
   // Soll-Werte kommen aus dem Log (Wochenschema/Raster) — die Übung dient nur als
   // Fallback für Alt-Logs, die diese Felder noch nicht gespeichert haben.
-  const setGoal    = exerciseLog.setGoal ?? exercise.setGoal
-  const repsPerSet = exerciseLog.repsPerSet ?? exercise.repsPerSet
+  const { setGoal, repsPerSet } = sessionTargets(exerciseLog, exercise)
   const manuallyClosed = exerciseLog.manuallyClosed ?? false
   const isDone = manuallyClosed || (exerciseLog.setsCompleted !== null && exerciseLog.rirOnLastSet !== null)
   const isComplete = manuallyClosed || ((exerciseLog.setsCompleted ?? -1) >= setGoal && exerciseLog.rirOnLastSet !== null)

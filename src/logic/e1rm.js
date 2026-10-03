@@ -19,16 +19,21 @@ export function sessionE1RM(exLog) {
 
 const logKey = l => l.week * 10 + l.day
 
+// Körpergewichtsübungen: im Log steht nur das Zusatzgewicht — dessen e1RM ist kein
+// Kraftwert (1,25 → 2,5 kg ergäbe einen „Rekord"), also keine Rekorde.
+const isBodyweight = (exercisesById, id) => exercisesById?.[id]?.equipment === 'bodyweight'
+
 /**
  * Findet Übungen, die in `log` einen neuen e1RM-Bestwert aufgestellt haben.
  * Nur Übungen mit mindestens einer früheren Einheit zählen (die erste
  * Einheit ist kein Rekord). Gibt eine Map exerciseId → e1RM zurück.
  */
-export function collectPRs(allLogs, log) {
+export function collectPRs(allLogs, log, exercisesById = {}) {
   const prs = {}
   if (!log) return prs
   const earlier = allLogs.filter(l => l.completed && l.id !== log.id && logKey(l) <= logKey(log))
   for (const exLog of log.exercises) {
+    if (isBodyweight(exercisesById, exLog.exerciseId)) continue
     const current = sessionE1RM(exLog)
     if (current == null) continue
     const previous = earlier
@@ -44,12 +49,13 @@ export function collectPRs(allLogs, log) {
  * Zählt alle Rekord-Ereignisse über die gesamte Historie
  * (jede Einheit, in der eine Übung ihren bisherigen e1RM-Bestwert übertraf).
  */
-export function countPRs(allLogs) {
+export function countPRs(allLogs, exercisesById = {}) {
   const completed = allLogs.filter(l => l.completed).sort((a, b) => logKey(a) - logKey(b))
   const best = {}
   let count = 0
   for (const log of completed) {
     for (const exLog of log.exercises) {
+      if (isBodyweight(exercisesById, exLog.exerciseId)) continue
       const v = sessionE1RM(exLog)
       if (v == null) continue
       const prev = best[exLog.exerciseId]

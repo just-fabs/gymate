@@ -1,12 +1,19 @@
-import { db } from '../db/database'
+import { db, EXERCISES_SEED } from '../db/database'
+
+/**
+ * Backup-Buchhaltung — gehört nie in einen Snapshot (sonst enthält jeder Snapshot
+ * alle vorherigen) und wird beim Wiederherstellen/Import nicht überschrieben.
+ */
+const BACKUP_KEYS = ['localBackup', 'lastBackupAt', 'lastLocalSnapshotAt']
+export const withoutBackupKeys = state => state.filter(s => !BACKUP_KEYS.includes(s.key))
 
 /**
  * Baut das Backup-Payload (alle Tabellen) auf.
  */
-async function collectSnapshot() {
+export async function collectSnapshot() {
   const exercises = await db.exercises.toArray()
   const logs = await db.workoutLogs.toArray()
-  const state = await db.appState.toArray()
+  const state = withoutBackupKeys(await db.appState.toArray())
   return { exercises, logs, state, exportDate: new Date().toISOString() }
 }
 
@@ -20,7 +27,7 @@ export async function exportBackup() {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = `sbs-backup-${new Date().toISOString().split('T')[0]}.json`
+  a.download = `sbs-backup-${localDate()}.json`
   a.click()
   // Revoke verzögern, damit der Download (v.a. in Safari/Firefox) nicht abgeschnitten wird.
   setTimeout(() => URL.revokeObjectURL(url), 10_000)
@@ -29,17 +36,15 @@ export async function exportBackup() {
 }
 
 /**
- * Auto-Backup ohne Download (nach abgeschlossener Einheit): speichert einen
- * vollständigen Snapshot direkt in der lokalen IndexedDB (appState-Key `localBackup`).
- *
- * Browser blocken programmatische Downloads ohne User-Gesture, daher ist der alte
- * Weg (exportBackup im Auto-Modus) unzuverlässig — hier wird lastBackupAt NUR
- * gesetzt, wenn der Snapshot tatsächlich geschrieben wurde (kein "maskierter Datenverlust").
+ * Lokaler Sicherungsstand ohne Download (nach abgeschlossener Einheit): Snapshot in
+ * derselben IndexedDB (appState-Key `localBackup`). Schützt vor Fehlbedienung, NICHT vor
+ * gelöschten Browserdaten — setzt daher nur `lastLocalSnapshotAt`, nie `lastBackupAt`,
+ * sonst verstummt der Export-Hinweis, obwohl keine Kopie das Gerät verlassen hat.
  */
 export async function autoBackup() {
   const data = await collectSnapshot()
   await db.appState.put({ key: 'localBackup', value: data })
-  await db.appState.put({ key: 'lastBackupAt', value: Date.now() })
+  await db.appState.put({ key: 'lastLocalSnapshotAt', value: Date.now() })
   return true
 }
 
@@ -60,14 +65,45 @@ export async function restoreLocalBackup(data) {
   await db.transaction('rw', db.exercises, db.workoutLogs, db.appState, async () => {
     await db.exercises.clear()
     await db.workoutLogs.clear()
-    // appState NICHT komplett leeren: localBackup/lastBackupAt/autoBackupEnabled behalten.
+    // appState NICHT komplett leeren: Backup-Buchhaltung/autoBackupEnabled behalten.
     // bulkPut statt bulkAdd: bestehende Keys (currentWeek, ...) würden sonst einen
     // ConstraintError werfen und die ganze Transaktion still zurückrollen.
-    await db.appState.bulkPut(data.state.filter(s => s.key !== 'localBackup' && s.key !== 'lastBackupAt'))
+    await db.appState.bulkPut(withoutBackupKeys(data.state))
     await db.exercises.bulkPut(data.exercises)
     await db.workoutLogs.bulkPut(data.logs)
   })
   return true
+}
+
+export const EMPTY_BODY_DATA = { weightKg: null, age: null, heightCm: null, sex: 'male' }
+
+/**
+ * „Fortschritt zurücksetzen": Einheiten, fortschrittsbezogene appState-Keys und TMs
+ * (zurück auf Seed-Startwerte). Einstellungen (Programm, Frequenz, Scheiben …) bleiben.
+ */
+export async function resetProgress() {
+  await db.transaction('rw', db.workoutLogs, db.appState, db.exercises, async () => {
+    await db.workoutLogs.clear()
+    await db.appState.bulkDelete([
+      'localBackup', 'lastLocalSnapshotAt', 'weightLog', 'lastBackupAt', 'deloadSuggestions',
+      'deloadBaseline', 'lastSelections',
+      // Laufende Pausen-Deload-Phase gehört zum Fortschritt — sonst −10 % auf frischen TMs
+      'pauseDeload', 'pauseDeloadPromptedFor', 'cardioByLog',
+    ])
+    await db.appState.put({ key: 'currentWeek', value: 1 })
+    await db.appState.put({ key: 'currentDay', value: 1 })
+    await db.appState.put({ key: 'bodyData', value: EMPTY_BODY_DATA })
+    // TMs zurück auf die Seed-Startwerte — sonst überlebt der Fortschritt den Reset.
+    for (const s of EXERCISES_SEED) {
+      await db.exercises.update(s.id, { trainingMax: s.trainingMax })
+    }
+  })
+}
+
+/** Lokales Kalenderdatum YYYY-MM-DD (nicht UTC: 00:30 MESZ ist schon der neue Tag). */
+export function localDate(d = new Date()) {
+  const p = n => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
 }
 
 /** Ganze Tage seit einem Timestamp; null wenn keiner vorhanden. */

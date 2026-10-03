@@ -3,14 +3,9 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/database'
 import { collectPRs, strengthGainPct, latestE1RM, weeklyE1RMGain } from '../logic/e1rm'
 import { calcWorkoutCalories } from '../logic/calories'
-import { autoBackup } from '../logic/backup'
+import { autoBackup, localDate } from '../logic/backup'
+import { activeDurationMs } from '../logic/stats'
 import { IconTrophy, IconStar, IconTrendUp, IconFlame, IconCheck } from './Icons'
-
-function activeDurationMs(log) {
-  if (!log?.startedAt || !log?.endedAt) return null
-  const ms = log.endedAt - log.startedAt - (log.totalPausedMs ?? 0)
-  return ms > 0 ? ms : null
-}
 
 function round1(v) { return Math.round(v * 10) / 10 }
 
@@ -57,7 +52,7 @@ export default function WorkoutSummary({ logId, onDone }) {
     )
   }
 
-  const prs = collectPRs(allLogs, log)
+  const prs = collectPRs(allLogs, log, exercises)
   const gain = strengthGainPct(allLogs, exercises)
   const durationMs = activeDurationMs(log)
   const duration = durationMs ? `${Math.max(1, Math.round(durationMs / 60000))} min` : null
@@ -92,7 +87,7 @@ export default function WorkoutSummary({ logId, onDone }) {
   async function saveWeight() {
     const num = parseFloat(weightInput !== '' ? weightInput : bodyData?.weightKg)
     if (isNaN(num) || num <= 0) return
-    const entry = { date: new Date().toISOString().split('T')[0], weightKg: num }
+    const entry = { date: localDate(), weightKg: num }
     const list = (weightLog ?? []).filter(e => e.date !== entry.date)
     list.push(entry)
     await db.appState.put({ key: 'weightLog', value: list })

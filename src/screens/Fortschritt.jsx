@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, calcWeight } from '../db/database'
+import { db } from '../db/database'
+import { planEntry } from '../logic/autoregulation'
 import {
   Chart as ChartJS, LineElement, PointElement, LinearScale, BarElement,
   CategoryScale, Tooltip, Legend, Filler
@@ -47,6 +48,8 @@ export default function Fortschritt() {
   const liftGoals = useLiveQuery(async () => (await db.appState.get('liftGoals'))?.value ?? {})
   const weightLog = useLiveQuery(async () => (await db.appState.get('weightLog'))?.value ?? [])
   const bodyData = useLiveQuery(async () => (await db.appState.get('bodyData'))?.value)
+  const program = useLiveQuery(async () => (await db.appState.get('program'))?.value ?? 'sbs')
+  const pauseDeload = useLiveQuery(async () => (await db.appState.get('pauseDeload'))?.value ?? null)
 
   const chartData = React.useMemo(() => {
       if (!logs || !exercises) return null
@@ -129,7 +132,10 @@ export default function Fortschritt() {
   const currentWeights = MAIN_LIFTS.map(lift => {
     const ex = exercises?.[lift.id]
     if (!ex) return { ...lift, weight: null, tm: null, e1rm: null, goal: null, goalPct: null }
-    const weight = calcWeight(ex.trainingMax, ex.intensity, ex.rounding)
+    // Gleiche Quelle wie Dashboard/Einheit (PPL-Schema, Deload-Faktor) — erst wenn alles geladen ist
+    const weight = logs && program !== undefined && pauseDeload !== undefined
+      ? planEntry(ex, program, logs, pauseDeload?.factor ?? 1).weight
+      : null
     const e1rm = (logs ? latestE1RM(logs, lift.id) : null) ?? calcE1RM(weight, ex.repsPerSet)
     const goal = liftGoals?.[lift.id] ?? null
     return {
@@ -159,7 +165,7 @@ export default function Fortschritt() {
   } : null
 
   const totalSessions = logs?.length ?? 0
-  const totalPRs = logs ? countPRs(logs) : 0
+  const totalPRs = logs ? countPRs(logs, exercises) : 0
 
   // Volumen & Satzverteilung
   const currentWeek = useLiveQuery(async () => (await db.appState.get('currentWeek'))?.value ?? null)

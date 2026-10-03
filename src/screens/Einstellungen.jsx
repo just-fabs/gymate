@@ -1,13 +1,15 @@
 import React, { useEffect, useState } from 'react'
-import { db, EXERCISES_SEED } from '../db/database'
+import { db } from '../db/database'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { findActiveLog } from '../logic/autoregulation'
 import { PLATE_SIZES, PLATE_COLORS, DEFAULT_PLATE_COUNTS } from '../logic/plateCalculator'
 import { calcBMR } from '../logic/calories'
-import { exportBackup, daysSince, getLocalBackup, restoreLocalBackup } from '../logic/backup'
+import { exportBackup, daysSince, getLocalBackup, restoreLocalBackup, withoutBackupKeys, resetProgress as resetProgressData, EMPTY_BODY_DATA } from '../logic/backup'
 import { IconCheck, IconAlert, IconDownload, IconUpload } from '../components/Icons'
 import ProgramSwitch from '../components/ProgramSwitch'
 import { primeAudio, beep } from '../logic/pause'
+import { allowedFrequencies, normalizeSchedule } from '../logic/program'
+import { isValidWeight } from '../logic/equipment'
 import { DEFAULT_PAUSE_DURATIONS } from '../db/database'
 import { version as APP_VERSION } from '../../package.json'
 
@@ -16,7 +18,7 @@ function TMInput({ exercise, onUpdate }) {
 
   async function save() {
     const num = parseFloat(val)
-    if (isNaN(num) || num <= 0) return
+    if (!isValidWeight(exercise, num) || num === exercise.trainingMax) return
     await db.exercises.update(exercise.id, { trainingMax: num })
     onUpdate()
   }
@@ -83,7 +85,7 @@ export default function Einstellungen() {
   const [pauseEnabled, setPauseEnabled]   = useState(true)
   const [pauseSound, setPauseSound]       = useState(true)
   const [pauseDurations, setPauseDurations] = useState(DEFAULT_PAUSE_DURATIONS)
-  const [bodyData, setBodyData] = useState({ weightKg: null, age: null, heightCm: null, sex: 'male' })
+  const [bodyData, setBodyData] = useState(EMPTY_BODY_DATA)
   const [liftGoals, setLiftGoals] = useState({})
   const [autoBackup, setAutoBackup] = useState(true)
   const [saved, setSaved] = useState(false)
@@ -101,22 +103,25 @@ export default function Einstellungen() {
       const ab = await db.appState.get('autoBackupEnabled')
       const pr = await db.appState.get('program')
       const ps = await db.appState.get('pauseSoundEnabled')
-      if (ps) setPauseSound(ps.value)
-      if (pr) setProgram(pr.value)
-      if (f)  setFrequency(f.value)
-      if (bw) setBarbellWeight(bw.value)
-      if (pc) setPlateCounts(pc.value)
-      if (pe) setPauseEnabled(pe.value)
-      if (pd) setPauseDurations(pd.value)
-      if (bd) setBodyData({ sex: 'male', ...bd.value })
-      if (lg) setLiftGoals(lg.value ?? {})
-      if (ab) setAutoBackup(ab.value)
+      // Immer setzen (mit Default), nicht nur wenn vorhanden: nach Reset/Import
+      // darf kein Wert aus dem alten Bestand stehen bleiben.
+      setPauseSound(ps?.value ?? true)
+      setProgram(pr?.value ?? 'sbs')
+      setFrequency(f?.value ?? 3)
+      setBarbellWeight(bw?.value ?? 20)
+      setPlateCounts(pc?.value ?? DEFAULT_PLATE_COUNTS)
+      setPauseEnabled(pe?.value ?? true)
+      setPauseDurations(pd?.value ?? DEFAULT_PAUSE_DURATIONS)
+      setBodyData({ ...EMPTY_BODY_DATA, ...bd?.value })
+      setLiftGoals(lg?.value ?? {})
+      setAutoBackup(ab?.value ?? true)
     }
     load()
-  }, [])
+  }, [tick]) // tick: Reset/Import laden den Zustand neu
 
   const exercises = useLiveQuery(() => db.exercises.toArray(), [tick])
   const lastBackupAt = useLiveQuery(async () => (await db.appState.get('lastBackupAt'))?.value ?? null)
+  const lastLocalSnapshotAt = useLiveQuery(async () => (await db.appState.get('lastLocalSnapshotAt'))?.value ?? null)
   // Aktive (unvollständige) Einheit — sperrt den Programmwechsel wie im Dashboard,
   // sonst verwaist der Log beim Wechsel auf ein anderes Tages-Schema.
   const activeLog = useLiveQuery(async () => {
@@ -124,6 +129,8 @@ export default function Einstellungen() {
     const d = (await db.appState.get('currentDay'))?.value ?? 1
     return findActiveLog(w, d)
   })
+  // Nur Frequenzen mit belegten Tagen — Tag 4–6 ohne Übungen wäre eine Sackgasse
+  const frequencyOptions = exercises ? allowedFrequencies(exercises, program) : [3]
   const mainExercises  = exercises?.filter(e => e.type === 'main') ?? []
   const otherExercises = exercises?.filter(e => e.type !== 'main') ?? []
 
@@ -139,25 +146,22 @@ export default function Einstellungen() {
     if (next === 'ppl') {
       // Alte Frequenz merken, damit sie beim Rückwechsel auf SBS wieder da ist.
       if (frequency !== 3) await db.appState.put({ key: 'previousFrequency', value: frequency })
-      setFrequency(3)
-      await db.appState.put({ key: 'frequency', value: 3 })
-      const d = await db.appState.get('currentDay')
-      if ((d?.value ?? 1) > 3) await db.appState.put({ key: 'currentDay', value: 3 })
     } else {
       const prev = (await db.appState.get('previousFrequency'))?.value
       if (prev) {
-        setFrequency(prev)
         await db.appState.put({ key: 'frequency', value: prev })
         await db.appState.delete('previousFrequency')
       }
     }
+    // Frequenz auf das Programm einschränken (PPL = 3) und currentDay klemmen
+    setFrequency(await normalizeSchedule())
     flash()
   }
 
   async function saveFrequency(val) {
-    if (program === 'ppl' && val !== 3) return // PPL kennt nur Tag 1–3
-    setFrequency(val)
+    if (!frequencyOptions.includes(val)) return
     await db.appState.put({ key: 'frequency', value: val })
+    setFrequency(await normalizeSchedule()) // klemmt currentDay auf ≤ Frequenz
     flash()
   }
 
@@ -254,6 +258,7 @@ export default function Einstellungen() {
     )
     if (!ok) return
     await restoreLocalBackup(snapshot)
+    setTick(t => t + 1)
     flash()
   }
 
@@ -270,7 +275,8 @@ export default function Einstellungen() {
       // darf den vorhandenen Bestand nicht zerstören.
       const exercises = data.exercises
       const logs = data.logs
-      const state = data.state ?? []
+      // Alt-Exporte enthalten noch verschachtelte localBackup-Ketten — nicht zurückschreiben
+      const state = withoutBackupKeys(data.state ?? [])
       if (!Array.isArray(exercises) || !Array.isArray(logs) || !Array.isArray(state)) {
         throw new Error('Ungültiges Backup-Format')
       }
@@ -323,18 +329,7 @@ export default function Einstellungen() {
       'Betrifft: Einheiten, lokale Sicherung, Körperdaten, Gewichtsverlauf und alle Training Maxes ' +
       '(zurück auf Startwerte). Kann nicht rückgängig gemacht werden.'
     )) return
-    await db.transaction('rw', db.workoutLogs, db.appState, db.exercises, async () => {
-      await db.workoutLogs.clear()
-      await db.appState.bulkDelete(['localBackup', 'weightLog', 'lastBackupAt', 'deloadSuggestions', 'lastSelections'])
-      await db.appState.put({ key: 'currentWeek', value: 1 })
-      await db.appState.put({ key: 'currentDay', value: 1 })
-      await db.appState.put({ key: 'bodyData', value: { weightKg: null, age: null, heightCm: null, sex: 'male' } })
-      // TMs zurück auf die Seed-Startwerte — sonst überlebt der Fortschritt den Reset.
-      for (const s of EXERCISES_SEED) {
-        await db.exercises.update(s.id, { trainingMax: s.trainingMax })
-      }
-    })
-    setBodyData({ weightKg: null, age: null, heightCm: null, sex: 'male' })
+    await resetProgressData()
     setTick(t => t + 1)
     alert('Fortschritt wurde zurückgesetzt.')
   }
@@ -366,16 +361,14 @@ export default function Einstellungen() {
         <div className="card mb-3">
           <h2 className="text-sm font-semibold text-slate-300 mb-3">Trainingsfrequenz</h2>
           <div className="grid grid-cols-4 gap-2">
-            {[3, 4, 5, 6].map(f => (
+            {frequencyOptions.map(f => (
               <button
                 key={f}
                 onClick={() => saveFrequency(f)}
-                disabled={program === 'ppl' && f !== 3}
                 className={`py-2 rounded-xl font-bold text-sm transition-all
                   ${frequency === f
                     ? 'bg-primary text-white shadow-lg'
-                    : 'bg-surface-3 text-slate-400'}
-                  ${program === 'ppl' && f !== 3 ? 'opacity-40' : ''}`}
+                    : 'bg-surface-3 text-slate-400'}`}
               >
                 {f}×
               </button>
@@ -595,7 +588,7 @@ export default function Einstellungen() {
           <h2 className="text-sm font-semibold text-slate-300 mb-3">Training Maxes — Haupthebungen</h2>
           <div className="space-y-2">
             {mainExercises.map(ex => (
-              <TMInput key={ex.id} exercise={ex} onUpdate={() => setTick(t => t + 1)} />
+              <TMInput key={`${ex.id}:${ex.trainingMax}`} exercise={ex} onUpdate={() => setTick(t => t + 1)} />
             ))}
           </div>
         </div>
@@ -605,7 +598,7 @@ export default function Einstellungen() {
           <h2 className="text-sm font-semibold text-slate-300 mb-3">Training Maxes — Hilfsübungen</h2>
           <div className="space-y-2">
             {otherExercises.map(ex => (
-              <TMInput key={ex.id} exercise={ex} onUpdate={() => setTick(t => t + 1)} />
+              <TMInput key={`${ex.id}:${ex.trainingMax}`} exercise={ex} onUpdate={() => setTick(t => t + 1)} />
             ))}
           </div>
         </div>
@@ -615,17 +608,25 @@ export default function Einstellungen() {
           <h2 className="text-sm font-semibold text-slate-300 mb-1">Datensicherung</h2>
           <p className="text-xs text-slate-500 mb-3">
             {daysSince(lastBackupAt) === null
-              ? 'Noch kein Backup erstellt.'
+              ? 'Noch kein Backup exportiert.'
               : daysSince(lastBackupAt) === 0
-                ? 'Letztes Backup: heute.'
-                : `Letztes Backup: vor ${daysSince(lastBackupAt)} Tag${daysSince(lastBackupAt) > 1 ? 'en' : ''}.`}
+                ? 'Letzter Export: heute.'
+                : `Letzter Export: vor ${daysSince(lastBackupAt)} Tag${daysSince(lastBackupAt) > 1 ? 'en' : ''}.`}
+            {lastLocalSnapshotAt != null && (
+              <>
+                <br />
+                {daysSince(lastLocalSnapshotAt) === 0
+                  ? 'Lokaler Stand im Browser: heute.'
+                  : `Lokaler Stand im Browser: vor ${daysSince(lastLocalSnapshotAt)} Tag${daysSince(lastLocalSnapshotAt) > 1 ? 'en' : ''}.`}
+              </>
+            )}
           </p>
 
           {/* Auto-Backup Toggle */}
           <div className="flex items-center justify-between mb-3">
             <div>
-              <div className="text-sm text-white">Automatisches Backup</div>
-              <div className="text-xs text-slate-500">Lädt nach jeder Einheit eine JSON-Datei herunter</div>
+              <div className="text-sm text-white">Lokaler Sicherungsstand</div>
+              <div className="text-xs text-slate-500">Speichert nach jeder Einheit einen Stand im Browser — kein Download, ersetzt nicht den Export</div>
             </div>
             <button
               onClick={toggleAutoBackup}

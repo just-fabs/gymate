@@ -1,4 +1,4 @@
-import { db } from '../db/database'
+import { db, getState, setState } from '../db/database'
 
 export const PROGRAMS = ['sbs', 'ppl']
 
@@ -15,6 +15,59 @@ const DAY_NAMES = {
 /** Anzeigename eines Trainingstags im jeweiligen Programm. */
 export function dayName(day, program = 'sbs') {
   return DAY_NAMES[program]?.[day] ?? `Tag ${day}`
+}
+
+/**
+ * Alle Ladequellen da? useLiveQuery liefert `undefined`, solange eine Abfrage läuft —
+ * erst dann darf ein Plan gezeigt bzw. ein Log angelegt werden (sonst Defaults statt Daten).
+ */
+export function allLoaded(...sources) {
+  return sources.every(s => s !== undefined)
+}
+
+/** Vorbelegungs-Schlüssel des Nachtrag-Sheets: null solange etwas lädt, sonst Programm+Tag. */
+export function prefillKey({ loaded, allExercises, allLogs, program, day }) {
+  return loaded && allLoaded(allExercises, allLogs) ? `${program}:${day}` : null
+}
+
+// ─── Frequenz: nur Tage anbieten, die auch Übungen haben ─────────────────────
+const FREQUENCY_OPTIONS = [3, 4, 5, 6]
+
+/** Anzahl lückenlos belegter SBS-Tage ab Tag 1 (Tausch-Optionen zählen nicht, vgl. getDaySlots). */
+export function sbsDayCount(exercises) {
+  const used = new Set(
+    exercises
+      .filter(e => !(e.type === 'accessory' && e.isSwapOption))
+      .flatMap(e => e.dayAssignment ?? [])
+  )
+  let n = 0
+  while (used.has(n + 1)) n++
+  return n
+}
+
+/** Wählbare Frequenzen — PPL kennt nur 3, SBS so viele, wie Tage belegt sind. */
+export function allowedFrequencies(exercises, program = 'sbs') {
+  if (program === 'ppl') return [3]
+  const n = sbsDayCount(exercises)
+  const opts = FREQUENCY_OPTIONS.filter(f => f <= n)
+  return opts.length ? opts : [3]
+}
+
+/**
+ * Frequenz und aktuellen Tag auf einen gültigen Stand bringen: Frequenz nur aus den
+ * belegten Tagen, currentDay ≤ Frequenz. Läuft beim Start (Selbstheilung) und nach
+ * jedem Programm-/Frequenzwechsel. Gibt die gültige Frequenz zurück.
+ */
+export async function normalizeSchedule() {
+  const program = (await getState('program')) ?? 'sbs'
+  const allowed = allowedFrequencies(await db.exercises.toArray(), program)
+  let frequency = (await getState('frequency')) ?? 3
+  if (!allowed.includes(frequency)) {
+    frequency = allowed[allowed.length - 1]
+    await setState('frequency', frequency)
+  }
+  if (((await getState('currentDay')) ?? 1) > frequency) await setState('currentDay', frequency)
+  return frequency
 }
 
 // ─── PPL: 5×3 ↔ 3×3 Wechsel der Haupthebungen ────────────────────────────────

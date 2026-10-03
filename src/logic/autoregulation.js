@@ -1,7 +1,7 @@
 import { db, calcWeight, getState, setState } from '../db/database'
 import { pplScheme, countPPLIn } from './program'
-import { isDumbbell, dumbbellTotal } from './equipment'
-import { daysSince } from './backup'
+import { isDumbbell, dumbbellTotal, isValidWeight } from './equipment'
+import { daysSince, localDate } from './backup'
 
 /**
  * Arbeitsgewicht inkl. Hantel-Raster: Kurzhanteln nur in einstellbaren Stufen.
@@ -48,6 +48,11 @@ export function planExerciseLogs(exercises, program = 'sbs', logs = [], factor =
     exercises.filter(e => e.type === 'main').map(e => [e.id, countPPLIn(logs, e.id)])
   )
   return buildExerciseLogs(exercises, program, counts, factor)
+}
+
+/** Plan-Eintrag einer einzelnen Übung (Vorschau, Fortschritt-Kachel) — dieselbe Quelle. */
+export function planEntry(exercise, program = 'sbs', logs = [], factor = 1) {
+  return planExerciseLogs([exercise], program, logs, factor)[0]
 }
 
 // ─── Pausen-Deload (>14 Tage ohne Training) ──────────────────────────────────
@@ -111,6 +116,8 @@ export function calculateNewTrainingMax(exercise, log) {
   // Accessories: +2,5 kg ab 2 RIR über Ziel, +1,25 kg bei 1 RIR über Ziel.
   // Auf oder unter dem Ziel bleibt der TM stehen — Accessories senken nie ab.
   if (exercise.type === 'accessory') {
+    // Zu wenige Sätze → keine Erhöhung, egal wie hoch die RIR (wie bei den Haupthebungen)
+    if (log.setsCompleted < log.setGoal) return exercise.trainingMax
     const rirOver = log.rirOnLastSet - log.lastSetRIRTarget
     if (rirOver >= 2) return exercise.trainingMax + 2.5
     if (rirOver === 1) return exercise.trainingMax + 1.25
@@ -122,17 +129,19 @@ export function calculateNewTrainingMax(exercise, log) {
 
   let adjustment = 0
 
+  // Plus-Zweige bewusst `diff >= 0`, nicht `=== 0`: mehr Sätze als Soll (Stepper erlaubt
+  // Soll+2) sind Mehrleistung und dürfen nicht als „±0 %" enden.
   if (diff <= -2) {
     adjustment = -0.05
   } else if (diff === -1 || rirDiff < 0) {
     adjustment = -0.02
-  } else if (diff === 0 && rirDiff === 0) {
+  } else if (diff >= 0 && rirDiff === 0) {
     adjustment = 0
-  } else if (diff === 0 && rirDiff === 1) {
+  } else if (diff >= 0 && rirDiff === 1) {
     adjustment = 0.01
-  } else if (diff === 0 && rirDiff === 2) {
+  } else if (diff >= 0 && rirDiff === 2) {
     adjustment = 0.02
-  } else if (diff === 0 && rirDiff >= 3) {
+  } else if (diff >= 0 && rirDiff >= 3) {
     adjustment = 0.03
   }
 
@@ -167,6 +176,28 @@ export function previewTMChange(exercise, exLog) {
         : { text: '±0 kg (Ziel-RIR erreicht)', color: 'text-slate-400' })
       : getAdjustmentLabel(pct),
   }
+}
+
+/**
+ * TM-Rückschluss nach manuellem Gewichts-Edit im Workout; null = TM nicht anfassen.
+ * In einer Deload-Einheit ist das Gewicht TM × 0,9 × Intensität und der TM eingefroren
+ * (completeWorkout) — ein Edit gilt dort nur für diese Einheit. Würde man zurückrechnen,
+ * stünde der TM nach der Deload-Woche ~10 % zu tief.
+ */
+export function tmAfterWeightEdit(exercise, exLog, newWeight, deload = false) {
+  if (deload) return null
+  const intensity = Number(exLog.intensity ?? exercise.intensity)
+  const tm = intensity > 0 ? newWeight / intensity : NaN
+  return isValidWeight(exercise, tm) ? tm : null
+}
+
+/**
+ * Zeitfelder zum Abschluss: endedAt = jetzt; läuft gerade eine Pause, wird ihr Anteil
+ * auf totalPausedMs aufgeschlagen — sonst zählt die Pausenzeit als Trainingszeit.
+ */
+export function closeTiming(log, now = Date.now()) {
+  const running = log.pausedAt ? Math.max(0, now - log.pausedAt) : 0
+  return { endedAt: now, pausedAt: null, totalPausedMs: (log.totalPausedMs ?? 0) + running }
 }
 
 /** Nächster Trainingstag/-woche nach einer erledigten oder übersprungenen Einheit. */
@@ -220,11 +251,11 @@ export async function completeWorkout(logId, frequency) {
     exerciseLog.nextWeight = newWeight
   }
 
-  // Log als abgeschlossen markieren
-  // endedAt nur setzen wenn noch nicht gesetzt (allDone-Effect setzt es früher)
+  // Log als abgeschlossen markieren. Ein vorhandenes endedAt stammt vom allDone-Effekt
+  // (Workout.jsx), der es bei wieder offenen Übungen zurücknimmt — es ist also aktuell.
   await db.workoutLogs.update(logId, {
     completed: true,
-    ...(!log.endedAt ? { endedAt: Date.now() } : {}),
+    ...(!log.endedAt ? closeTiming(log) : {}),
     exercises: log.exercises
   })
 
@@ -322,7 +353,7 @@ export async function createActiveLogWithSelections(week, day, selections = {}, 
     week,
     day,
     program,
-    date: new Date().toISOString().split('T')[0],
+    date: localDate(),
     startedAt: Date.now(),
     exercises: exerciseLogs,
     ...(factor !== 1 ? { deload: true } : {}),
@@ -362,21 +393,24 @@ export async function forceCompleteWorkout(logId, frequency) {
   return completeWorkout(logId, frequency) // completeWorkout überspringt bereits null-Werte
 }
 
-/**
- * Prüft nach jedem Workout ob eine Haupthebung 2× hintereinander TM-Absenkung hatte.
- * Speichert Vorschläge in appState['deloadSuggestions'].
- */
-export async function checkDeloadSuggestions() {
-  const allLogs = await db.workoutLogs.toArray()
-  const completedLogs = allLogs
-    .filter(l => l.completed)
-    .sort((a, b) => (a.week * 10 + a.day) - (b.week * 10 + b.day))
+/** Positionsschlüssel eines Logs — dieselbe Ordnung wie überall (week*10+day), kein Datum (Nachträge). */
+const logPos = l => l.week * 10 + l.day
 
-  const mainExercises = await db.exercises.filter(e => e.type === 'main').toArray()
+/**
+ * Reine Auswertung: Haupthebungen mit 3 aufeinanderfolgenden TM-Absenkungen.
+ * `baselines` ({exerciseId: logPos}) legt nach Deload/Ignorieren das alte Fenster still —
+ * gezählt werden nur Logs danach, also erst 3 NEUE Abwärts-Logs lösen erneut aus.
+ */
+export function findDeloadSuggestions(logs, mainExercises, baselines = {}) {
+  const completedLogs = logs
+    .filter(l => l.completed)
+    .sort((a, b) => logPos(a) - logPos(b))
   const suggestions = []
 
   for (const exercise of mainExercises) {
+    const baseline = baselines[exercise.id] ?? -Infinity
     const exerciseLogs = completedLogs
+      .filter(log => logPos(log) > baseline)
       .map(log => log.exercises.find(e => e.exerciseId === exercise.id))
       .filter(el => el?.newTrainingMax != null)
 
@@ -394,22 +428,50 @@ export async function checkDeloadSuggestions() {
       })
     }
   }
-
-  await db.appState.put({ key: 'deloadSuggestions', value: suggestions })
   return suggestions
+}
+
+async function currentDeloadSuggestions() {
+  const logs = await db.workoutLogs.toArray()
+  const mainExercises = await db.exercises.filter(e => e.type === 'main').toArray()
+  return findDeloadSuggestions(logs, mainExercises, (await getState('deloadBaseline')) ?? {})
+}
+
+/**
+ * Prüft nach jedem Workout ob eine Haupthebung 2× hintereinander TM-Absenkung hatte.
+ * Speichert Vorschläge in appState['deloadSuggestions'].
+ */
+export async function checkDeloadSuggestions() {
+  const suggestions = await currentDeloadSuggestions()
+  await setState('deloadSuggestions', suggestions)
+  return suggestions
+}
+
+/** Deload erledigt/ignoriert: bisherige Logs der Übungen zählen nicht mehr (appState['deloadBaseline']). */
+export async function dismissDeload(exerciseIds) {
+  const logs = (await db.workoutLogs.toArray()).filter(l => l.completed)
+  const pos = Math.max(0, ...logs.map(logPos))
+  const baselines = { ...((await getState('deloadBaseline')) ?? {}) }
+  for (const id of exerciseIds) baselines[id] = pos
+  await setState('deloadBaseline', baselines)
+  await setState('deloadSuggestions', [])
 }
 
 /**
  * Wendet Deload (−10% TM) auf die angegebenen Übungen an und löscht die Vorschläge.
+ * Nur Übungen mit aktuell gültigem Vorschlag — ein zweiter Aufruf auf dasselbe
+ * Abwärts-Fenster senkt nichts mehr (sonst 0,9 × 0,9 = −19 %).
  */
 export async function applyDeload(exerciseIds) {
+  const due = new Set((await currentDeloadSuggestions()).map(s => s.exerciseId))
   for (const id of exerciseIds) {
+    if (!due.has(id)) continue
     const exercise = await db.exercises.get(id)
     if (!exercise) continue
     const newTM = Math.round((exercise.trainingMax * 0.9) / exercise.rounding) * exercise.rounding
     await db.exercises.update(id, { trainingMax: newTM })
   }
-  await db.appState.put({ key: 'deloadSuggestions', value: [] })
+  await dismissDeload(exerciseIds)
 }
 
 /**

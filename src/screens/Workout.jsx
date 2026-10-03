@@ -5,7 +5,8 @@ import WorkoutCard from '../components/WorkoutCard'
 import CardioWarmup from '../components/CardioWarmup'
 import SetDashboard from '../components/SetDashboard'
 import WorkoutSummary from '../components/WorkoutSummary'
-import { completeWorkout, skipWorkout, forceCompleteWorkout, findActiveLog } from '../logic/autoregulation'
+import { completeWorkout, skipWorkout, forceCompleteWorkout, findActiveLog, closeTiming } from '../logic/autoregulation'
+import { lastSessionDurationMs } from '../logic/stats'
 import { calcWarmupSets } from '../logic/warmup'
 import { calcPlatesPerSide } from '../logic/plateCalculator'
 import { effectiveBarWeight, usesBarbellPlates } from '../logic/equipment'
@@ -149,15 +150,9 @@ export default function Workout({ onNavigate }) {
       if (pd) setPauseDurations(pd.value)
       if (ps) setPauseSound(ps.value)
 
-      // Letzte Dauer für diesen Tag laden
-      const allLogs = await db.workoutLogs.toArray()
-      const prev = allLogs
-        .filter(l => l.day === currentDay && l.completed && l.startedAt && l.endedAt && l.id !== log.id)
-        .sort((a, b) => b.startedAt - a.startedAt)[0]
-      if (prev) {
-        const pauseMs = prev.totalPausedMs ?? 0
-        setPrevDuration(Math.max(0, Math.floor((prev.endedAt - prev.startedAt - pauseMs) / 1000)))
-      }
+      // Letzte Dauer für diesen Tag (im selben Programm) laden
+      const prevMs = lastSessionDurationMs(await db.workoutLogs.toArray(), log)
+      if (prevMs != null) setPrevDuration(Math.floor(prevMs / 1000))
     }
     init()
   }, [])
@@ -212,34 +207,10 @@ export default function Workout({ onNavigate }) {
     setPauseTotal(null)
   }
 
-  // Globaler Workout-Timer — berechnet aus Timestamp, korrekt nach Hintergrund-Rückkehr
-  useEffect(() => {
-    if (!logId) return
-
-    function tick() {
-      if (!startRef.current) return
-      const livePausedMs = pausedStartedRef.current ? Math.max(0, Date.now() - pausedStartedRef.current) : 0
-      const elapsedMs = Date.now() - startRef.current - pausedTotalRef.current - livePausedMs
-      setElapsedSecs(Math.max(0, Math.floor(elapsedMs / 1000)))
-    }
-
-    timerIntervalRef.current = setInterval(tick, 1000)
-
-    function onVisibility() {
-      if (document.visibilityState === 'visible') tick()
-    }
-    document.addEventListener('visibilitychange', onVisibility)
-
-    return () => {
-      clearInterval(timerIntervalRef.current)
-      document.removeEventListener('visibilitychange', onVisibility)
-    }
-  }, [logId])
-
   const log = useLiveQuery(() => logId ? db.workoutLogs.get(logId) : null, [logId, refreshTick])
   // Cardio-Warmup-Status pro Einheit (logId) — einmal übersprungen/abgeschlossen bleibt es
   const cardioByLog = useLiveQuery(async () => (await db.appState.get('cardioByLog'))?.value ?? {}, [refreshTick])
-  const cardioDone = logId ? !!cardioByLog[logId] : false
+  const cardioDone = logId ? !!cardioByLog?.[logId] : false
   async function markCardioDone() {
     if (!logId) return
     await db.appState.put({ key: 'cardioByLog', value: { ...(cardioByLog ?? {}), [logId]: true } })
@@ -331,17 +302,50 @@ export default function Workout({ onNavigate }) {
   const totalCount = log?.exercises?.length ?? 0
   const allDone    = totalCount > 0 && filledCount === totalCount
 
-  // Timer stoppen wenn alle Übungen abgeschlossen
+  // Globaler Workout-Timer — berechnet aus Timestamp, korrekt nach Hintergrund-Rückkehr.
+  // Steht, solange alles erledigt ist; wird eine Übung wieder geöffnet, läuft er weiter.
   useEffect(() => {
-    if (!allDone || allDoneRef.current || !logId) return
-    allDoneRef.current = true
-    clearInterval(timerIntervalRef.current)
-    const now = Date.now()
-    if (startRef.current) {
-      const elapsedMs = now - startRef.current - pausedTotalRef.current
+    if (!logId || allDone) return
+
+    function tick() {
+      if (!startRef.current) return
+      const livePausedMs = pausedStartedRef.current ? Math.max(0, Date.now() - pausedStartedRef.current) : 0
+      const elapsedMs = Date.now() - startRef.current - pausedTotalRef.current - livePausedMs
       setElapsedSecs(Math.max(0, Math.floor(elapsedMs / 1000)))
     }
-    db.workoutLogs.update(logId, { endedAt: now, pausedAt: null, totalPausedMs: pausedTotalRef.current })
+
+    timerIntervalRef.current = setInterval(tick, 1000)
+
+    function onVisibility() {
+      if (document.visibilityState === 'visible') tick()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+
+    return () => {
+      clearInterval(timerIntervalRef.current)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [logId, allDone])
+
+  // Alle Übungen fertig → Ende festhalten (eine laufende Pause wird eingerechnet, nicht
+  // als Trainingszeit gezählt). Wird danach wieder eine Übung geöffnet, endedAt zurücknehmen —
+  // sonst endet die Dauer beim ersten „alles fertig", obwohl weitertrainiert wird.
+  useEffect(() => {
+    if (!logId) return
+    if (allDone && !allDoneRef.current) {
+      allDoneRef.current = true
+      const timing = closeTiming({ pausedAt: pausedStartedRef.current, totalPausedMs: pausedTotalRef.current })
+      pausedTotalRef.current = timing.totalPausedMs
+      pausedStartedRef.current = null
+      setIsWorkoutPaused(false)
+      if (startRef.current) {
+        setElapsedSecs(Math.max(0, Math.floor((timing.endedAt - startRef.current - timing.totalPausedMs) / 1000)))
+      }
+      db.workoutLogs.update(logId, timing)
+    } else if (!allDone && allDoneRef.current) {
+      allDoneRef.current = false
+      db.workoutLogs.update(logId, { endedAt: null })
+    }
   }, [allDone, logId])
 
   const currentSet = useMemo(

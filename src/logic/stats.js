@@ -58,3 +58,23 @@ export function setsByMuscleGroup(logs = [], exercisesById = {}, week = null) {
     .map(([group, sets]) => ({ group, label: MUSCLE_GROUP_LABELS[group] ?? group, sets }))
     .sort((a, b) => b.sets - a.sets)
 }
+
+/** Aktive Dauer einer Einheit in ms (ohne Pausen); null ohne Start/Ende. */
+export function activeDurationMs(log) {
+  if (!log?.startedAt || !log?.endedAt) return null
+  const ms = log.endedAt - log.startedAt - (log.totalPausedMs ?? 0)
+  return ms > 0 ? ms : null
+}
+
+/**
+ * Dauer der letzten abgeschlossenen Einheit desselben Tags UND Programms —
+ * PPL-"Push" (Tag 1) ist nicht SBS-"Tag A". null wenn keine.
+ */
+export function lastSessionDurationMs(logs, log) {
+  const program = log.program ?? 'sbs'
+  const prev = logs
+    .filter(l => l.day === log.day && (l.program ?? 'sbs') === program &&
+      l.completed && l.startedAt && l.endedAt && l.id !== log.id)
+    .sort((a, b) => b.startedAt - a.startedAt)[0]
+  return prev ? Math.max(0, prev.endedAt - prev.startedAt - (prev.totalPausedMs ?? 0)) : null
+}

@@ -1,12 +1,13 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, getState } from '../db/database'
 import { planExerciseLogs, getDaySlots } from '../logic/autoregulation'
-import { dayName } from '../logic/program'
+import { dayName, prefillKey } from '../logic/program'
 import { isDumbbell } from '../logic/equipment'
+import { localDate } from '../logic/backup'
 import { IconX, IconCheck } from './Icons'
 
-const today = () => new Date().toISOString().split('T')[0]
+const today = () => localDate()
 
 /** Mittags-Timestamp des gewählten Tages — Zeitzonen-Ränder verschieben so kein Datum. */
 function tsForDate(date) {
@@ -27,6 +28,8 @@ export default function LogNachtragen({ onClose }) {
   const [program, setProgram] = useState('sbs')
   const [frequency, setFrequency] = useState(3)
   const [rows, setRows] = useState([])
+  const [loaded, setLoaded] = useState(false)
+  const prefilledFor = useRef(null)
   const [saving, setSaving] = useState(false)
 
   const allExercises = useLiveQuery(() => db.exercises.toArray())
@@ -38,22 +41,26 @@ export default function LogNachtragen({ onClose }) {
       setDay((await getState('currentDay')) ?? 1)
       setProgram((await getState('program')) ?? 'sbs')
       setFrequency((await getState('frequency')) ?? 3)
+      setLoaded(true)
     }
     load()
   }, [])
 
-  // Übungen des gewählten Tages mit den Standardwerten vorbelegen
+  // Übungen des gewählten Tages mit den Standardwerten vorbelegen — erst wenn
+  // program/day (loaded) UND die Logs da sind (leerer Snapshot = falsche PPL-Parität),
+  // und nur bei Programm-/Tageswechsel: eine Live-Änderung an workoutLogs darf die
+  // Eingaben im offenen Sheet nicht zurücksetzen.
   useEffect(() => {
-    // Erst rechnen, wenn die Logs geladen sind — sonst ergäbe der leere Snapshot
-    // die falsche PPL-Parität (5×3 statt 3×3) für den nachgetragenen Eintrag.
-    if (!allExercises || !allLogs) return
+    const key = prefillKey({ loaded, allExercises, allLogs, program, day })
+    if (key == null || key === prefilledFor.current) return
+    prefilledFor.current = key
     const slots = getDaySlots(allExercises, day, program)
     setRows(planExerciseLogs(slots, program, allLogs).map(entry => ({
       ...entry,
       setsCompleted: entry.setGoal,
       rirOnLastSet: entry.lastSetRIRTarget,
     })))
-  }, [allExercises, allLogs, day, program])
+  }, [loaded, allExercises, allLogs, day, program])
 
   const byId = Object.fromEntries((allExercises ?? []).map(e => [e.id, e]))
 

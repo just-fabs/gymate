@@ -2,13 +2,13 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { db, getState, setState } from '../db/database'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
-  applyDeload, planExerciseLogs, createActiveLogWithSelections, findActiveLog,
+  applyDeload, dismissDeload, planEntry, createActiveLogWithSelections, findActiveLog,
   getSwapCandidates, getDaySlots, lastWorkoutTs, pauseDeloadDue, startPauseDeload,
   PAUSE_DELOAD_DAYS
 } from '../logic/autoregulation'
 import { exportBackup, backupOverdue, daysSince } from '../logic/backup'
 import { formatWeight } from '../logic/equipment'
-import { dayName, sessionTargets, PROGRAM_LABELS } from '../logic/program'
+import { dayName, sessionTargets, allLoaded, PROGRAM_LABELS } from '../logic/program'
 import { IconAlert, IconPlay, IconSwap, IconChevronDown, IconChevronUp, IconDownload } from '../components/Icons'
 
 const MUSCLE_GROUP_LABELS = {
@@ -34,41 +34,27 @@ function slotGroupLabel(slot) {
   return SWAP_GROUP_LABELS[slot.swapGroup] ?? 'Übung'
 }
 
-/**
- * Vorschauwerte einer Übung — exakt die Werte, die beim Start im Log landen
- * (PPL-Wechsel 5×3 ↔ 3×3, Kurzhantel-Raster). Eine Quelle: planExerciseLogs.
- * Nur mit vollständig geladenen Logs aufrufen (siehe `planReady`).
- */
-function previewValues(exercise, program, completedLogs, factor = 1) {
-  const [entry] = planExerciseLogs([exercise], program, completedLogs, factor)
-  return entry
-}
-
 export default function Dashboard({ onNavigate }) {
-  const [week, setWeek] = useState(6)
-  const [day, setDay] = useState(1)
   const [selections, setSelections] = useState({})
   const [showCustomize, setShowCustomize] = useState(false)
   const [starting, setStarting] = useState(false)
   const [startError, setStartError] = useState(null)
 
-  useEffect(() => {
-    async function loadState() {
-      const w = await db.appState.get('currentWeek')
-      const d = await db.appState.get('currentDay')
-      if (w) setWeek(w.value)
-      if (d) setDay(d.value)
-    }
-    loadState()
-  }, [])
-
   const allExercises = useLiveQuery(() => db.exercises.toArray())
-  const program = useLiveQuery(async () => (await db.appState.get('program'))?.value ?? 'sbs') ?? 'sbs'
+  // Kein Lade-Notfallwert: solange `program` undefined ist, steht der Plan nicht (planReady)
+  const program = useLiveQuery(async () => (await db.appState.get('program'))?.value ?? 'sbs')
   const deloadSuggestions = useLiveQuery(async () => {
     const entry = await db.appState.get('deloadSuggestions')
     return entry?.value ?? []
   })
-  const activeLog = useLiveQuery(() => findActiveLog(week, day), [week, day])
+  // Woche/Tag und aktiver Log in EINER Abfrage: getrennt (useState-Defaults 6/1 + Effekt,
+  // activeLog an [week, day]) war das Gate schon mit dem Ergebnis für (6,1) erfüllt.
+  const session = useLiveQuery(async () => {
+    const week = (await getState('currentWeek')) ?? 6
+    const day = (await getState('currentDay')) ?? 1
+    return { week, day, activeLog: await findActiveLog(week, day) }
+  })
+  const { week, day, activeLog } = session ?? {}
   const recentLogs = useLiveQuery(async () => {
     const all = await db.workoutLogs.toArray()
     return all
@@ -83,11 +69,11 @@ export default function Dashboard({ onNavigate }) {
   const deloadPromptedFor = useLiveQuery(async () => (await db.appState.get('pauseDeloadPromptedFor'))?.value ?? null)
   const lastTs = useMemo(() => lastWorkoutTs(recentLogs ?? []), [recentLogs])
   const showPauseDeloadPrompt =
-    !activeLog && recentLogs != null && pauseDeloadDue(lastTs, deloadPromptedFor, pauseDeload)
+    session != null && !activeLog && recentLogs != null && pauseDeloadDue(lastTs, deloadPromptedFor, pauseDeload)
   const deloadFactor = pauseDeload?.factor ?? 1
 
   const slots = useMemo(
-    () => (allExercises ? getDaySlots(allExercises, day, program) : []),
+    () => (allExercises && program && day ? getDaySlots(allExercises, day, program) : []),
     [allExercises, day, program]
   )
   const exerciseById = useMemo(
@@ -125,9 +111,7 @@ export default function Dashboard({ onNavigate }) {
   // mit Platzhaltern (noch keine Logs = Parität 0, kein Deload = Faktor 1), zeigt sie
   // ein anderes Schema als der Log, der beim Start entsteht — genau das sah aus wie
   // ein Wechsel von 3×3 auf 5×3 während der Einheit.
-  const planReady =
-    allExercises != null && recentLogs != null &&
-    pauseDeload !== undefined && activeLog !== undefined
+  const planReady = allLoaded(allExercises, recentLogs, pauseDeload, program, session)
 
   // Log-Reihenfolge ist bereits korrekt (per slotIndex gespeichert) — nicht nachsortieren:
   // `exercise.order` fehlt den PPL-Übungen (nur `pplOrder`) und ergäbe NaN.
@@ -149,7 +133,7 @@ export default function Dashboard({ onNavigate }) {
       .filter(Boolean)
     : slots.map(slot => {
         const chosen = exerciseById[selections[slot.id]] ?? slot
-        const preview = previewValues(chosen, program, recentLogs, deloadFactor)
+        const preview = planEntry(chosen, program, recentLogs, deloadFactor)
         return {
           id: slot.id,
           name: chosen.name,
@@ -167,7 +151,7 @@ export default function Dashboard({ onNavigate }) {
   }
 
   async function handleIgnoreDeload() {
-    await db.appState.put({ key: 'deloadSuggestions', value: [] })
+    await dismissDeload(deloadSuggestions.map(s => s.exerciseId))
   }
 
   async function handleStartPauseDeload() {
@@ -181,7 +165,7 @@ export default function Dashboard({ onNavigate }) {
   }
 
   async function handleStartWorkout() {
-    if (starting) return
+    if (starting || !planReady) return
     setStarting(true)
     try {
       const currentActiveLog = await findActiveLog(week, day)
@@ -320,12 +304,12 @@ export default function Dashboard({ onNavigate }) {
             <div>
               <div className="label-sm">Nächste Einheit</div>
               <div className="text-3xl font-bold text-white">
-                Woche {week} — {dayName(day, activeLog?.program ?? program)}
+                {planReady ? `Woche ${week} — ${dayName(day, activeLog?.program ?? program)}` : '…'}
               </div>
             </div>
             <div className="bg-primary/20 rounded-xl px-3 py-2 text-center">
               <div className="text-xs text-orange-300">Woche</div>
-              <div className="text-2xl font-bold text-primary">{week}</div>
+              <div className="text-2xl font-bold text-primary">{week ?? '–'}</div>
             </div>
           </div>
 
@@ -357,7 +341,7 @@ export default function Dashboard({ onNavigate }) {
           )}
 
           <button className="btn-primary flex items-center justify-center gap-2"
-            onClick={handleStartWorkout} disabled={starting}>
+            onClick={handleStartWorkout} disabled={starting || !planReady}>
             {starting
               ? 'Training wird gestartet...'
               : <>{activeLog ? 'Training fortsetzen' : 'Training starten'} <IconPlay size={13} /></>}
@@ -441,7 +425,7 @@ export default function Dashboard({ onNavigate }) {
         <div className="grid grid-cols-2 gap-3 mt-4">
           <div className="card text-center">
             <div className="label-sm">Aktuelle Woche</div>
-            <div className="value-lg">{week}</div>
+            <div className="value-lg">{week ?? '–'}</div>
           </div>
           <div className="card text-center">
             <div className="label-sm">Einheiten gesamt</div>

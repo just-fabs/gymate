@@ -70,3 +70,11 @@ export function formatWeight(exercise, weight) {
   if (exercise?.equipment === 'bodyweight') return weight > 0 ? `KG + ${weight} kg` : 'Körpergewicht'
   return isDumbbell(exercise) ? `${weight / 2} kg/Hantel` : `${weight} kg`
 }
+
+/**
+ * Gültige Gewichts-/TM-Eingabe? Körpergewichtsübungen dürfen auf 0 kg Zusatz zurück
+ * (Seed-TM ist dort 0), alle anderen brauchen > 0.
+ */
+export function isValidWeight(exercise, n) {
+  return Number.isFinite(n) && (exercise?.equipment === 'bodyweight' ? n >= 0 : n > 0)
+}

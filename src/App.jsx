@@ -4,8 +4,10 @@ import Dashboard from './screens/Dashboard'
 import Workout from './screens/Workout'
 import Fortschritt from './screens/Fortschritt'
 import Einstellungen from './screens/Einstellungen'
-import { IconBarbell } from './components/Icons'
+import { IconBarbell, IconDownload } from './components/Icons'
+import { exportBackup } from './logic/backup'
 import { initDB } from './db/database'
+import { normalizeSchedule } from './logic/program'
 import MovementLoop from './components/MovementLoop'
 
 function PatternDebug() {
@@ -43,6 +45,7 @@ export default function App() {
 
   useEffect(() => {
     initDB()
+      .then(normalizeSchedule)
       .then(() => setReady(true))
       .catch(err => {
         // Nie unsichtbar hängen bleiben: auch bei einem Fehler weiterlaufen,
@@ -71,7 +74,16 @@ export default function App() {
           <div className="text-red-400 mb-3 flex justify-center"><IconBarbell size={40} /></div>
           <h2 className="text-lg font-bold text-white mb-2">Start fehlgeschlagen</h2>
           <p className="text-slate-400 text-sm mb-1">Deine gespeicherten Daten sind unangetastet.</p>
-          <p className="text-slate-600 text-xs">{String(initError?.message ?? initError)}</p>
+          <p className="text-slate-600 text-xs mb-4">{String(initError?.message ?? initError)}</p>
+          <p className="text-slate-400 text-xs mb-3">
+            Du kannst deine Daten trotzdem als JSON-Datei sichern — sie bleiben auf deinem Gerät.
+          </p>
+          <button
+            className="btn-secondary flex items-center justify-center gap-2"
+            onClick={() => exportBackup().catch(err => alert('Export fehlgeschlagen: ' + err.message))}
+          >
+            <IconDownload size={14} /> Backup exportieren
+          </button>
         </div>
       </div>
     )

@@ -1,8 +1,8 @@
 import React, { useState, useMemo } from 'react'
 import { db } from '../db/database'
 import { calcPlatesPerSide, nextAchievableWeight } from '../logic/plateCalculator'
-import { previewTMChange } from '../logic/autoregulation'
-import { isDumbbell, usesBarbellPlates, effectiveBarWeight, formatWeight, isEzBar, BAR_WEIGHTS } from '../logic/equipment'
+import { previewTMChange, tmAfterWeightEdit } from '../logic/autoregulation'
+import { isDumbbell, usesBarbellPlates, effectiveBarWeight, formatWeight, isEzBar, isValidWeight, BAR_WEIGHTS } from '../logic/equipment'
 import { sessionTargets } from '../logic/program'
 import BarbellView from './BarbellView'
 import DumbbellView from './DumbbellView'
@@ -147,7 +147,7 @@ export default function WorkoutCard({
   async function handleWeightChange() {
     const inputValue = parseFloat(weightInput)
     setEditingWeight(false)
-    if (isNaN(inputValue) || inputValue <= 0) return
+    if (!isValidWeight(exercise, inputValue)) return
     // Bei Kurzhanteln wird "pro Hantel" eingegeben, gespeichert wird weiterhin das Gesamtgewicht
     const newWeight = dumbbell ? inputValue * 2 : inputValue
     const log = await db.workoutLogs.get(logId)
@@ -155,12 +155,9 @@ export default function WorkoutCard({
       e.exerciseId === exerciseLog.exerciseId ? { ...e, weight: newWeight } : e
     )
     await db.workoutLogs.update(logId, { exercises: updatedExercises })
-    // TM ableiten ohne NaN/Infinity zu persistieren (fehlende/0-Intensity wollte bisher NaN schreiben)
-    const intensity = Number(exerciseLog.intensity ?? exercise.intensity)
-    const newTM = intensity > 0 ? newWeight / intensity : exercise.trainingMax
-    if (Number.isFinite(newTM) && newTM > 0) {
-      await db.exercises.update(exercise.id, { trainingMax: newTM })
-    }
+    // TM ableiten — in der Deload-Einheit nicht (TM eingefroren, siehe tmAfterWeightEdit)
+    const newTM = tmAfterWeightEdit(exercise, exerciseLog, newWeight, deloadActive)
+    if (newTM != null) await db.exercises.update(exercise.id, { trainingMax: newTM })
     onUpdate()
   }
 

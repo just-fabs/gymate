@@ -143,15 +143,19 @@ export default function Einstellungen() {
     if (activeLog) return
     setProgram(next)
     await db.appState.put({ key: 'program', value: next })
-    if (next === 'ppl') {
-      // Alte Frequenz merken, damit sie beim Rückwechsel auf SBS wieder da ist.
-      if (frequency !== 3) await db.appState.put({ key: 'previousFrequency', value: frequency })
-    } else {
+    if (next === 'sbs') {
+      // Rückwechsel: die gemerkte SBS-Frequenz wiederherstellen.
       const prev = (await db.appState.get('previousFrequency'))?.value
       if (prev) {
         await db.appState.put({ key: 'frequency', value: prev })
         await db.appState.delete('previousFrequency')
       }
+    } else {
+      // SBS-Frequenz EINMALIG merken, damit sie beim Rückwechsel wieder da ist.
+      // Nur setzen, wenn noch keine gemerkt ist — sonst überschreibt der Wechsel
+      // PPL → Ganzkörper den SBS-Wert mit der PPL-Frequenz (3).
+      const stored = await db.appState.get('previousFrequency')
+      if (!stored && frequency !== 3) await db.appState.put({ key: 'previousFrequency', value: frequency })
     }
     // Frequenz auf das Programm einschränken (PPL = 3) und currentDay klemmen
     setFrequency(await normalizeSchedule())
@@ -377,6 +381,11 @@ export default function Einstellungen() {
           {program === 'ppl' && (
             <div className="text-[10px] text-slate-500 mt-2 text-center">
               PPL = 3 Tage (Push/Pull/Legs)
+            </div>
+          )}
+          {program === 'gk' && (
+            <div className="text-[10px] text-slate-500 mt-2 text-center">
+              Ganzkörper = 2 Tage (A/B) · bei 1×/Woche wechseln A und B automatisch
             </div>
           )}
         </div>

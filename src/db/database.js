@@ -27,6 +27,9 @@ db.version(2).stores({
 // PPL-Programm (1=Push, 2=Pull, 3=Legs) an anderer Stelle einsortiert, teilt sich aber
 // TM und Rekorde mit dem SBS-Plan. Fehlt pplDays, ist die Übung kein fester PPL-Slot
 // (bleibt über swapGroup/muscleGroup eintauschbar).
+// gkDays/gkOrder folgen demselben Muster für das Ganzkörper-Programm (1=A, 2=B):
+// jede Übung, die dort einen festen Slot hat, bleibt dieselbe ID — kein Duplikat,
+// sonst bricht die TM-/Rekord-Übertragung zwischen den Programmen.
 export const EXERCISES_SEED = [
   // === HAUPTHEBUNGEN ===
   {
@@ -45,7 +48,9 @@ export const EXERCISES_SEED = [
     order: 1,
     pplDays: [3],
     pplOrder: 1,
-    rounding: 2.5
+    rounding: 2.5,
+    gkDays: [1],
+    gkOrder: 1
   },
   {
     id: 'bench_press',
@@ -63,7 +68,9 @@ export const EXERCISES_SEED = [
     order: 1,
     pplDays: [1],
     pplOrder: 1,
-    rounding: 2.5
+    rounding: 2.5,
+    gkDays: [1],
+    gkOrder: 2
   },
   {
     id: 'deadlift',
@@ -82,7 +89,9 @@ export const EXERCISES_SEED = [
     pplDays: [2],
     pplOrder: 1,
     barWeight: 5,
-    rounding: 2.5
+    rounding: 2.5,
+    gkDays: [2],
+    gkOrder: 1
   },
   {
     id: 'push_press',
@@ -186,6 +195,8 @@ export const EXERCISES_SEED = [
     lastSetRIRTarget: 0,
     pplDays: [1],
     pplOrder: 3,
+    gkDays: [2],
+    gkOrder: 2,
     rounding: 5
   },
   {
@@ -205,7 +216,9 @@ export const EXERCISES_SEED = [
     pplDays: [3],
     pplOrder: 2,
     barWeight: 5,
-    rounding: 2.5
+    rounding: 2.5,
+    gkDays: [1],
+    gkOrder: 4
   },
   {
     id: 'bulgarian_split_squat',
@@ -222,7 +235,9 @@ export const EXERCISES_SEED = [
     lastSetRIRTarget: 1,
     pplDays: [3],
     pplOrder: 3,
-    rounding: 5
+    rounding: 5,
+    gkDays: [2],
+    gkOrder: 4
   },
   {
     id: 'wadenheben',
@@ -237,6 +252,8 @@ export const EXERCISES_SEED = [
     lastSetRIRTarget: 2,
     pplDays: [3],
     pplOrder: 4,
+    gkDays: [2],
+    gkOrder: 8,
     rounding: 5
   },
   {
@@ -254,7 +271,9 @@ export const EXERCISES_SEED = [
     lastSetRIRTarget: 0,
     dayAssignment: [2],
     order: 3,
-    rounding: 5
+    rounding: 5,
+    gkDays: [1],
+    gkOrder: 5
   },
   {
     id: 'barbell_rows',
@@ -272,7 +291,9 @@ export const EXERCISES_SEED = [
     order: 4,
     pplDays: [2],
     pplOrder: 3,
-    rounding: 2.5
+    rounding: 2.5,
+    gkDays: [2],
+    gkOrder: 3
   },
   {
     id: 'cs_rows',
@@ -308,7 +329,9 @@ export const EXERCISES_SEED = [
     order: 5,
     pplDays: [2],
     pplOrder: 4,
-    rounding: 2.5
+    rounding: 2.5,
+    gkDays: [2],
+    gkOrder: 6
   },
 
   // === ACCESSORIES ===
@@ -328,6 +351,8 @@ export const EXERCISES_SEED = [
     lastSetRIRTarget: 1,
     pplDays: [1],
     pplOrder: 4,
+    gkDays: [2],
+    gkOrder: 5,
     rounding: 1.25
   },
   {
@@ -345,6 +370,8 @@ export const EXERCISES_SEED = [
     lastSetRIRTarget: 1,
     pplDays: [2],
     pplOrder: 2,
+    gkDays: [1],
+    gkOrder: 3,
     rounding: 1.25
   },
   {
@@ -381,7 +408,9 @@ export const EXERCISES_SEED = [
     order: 7,
     pplDays: [2],
     pplOrder: 5,
-    rounding: 2.5
+    rounding: 2.5,
+    gkDays: [1],
+    gkOrder: 6
   },
   {
     id: 'bizep_curls',
@@ -399,7 +428,9 @@ export const EXERCISES_SEED = [
     order: 6,
     pplDays: [2],
     pplOrder: 6,
-    rounding: 2.5
+    rounding: 2.5,
+    gkDays: [1],
+    gkOrder: 7
   },
   {
     id: 'cable_crunch',
@@ -417,7 +448,9 @@ export const EXERCISES_SEED = [
     order: 7,
     pplDays: [3],
     pplOrder: 5,
-    rounding: 2.5
+    rounding: 2.5,
+    gkDays: [1],
+    gkOrder: 8
   },
   {
     id: 'seitheben',
@@ -435,7 +468,9 @@ export const EXERCISES_SEED = [
     order: 5,
     pplDays: [1],
     pplOrder: 5,
-    rounding: 5
+    rounding: 5,
+    gkDays: [2],
+    gkOrder: 7
   },
   {
     id: 'oh_triceps_extension',
@@ -611,6 +646,22 @@ async function _initDBImpl() {
           await db.exercises.update(exercise.id, {
             pplDays: days ?? undefined,
             pplOrder: ord ?? undefined
+          })
+        }
+      }
+
+      // Ganzkörper-Belegung (gkDays/gkOrder) aus dem Seed nachziehen — gleiches Muster
+      // wie PPL: rein additiv, dayAssignment/order bleiben unangetastet.
+      for (const exercise of existing) {
+        const seed = seedById[exercise.id]
+        if (!seed) continue
+        const gkDays = seed.gkDays ?? null
+        const gkOrd = seed.gkOrder ?? null
+        const gkDiffer = JSON.stringify(exercise.gkDays ?? null) !== JSON.stringify(gkDays)
+        if (gkDiffer || (exercise.gkOrder ?? null) !== gkOrd) {
+          await db.exercises.update(exercise.id, {
+            gkDays: gkDays ?? undefined,
+            gkOrder: gkOrd ?? undefined
           })
         }
       }

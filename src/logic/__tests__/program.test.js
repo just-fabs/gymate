@@ -23,8 +23,8 @@ describe('dayName — Programm-Tagesnamen', () => {
 })
 
 describe('PROGRAMS / PROGRAM_LABELS', () => {
-  it('beide Programme + deutsche Labels', () => {
-    expect(PROGRAMS).toEqual(['sbs', 'ppl'])
+  it('alle Programme + deutsche Labels', () => {
+    expect(PROGRAMS).toEqual(['sbs', 'ppl', 'gk'])
     expect(PROGRAM_LABELS.sbs).toContain('SBS')
     expect(PROGRAM_LABELS.ppl).toContain('Push')
   })

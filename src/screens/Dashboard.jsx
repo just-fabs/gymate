@@ -81,8 +81,10 @@ export default function Dashboard({ onNavigate }) {
     [allExercises]
   )
 
-  // Programm-spezifischer Schlüssel: SBS behält den alten Number-Key
-  const selKey = program === 'ppl' ? 'ppl' + day : day
+  // Programm-spezifischer Schlüssel: SBS behält den alten Number-Key,
+  // jedes weitere Programm bekommt sein eigenes Präfix (sonst überschreiben
+  // sich die zuletzt gewählten Übungen zwischen PPL und Ganzkörper)
+  const selKey = program === 'sbs' ? day : program + day
 
   // Auswahl initialisieren: zuletzt verwendete Auswahl für diesen Tag übernehmen
   useEffect(() => {

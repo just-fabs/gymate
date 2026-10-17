@@ -1,5 +1,5 @@
 import React from 'react'
-import { PROGRAMS, PROGRAM_LABELS } from '../logic/program'
+import { PROGRAMS, PROGRAM_SHORT_LABELS } from '../logic/program'
 
 export default function ProgramSwitch({ program, onChange, disabled }) {
   return (
@@ -12,7 +12,7 @@ export default function ProgramSwitch({ program, onChange, disabled }) {
           className={`flex-1 px-3 py-2 rounded-lg text-xs font-semibold transition-all
             ${p === program ? 'bg-primary text-white' : 'text-slate-400'}`}
         >
-          {PROGRAM_LABELS[p]}
+          {PROGRAM_SHORT_LABELS[p] ?? p}
         </button>
       ))}
     </div>

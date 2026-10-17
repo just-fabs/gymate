@@ -1,15 +1,24 @@
 import { db, getState, setState } from '../db/database'
 
-export const PROGRAMS = ['sbs', 'ppl']
+export const PROGRAMS = ['sbs', 'ppl', 'gk']
 
 export const PROGRAM_LABELS = {
   sbs: 'SBS Linear Progression',
-  ppl: 'Push / Pull / Legs'
+  ppl: 'Push / Pull / Legs',
+  gk: 'Ganzkörper'
+}
+
+/** Kurzform für Umschalter, wo drei Segmente nebeneinander passen müssen. */
+export const PROGRAM_SHORT_LABELS = {
+  sbs: 'SBS',
+  ppl: 'PPL',
+  gk: 'Ganzkörper'
 }
 
 const DAY_NAMES = {
   sbs: { 1: 'Tag A', 2: 'Tag B', 3: 'Tag C' },
-  ppl: { 1: 'Push', 2: 'Pull', 3: 'Legs' }
+  ppl: { 1: 'Push', 2: 'Pull', 3: 'Legs' },
+  gk: { 1: 'Ganzkörper A', 2: 'Ganzkörper B' }
 }
 
 /** Anzeigename eines Trainingstags im jeweiligen Programm. */
@@ -45,9 +54,15 @@ export function sbsDayCount(exercises) {
   return n
 }
 
-/** Wählbare Frequenzen — PPL kennt nur 3, SBS so viele, wie Tage belegt sind. */
+/**
+ * Wählbare Frequenzen — PPL kennt nur 3, Ganzkörper hat zwei definierte Tage (A/B),
+ * SBS so viele, wie Tage belegt sind.
+ */
 export function allowedFrequencies(exercises, program = 'sbs') {
   if (program === 'ppl') return [3]
+  // GK: immer 2 Slots. Bei einer Einheit pro Woche läuft nextSlot trotzdem weiter,
+  // sodass sich A und B Woche für Woche abwechseln — genau das gewünschte Muster.
+  if (program === 'gk') return [2]
   const n = sbsDayCount(exercises)
   const opts = FREQUENCY_OPTIONS.filter(f => f <= n)
   return opts.length ? opts : [3]

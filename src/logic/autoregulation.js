@@ -286,15 +286,24 @@ export function getSwapCandidates(slotExercise, allExercises) {
 
 /**
  * Die Slots eines Trainingstags: alle zugewiesenen Übungen außer reinen Tausch-Optionen.
- * Im PPL-Programm zählen `pplDays`/`pplOrder` statt `dayAssignment`/`order`.
+ * Im PPL-Programm zählen `pplDays`/`pplOrder` statt `dayAssignment`/`order`,
+ * im Ganzkörper-Programm `gkDays`/`gkOrder`.
  */
 export function getDaySlots(allExercises, day, program = 'sbs') {
-  const days = e => (program === 'ppl' ? e.pplDays : e.dayAssignment) ?? []
-  const ord  = e => (program === 'ppl' ? (e.pplOrder ?? e.order) : e.order)
+  const daysOf = e => {
+    if (program === 'ppl') return e.pplDays ?? []
+    if (program === 'gk') return e.gkDays ?? []
+    return e.dayAssignment ?? []
+  }
+  const ordOf = e => {
+    if (program === 'ppl') return e.pplOrder ?? e.order
+    if (program === 'gk') return e.gkOrder ?? e.order
+    return e.order
+  }
 
   return allExercises
-    .filter(e => days(e).includes(day) && !(e.type === 'accessory' && e.isSwapOption))
-    .sort((a, b) => ord(a) - ord(b))
+    .filter(e => daysOf(e).includes(day) && !(e.type === 'accessory' && e.isSwapOption))
+    .sort((a, b) => ordOf(a) - ordOf(b))
 }
 
 /**

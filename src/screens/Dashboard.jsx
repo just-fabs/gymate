@@ -4,7 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import {
   applyDeload, dismissDeload, planEntry, createActiveLogWithSelections, findActiveLog,
   getSwapCandidates, getDaySlots, lastWorkoutTs, pauseDeloadDue, startPauseDeload,
-  PAUSE_DELOAD_DAYS
+  startManualDeload, PAUSE_DELOAD_DAYS
 } from '../logic/autoregulation'
 import { exportBackup, backupOverdue, daysSince } from '../logic/backup'
 import { formatWeight } from '../logic/equipment'
@@ -166,6 +166,12 @@ export default function Dashboard({ onNavigate }) {
     await setState('pauseDeloadPromptedFor', lastTs)
   }
 
+  /** Selbst gewählter Wiedereinstieg nach Pause (Krankheit o. Ä.) — EINE Einheit mit −25 %. */
+  async function handleStartManualDeload() {
+    await startManualDeload()
+  }
+
+
   async function handleStartWorkout() {
     if (starting || !planReady) return
     setStarting(true)
@@ -238,10 +244,10 @@ export default function Dashboard({ onNavigate }) {
           </div>
         )}
 
-        {/* Laufende Deload-Woche */}
+        {/* Laufende Deload-Woche (automatisch nach Pause ODER manuell gewählt) */}
         {pauseDeload && (
           <div className="card border border-sky-700/40 bg-sky-950/20 mb-4 text-xs text-sky-200">
-            Deload-Woche aktiv — noch {pauseDeload.remainingSessions} Einheit
+            {pauseDeload.manual ? 'Wiedereinstiegs-Deload aktiv' : 'Deload-Woche aktiv'} — noch {pauseDeload.remainingSessions} Einheit
             {pauseDeload.remainingSessions === 1 ? '' : 'en'} mit
             {' '}−{Math.round((1 - pauseDeload.factor) * 100)} % Gewicht. Training Max ist eingefroren.
           </div>
@@ -340,6 +346,17 @@ export default function Dashboard({ onNavigate }) {
             <div className="mb-4 text-xs text-orange-300 bg-orange-900/20 border border-orange-700/30 rounded-xl px-3 py-2">
               Aktive Einheit erkannt. Beim Starten wird diese Einheit fortgesetzt.
             </div>
+          )}
+
+          {/* Manueller Wiedereinstiegs-Deload: nur anbieten, solange keine
+              Deload-Phase läuft/vorgeschlagen ist und noch keine Einheit aktiv ist. */}
+          {!activeLog && !pauseDeload && !showPauseDeloadPrompt && (
+            <button
+              className="w-full mb-3 py-2 rounded-xl border border-slate-600 text-slate-300 text-xs font-medium active:scale-95 transition-all"
+              onClick={handleStartManualDeload}
+            >
+              Wiedereinstieg nach Pause? Diese Einheit mit −25 % starten
+            </button>
           )}
 
           <button className="btn-primary flex items-center justify-center gap-2"

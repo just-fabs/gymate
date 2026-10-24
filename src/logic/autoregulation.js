@@ -91,6 +91,28 @@ export async function startPauseDeload(frequency = 3) {
   return state
 }
 
+// ─── Manueller Wiedereinstiegs-Deload (selbst gewählt, z. B. nach Krankheit) ─
+// Gleiche Mechanik wie der Pausen-Deload (Faktor auf `trainingMax`, TM bleibt
+// eingefroren), aber selbst ausgelöst statt vorgeschlagen, stärker reduziert
+// (−25 % statt −10 %, 20–30 % ist der übliche Korridor für Return-after-layoff)
+// und bewusst auf GENAU EINE Einheit begrenzt: danach tickt dieselbe
+// `pauseDeload`-Logik (completeWorkout/skipWorkout) automatisch auf null —
+// die Folgewoche läuft ohne weiteren Schritt wieder normal bei 100 % weiter.
+export const MANUAL_DELOAD_FACTOR = 0.75
+export const MANUAL_DELOAD_SESSIONS = 1
+
+/** Startet den manuellen Wiedereinstiegs-Deload: EINE Einheit mit −25 % Last. */
+export async function startManualDeload() {
+  const state = {
+    factor: MANUAL_DELOAD_FACTOR,
+    remainingSessions: MANUAL_DELOAD_SESSIONS,
+    startedAt: Date.now(),
+    manual: true,
+  }
+  await setState('pauseDeload', state)
+  return state
+}
+
 export async function findActiveLog(week, day) {
   let log = await db.workoutLogs
     .where('[week+day]')

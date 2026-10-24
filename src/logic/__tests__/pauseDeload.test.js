@@ -1,8 +1,14 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import {
   lastWorkoutTs, pauseDeloadDue, tickPauseDeload, buildExerciseLogs,
-  PAUSE_DELOAD_FACTOR,
+  PAUSE_DELOAD_FACTOR, startManualDeload, MANUAL_DELOAD_FACTOR, MANUAL_DELOAD_SESSIONS,
 } from '../autoregulation'
+import { db } from '../../db/database'
+import { resetFakeDb } from './fakeDb'
+
+vi.mock('../../db/database', async importOriginal => (await import('./fakeDb')).mockDatabase(importOriginal))
+
+beforeEach(() => resetFakeDb(db))
 
 const DAY = 86400000
 const daysAgo = n => Date.now() - n * DAY
@@ -74,5 +80,33 @@ describe('buildExerciseLogs mit Deload-Faktor', () => {
   })
   it('Körpergewichtsübung ohne Zusatz bleibt bei 0', () => {
     expect(buildExerciseLogs([bw], 'sbs', {}, PAUSE_DELOAD_FACTOR)[0].weight).toBe(0)
+  })
+})
+
+describe('startManualDeload — selbst gewählter Wiedereinstieg nach Pause', () => {
+  it('setzt Faktor −25 % und genau 1 Einheit, markiert als manuell', async () => {
+    const state = await startManualDeload()
+    expect(state.factor).toBe(MANUAL_DELOAD_FACTOR)
+    expect(state.factor).toBe(0.75)
+    expect(state.remainingSessions).toBe(MANUAL_DELOAD_SESSIONS)
+    expect(state.remainingSessions).toBe(1)
+    expect(state.manual).toBe(true)
+  })
+  it('schreibt den Zustand in appState unter demselben Key wie der Pausen-Deload', async () => {
+    await startManualDeload()
+    const stored = (await db.appState.get('pauseDeload'))?.value
+    expect(stored.factor).toBe(0.75)
+    expect(stored.manual).toBe(true)
+  })
+  it('nach EINEM Tick zurück auf 100 % (nur diese Einheit betroffen)', async () => {
+    const state = await startManualDeload()
+    expect(tickPauseDeload(state)).toBe(null)
+  })
+  it('senkt die Last bei der einen Einheit um 25 % und rastet auf rounding', () => {
+    const squat = { id: 'squat', type: 'main', trainingMax: 100, intensity: 0.875, repsPerSet: 3, setGoal: 3, lastSetRIRTarget: 0, rounding: 2.5 }
+    const [entry] = buildExerciseLogs([squat], 'sbs', {}, MANUAL_DELOAD_FACTOR)
+    expect(entry.weight).toBe(65) // 100*0.75*0.875 = 65.625 -> 65 auf 2,5er-Raster
+    expect(entry.weight % 2.5).toBe(0)
+    expect(entry.weight).toBeLessThan(buildExerciseLogs([squat], 'sbs', {}, PAUSE_DELOAD_FACTOR)[0].weight) // deutlicher als der automatische 10%-Deload
   })
 })

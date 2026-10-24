@@ -157,35 +157,37 @@ export default function Workout({ onNavigate }) {
     init()
   }, [])
 
-  // Pause-Countdown — timestamp-basiert, läuft korrekt im Hintergrund
+  // Pause-Countdown — timestamp-basiert, läuft korrekt im Hintergrund.
+  // Reagiert auf Rückkehr aus dem Hintergrund (Tab/App wieder aktiv).
   useEffect(() => {
-    if (!pauseRunning) return
-
-    function tick() {
-      if (!pauseStartedAtRef.current || !pauseTotalRef.current) return
-      const elapsed = Math.floor((Date.now() - pauseStartedAtRef.current) / 1000)
-      const remaining = Math.max(0, pauseTotalRef.current - elapsed)
-      setPauseRemaining(remaining)
-      if (remaining <= 0) {
-        clearInterval(pauseIntervalRef.current)
-        setPauseRunning(false)
-      }
-    }
-
-    tick()
-    pauseIntervalRef.current = setInterval(tick, 1000)
-
     function onVisibility() {
-      if (document.visibilityState === 'visible') tick()
+      if (document.visibilityState === 'visible') tickPause()
     }
     document.addEventListener('visibilitychange', onVisibility)
+    return () => document.removeEventListener('visibilitychange', onVisibility)
+  }, [])
 
-    return () => {
+  function tickPause() {
+    if (!pauseStartedAtRef.current || !pauseTotalRef.current) return
+    const elapsed = Math.floor((Date.now() - pauseStartedAtRef.current) / 1000)
+    const remaining = Math.max(0, pauseTotalRef.current - elapsed)
+    setPauseRemaining(remaining)
+    if (remaining <= 0) {
       clearInterval(pauseIntervalRef.current)
-      document.removeEventListener('visibilitychange', onVisibility)
+      pauseIntervalRef.current = null
+      setPauseRunning(false)
     }
-  }, [pauseRunning])
+  }
 
+  // Startet (oder restartet) den Pausentimer. Baut das Interval HIER direkt auf,
+  // statt über einen Effekt mit `pauseRunning` als Dependency: lief bereits ein
+  // Timer (z. B. weil ein weiterer Satz erledigt wird, während die vorherige
+  // Pause noch zählt), blieb `pauseRunning` beim erneuten `setPauseRunning(true)`
+  // unverändert (true -> true) — React hat den Effekt dann NICHT neu ausgeführt,
+  // und `clearInterval` im alten Effekt-Aufruf hatte bereits das einzige laufende
+  // Interval gekappt, ohne dass ein neues entstand. Ergebnis: der Countdown blieb
+  // stehen, bis man ihn über das X manuell zurücksetzte und neu startete — genau
+  // der gemeldete Bug "nur der erste Satz triggert den Pausentimer".
   function startPauseTimer(duration) {
     // Läuft immer aus einem User-Gesture heraus ("Satz erledigt"/Preset-Button) —
     // genau hier erlaubt die Autoplay-Policy das Entsperren des AudioContext.
@@ -196,10 +198,12 @@ export default function Workout({ onNavigate }) {
     setPauseTotal(duration)
     setPauseRemaining(duration)
     setPauseRunning(true)
+    pauseIntervalRef.current = setInterval(tickPause, 1000)
   }
 
   function resetPauseTimer() {
     clearInterval(pauseIntervalRef.current)
+    pauseIntervalRef.current = null
     pauseStartedAtRef.current = null
     pauseTotalRef.current = null
     setPauseRunning(false)
@@ -390,6 +394,15 @@ export default function Workout({ onNavigate }) {
   function handleSkipWarmup() {
     if (!currentSet?.isWarmup || !activeCardId) return
     handleWarmupCheck(activeCardId, currentSet.warmupIdx)
+  }
+
+  /** "Bin schon warm" — markiert ALLE Aufwärmsätze der aktiven Übung auf einen Schlag als erledigt. */
+  function handleSkipAllWarmup() {
+    if (!currentSet?.isWarmup || !activeCardId) return
+    setWarmupCheckedMap(prev => ({
+      ...prev,
+      [activeCardId]: Array(WARMUP_COUNT).fill(true)
+    }))
   }
 
   function handleUpdate() {
@@ -710,6 +723,7 @@ export default function Workout({ onNavigate }) {
           onToggle={() => setBarMinimized(p => !p)}
           onSetDone={handleSatzErledigt}
           onSkip={handleSkipWarmup}
+          onSkipAllWarmup={handleSkipAllWarmup}
           onComplete={handleComplete}
           pauseRemaining={pauseRemaining}
           pauseTotal={pauseTotal}

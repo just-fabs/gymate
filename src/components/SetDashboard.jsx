@@ -13,7 +13,7 @@ import { beep } from '../logic/pause'
 export default function SetDashboard({
   currentSet, allDone, completing,
   isMinimized, onToggle,
-  onSetDone, onSkip, onComplete,
+  onSetDone, onSkip, onSkipAllWarmup, onComplete,
   pauseRemaining, pauseTotal, pauseRunning, onPauseStart, onPauseReset, pausePresets,
   barbellWeight, soundEnabled = true,
 }) {
@@ -111,6 +111,15 @@ export default function SetDashboard({
               </button>
             )}
           </div>
+        )}
+
+        {currentSet?.isWarmup && (
+          <button
+            onClick={onSkipAllWarmup}
+            className="w-full mt-1.5 py-1 text-xs text-slate-500 hover:text-slate-300 text-center transition-colors"
+          >
+            Schon aufgewärmt? Alle Aufwärmsätze dieser Übung überspringen
+          </button>
         )}
 
         {allDone && !currentSet && (

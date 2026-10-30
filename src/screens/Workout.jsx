@@ -1,73 +1,21 @@
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react'
 import { db } from '../db/database'
 import { useLiveQuery } from 'dexie-react-hooks'
-import WorkoutCard from '../components/WorkoutCard'
+import ExerciseView from '../components/ExerciseView'
+import PauseTimerCard from '../components/PauseTimerCard'
 import CardioWarmup from '../components/CardioWarmup'
-import SetDashboard from '../components/SetDashboard'
 import WorkoutSummary from '../components/WorkoutSummary'
 import { completeWorkout, skipWorkout, forceCompleteWorkout, findActiveLog, closeTiming } from '../logic/autoregulation'
 import { lastSessionDurationMs } from '../logic/stats'
 import { calcWarmupSets } from '../logic/warmup'
-import { calcPlatesPerSide } from '../logic/plateCalculator'
-import { effectiveBarWeight, usesBarbellPlates } from '../logic/equipment'
+import { effectiveBarWeight, formatWeight } from '../logic/equipment'
 import { dayName, sessionTargets } from '../logic/program'
 import { pausePresets, primeAudio } from '../logic/pause'
 import {
-  IconDots, IconPlay, IconPause, IconSkip, IconStop, IconTrash, IconCheck, IconInfo
+  IconDots, IconPlay, IconPause, IconSkip, IconStop, IconTrash, IconCheck, IconInfo, IconChevronLeft, IconChevronRight
 } from '../components/Icons'
 
 const WARMUP_COUNT = 5
-
-function computeCurrentSet(activeCardId, log, exercises, warmupCheckedMap, warmupSetsMap, barbellConfig) {
-  if (!activeCardId || !log || !exercises) return null
-  const exLog = log.exercises.find(e => e.exerciseId === activeCardId)
-  const exercise = exercises[activeCardId]
-  if (!exLog || !exercise || exLog.manuallyClosed) return null
-
-  const checked = warmupCheckedMap[activeCardId] ?? Array(WARMUP_COUNT).fill(false)
-  const warmupSets = warmupSetsMap[activeCardId] ?? null
-  const barWeight = effectiveBarWeight(exercise, barbellConfig.barbellWeight)
-  const plated = usesBarbellPlates(exercise)
-
-  // Nächster offener Aufwärmsatz
-  if (warmupSets) {
-    const nextIdx = checked.findIndex(v => !v)
-    if (nextIdx !== -1) {
-      const ws = warmupSets[nextIdx]
-      return {
-        exerciseName: exercise.name,
-        setLabel: ws.label,
-        weight: ws.weight,
-        reps: ws.reps,
-        isWarmup: true,
-        warmupIdx: nextIdx,
-        plates: ws.plates,
-        type: exercise.type,
-        equipment: exercise.equipment ?? 'barbell',
-        barWeight,
-      }
-    }
-  }
-
-  // Arbeitssätze — Soll kommt aus dem Log (Wochenschema), Übung nur als Fallback für Alt-Logs
-  const { setGoal, repsPerSet } = sessionTargets(exLog, exercise)
-  const setsCompleted = exLog.setsCompleted ?? 0
-  if (setsCompleted < setGoal) {
-    return {
-      exerciseName: exercise.name,
-      setLabel: `Satz ${setsCompleted + 1}/${setGoal}`,
-      weight: exLog.weight,
-      reps: repsPerSet,
-      isWarmup: false,
-      plates: plated ? calcPlatesPerSide(exLog.weight, barWeight, barbellConfig.plateCounts) : null,
-      type: exercise.type,
-      equipment: exercise.equipment ?? 'barbell',
-      barWeight,
-    }
-  }
-
-  return null // Alle Sätze erledigt, RIR noch ausstehend
-}
 
 function MenuItem({ icon, label, danger, onClick }) {
   return (
@@ -99,7 +47,7 @@ export default function Workout({ onNavigate }) {
   const [warmupCheckedMap, setWarmupCheckedMap] = useState({})
   const [warmupSetsMap, setWarmupSetsMap]       = useState({})
   const [barbellConfig, setBarbellConfig]       = useState({ barbellWeight: 20, plateCounts: {} })
-  const [barMinimized, setBarMinimized]         = useState(false)
+  const [setTimesMap, setSetTimesMap]         = useState({}) // exerciseId -> ['17:42', …] (nur diese Sitzung)
   const [elapsedSecs, setElapsedSecs]           = useState(0)
   const [prevDuration, setPrevDuration]         = useState(null)
   const [pauseRemaining, setPauseRemaining]     = useState(null)
@@ -111,6 +59,7 @@ export default function Workout({ onNavigate }) {
   const [leavingForLater, setLeavingForLater]   = useState(false)
   const [isWorkoutPaused, setIsWorkoutPaused]   = useState(false)
   const startRef                                = useRef(null)
+  const touchRef                                = useRef(null)
   const pausedTotalRef                          = useRef(0)
   const pausedStartedRef                        = useRef(null)
   const timerIntervalRef                        = useRef(null)
@@ -209,6 +158,14 @@ export default function Workout({ onNavigate }) {
     setPauseRunning(false)
     setPauseRemaining(null)
     setPauseTotal(null)
+  }
+
+  // −15 s / +15 s: verschiebt nur das Ende (Gesamtdauer), das Interval bleibt unberührt.
+  function adjustPause(deltaSecs) {
+    if (!pauseStartedAtRef.current || !pauseTotalRef.current) return
+    pauseTotalRef.current = Math.max(1, pauseTotalRef.current + deltaSecs)
+    setPauseTotal(pauseTotalRef.current)
+    tickPause()
   }
 
   const log = useLiveQuery(() => logId ? db.workoutLogs.get(logId) : null, [logId, refreshTick])
@@ -352,16 +309,6 @@ export default function Workout({ onNavigate }) {
     }
   }, [allDone, logId])
 
-  const currentSet = useMemo(
-    () => computeCurrentSet(activeCardId, log, exercises, warmupCheckedMap, warmupSetsMap, barbellConfig),
-    [activeCardId, log, exercises, warmupCheckedMap, warmupSetsMap, barbellConfig]
-  )
-
-  // Dashboard auto-aufklappen wenn RIR-Eingabe ansteht oder alles fertig ist
-  useEffect(() => {
-    if (currentSet === null && barMinimized) setBarMinimized(false)
-  }, [currentSet])
-
   function handleWarmupCheck(exerciseId, idx) {
     setWarmupCheckedMap(prev => ({
       ...prev,
@@ -369,40 +316,39 @@ export default function Workout({ onNavigate }) {
     }))
   }
 
-  async function handleSatzErledigt() {
-    if (!currentSet || !activeCardId || !logId) return
-    if (currentSet.isWarmup) {
-      handleWarmupCheck(activeCardId, currentSet.warmupIdx)
-    } else {
-      const logData = await db.workoutLogs.get(logId)
-      const exLog = logData.exercises.find(e => e.exerciseId === activeCardId)
-      if (!exLog) return
-      const newCount = (exLog.setsCompleted ?? 0) + 1
-      const updated = logData.exercises.map(e =>
-        e.exerciseId === activeCardId ? { ...e, setsCompleted: newCount } : e
-      )
-      await db.workoutLogs.update(logId, { exercises: updated })
-      refresh()
-
+  /** Haken an Satz i: nächster offener Satz → erledigt (+ Pausentimer), letzter erledigter → zurücknehmen. */
+  async function handleSetToggle(exerciseId, idx) {
+    if (!logId) return
+    const logData = await db.workoutLogs.get(logId)
+    const exLog = logData.exercises.find(e => e.exerciseId === exerciseId)
+    if (!exLog) return
+    const count = exLog.setsCompleted ?? 0
+    let newCount
+    if (idx === count) newCount = count + 1
+    else if (idx === count - 1) newCount = count - 1
+    else return
+    const updated = logData.exercises.map(e =>
+      e.exerciseId === exerciseId ? { ...e, setsCompleted: newCount } : e
+    )
+    await db.workoutLogs.update(logId, { exercises: updated })
+    refresh()
+    if (newCount > count) {
+      const t = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
+      setSetTimesMap(prev => {
+        const arr = [...(prev[exerciseId] ?? [])]
+        arr[idx] = t
+        return { ...prev, [exerciseId]: arr }
+      })
       if (pauseEnabled) {
-        const exerciseType = exercises?.[activeCardId]?.type ?? 'main'
+        const exerciseType = exercises?.[exerciseId]?.type ?? 'main'
         startPauseTimer(pauseDurations[exerciseType] ?? 180)
       }
     }
   }
 
-  function handleSkipWarmup() {
-    if (!currentSet?.isWarmup || !activeCardId) return
-    handleWarmupCheck(activeCardId, currentSet.warmupIdx)
-  }
-
-  /** "Bin schon warm" — markiert ALLE Aufwärmsätze der aktiven Übung auf einen Schlag als erledigt. */
-  function handleSkipAllWarmup() {
-    if (!currentSet?.isWarmup || !activeCardId) return
-    setWarmupCheckedMap(prev => ({
-      ...prev,
-      [activeCardId]: Array(WARMUP_COUNT).fill(true)
-    }))
+  /** „Bin schon warm" — markiert ALLE Aufwärmsätze der Übung auf einen Schlag als erledigt. */
+  function handleSkipAllWarmup(exerciseId) {
+    setWarmupCheckedMap(prev => ({ ...prev, [exerciseId]: Array(WARMUP_COUNT).fill(true) }))
   }
 
   function handleUpdate() {
@@ -413,11 +359,11 @@ export default function Workout({ onNavigate }) {
     if (!logId) return
     const freshLog = await db.workoutLogs.get(logId)
     if (!freshLog) return
-    const nextEx = freshLog.exercises.find(
-      e => e.exerciseId !== activeCardId &&
-           !e.manuallyClosed &&
-           (e.setsCompleted === null || e.rirOnLastSet === null)
-    )
+    const curIdx = freshLog.exercises.findIndex(e => e.exerciseId === activeCardId)
+    const open = e => e.exerciseId !== activeCardId && !e.manuallyClosed &&
+                      (e.setsCompleted === null || e.rirOnLastSet === null)
+    // bevorzugt die nächste offene Übung danach, sonst die erste offene davor
+    const nextEx = freshLog.exercises.slice(curIdx + 1).find(open) ?? freshLog.exercises.find(open)
     if (nextEx) setActiveCardId(nextEx.exerciseId)
   }
 
@@ -581,77 +527,112 @@ export default function Workout({ onNavigate }) {
     )
   }
 
+  const exList = log?.exercises ?? []
+  const curIdx = Math.max(0, exList.findIndex(e => e.exerciseId === activeCardId))
+  const curLog = exList[curIdx]
+  const nextLog = exList[curIdx + 1]
+  const isDoneLog = e => e.manuallyClosed || (e.setsCompleted !== null && e.rirOnLastSet !== null)
+  const goTo = i => { if (i >= 0 && i < exList.length) setActiveCardId(exList[i].exerciseId) }
+  const nextInfo = nextLog && exercises?.[nextLog.exerciseId]
+    ? { name: exercises[nextLog.exerciseId].name, weightText: formatWeight(exercises[nextLog.exerciseId], nextLog.weight) }
+    : null
+
+  function onTouchStart(e) {
+    const t = e.touches[0]
+    touchRef.current = { x: t.clientX, y: t.clientY }
+  }
+  function onTouchEnd(e) {
+    const st = touchRef.current
+    touchRef.current = null
+    if (!st) return
+    const t = e.changedTouches[0]
+    const dx = t.clientX - st.x
+    const dy = t.clientY - st.y
+    if (Math.abs(dx) > 70 && Math.abs(dy) < 40) goTo(curIdx + (dx < 0 ? 1 : -1))
+  }
+
   return (
     <div className="screen">
-      <div className="px-4 pt-4 pb-2 flex justify-between items-start">
-        <div>
-          <h1 className="text-white num">Woche {week} · {dayName(day, log?.program)}</h1>
-          <p className="text-sm text-muted mt-0.5 num">{filledCount} von {totalCount} Übungen eingetragen</p>
-          {log?.deload && (
-            <p className="text-xs text-muted">Deload-Woche · −10 % Gewicht · TM eingefroren</p>
+      <div className="px-4 pt-3 pb-1 flex items-center justify-between">
+        <button
+          onClick={handlePauseAndLeave}
+          disabled={completing}
+          className="min-h-[44px] -ml-2 px-2 text-base text-muted active:text-white"
+          aria-label="Training pausieren"
+        >
+          ‹ Pausieren
+        </button>
+        <span className="text-sm text-muted num">Übung {exList.length ? curIdx + 1 : 0} von {totalCount}</span>
+        <div className="relative">
+          <button
+            onClick={() => setShowMenu(m => !m)}
+            className="w-11 h-11 -mr-2 flex items-center justify-center rounded-full text-muted active:scale-95 transition-all"
+            title="Menü" aria-label="Mehr Optionen"
+          >
+            <IconDots size={18} />
+          </button>
+          {showMenu && (
+            <>
+              <div className="fixed inset-0 z-40" onClick={() => setShowMenu(false)} />
+              <div className="absolute right-0 top-11 z-50 w-56 bg-surface-2 border border-rule rounded-xl overflow-hidden">
+                <MenuItem
+                  icon={isWorkoutPaused ? <IconPlay size={14} /> : <IconPause size={14} />}
+                  label={isWorkoutPaused ? 'Fortsetzen' : 'Pausieren'}
+                  onClick={() => { setShowMenu(false); isWorkoutPaused ? handleResumeWorkout() : handlePauseWorkout() }}
+                />
+                <MenuItem
+                  icon={<IconPause size={14} />}
+                  label="Später fortsetzen"
+                  onClick={() => { setShowMenu(false); handlePauseAndLeave() }}
+                />
+                {!allDone && (
+                  <MenuItem
+                    icon={<IconCheck size={14} />}
+                    label="Als erledigt abhaken"
+                    onClick={() => { setShowMenu(false); setShowForceConfirm(true) }}
+                  />
+                )}
+                <MenuItem
+                  icon={<IconSkip size={14} />}
+                  label="Tag überspringen"
+                  onClick={() => { setShowMenu(false); setShowSkipConfirm(true) }}
+                />
+                <MenuItem
+                  icon={<IconTrash size={14} />}
+                  label="Training verwerfen"
+                  danger
+                  onClick={() => { setShowMenu(false); setShowAbortConfirm(true) }}
+                />
+              </div>
+            </>
           )}
-          {prevDuration !== null && (
-            <p className="text-xs text-faint">Letzte Zeit: {formatElapsed(prevDuration)}</p>
-          )}
-        </div>
-        <div className="flex items-center gap-2">
-          {elapsedSecs > 0 && (
-            <span className="text-sm font-medium text-muted num">{formatElapsed(elapsedSecs)}</span>
-          )}
-          <div className="relative">
-            <button
-              onClick={() => setShowMenu(m => !m)}
-              className="w-10 h-10 flex items-center justify-center rounded-full bg-raised text-muted active:scale-95 transition-all"
-              title="Menü"
-            >
-              <IconDots size={16} />
-            </button>
-            {showMenu && (
-              <>
-                <div className="fixed inset-0 z-40" onClick={() => setShowMenu(false)} />
-                <div className="absolute right-0 top-11 z-50 w-56 bg-surface-2 border border-rule rounded-xl overflow-hidden">
-                  <MenuItem
-                    icon={isWorkoutPaused ? <IconPlay size={14} /> : <IconPause size={14} />}
-                    label={isWorkoutPaused ? 'Fortsetzen' : 'Pausieren'}
-                    onClick={() => { setShowMenu(false); isWorkoutPaused ? handleResumeWorkout() : handlePauseWorkout() }}
-                  />
-                  <MenuItem
-                    icon={<IconPause size={14} />}
-                    label="Später fortsetzen"
-                    onClick={() => { setShowMenu(false); handlePauseAndLeave() }}
-                  />
-                  {!allDone && (
-                    <MenuItem
-                      icon={<IconCheck size={14} />}
-                      label="Als erledigt abhaken"
-                      onClick={() => { setShowMenu(false); setShowForceConfirm(true) }}
-                    />
-                  )}
-                  <MenuItem
-                    icon={<IconSkip size={14} />}
-                    label="Tag überspringen"
-                    onClick={() => { setShowMenu(false); setShowSkipConfirm(true) }}
-                  />
-                  <MenuItem
-                    icon={<IconTrash size={14} />}
-                    label="Training verwerfen"
-                    danger
-                    onClick={() => { setShowMenu(false); setShowAbortConfirm(true) }}
-                  />
-                </div>
-              </>
-            )}
-          </div>
         </div>
       </div>
 
+      {/* Fortschrittsleiste — jedes Segment springt zu seiner Übung */}
+      {log && (
+        <div className="px-4 flex gap-1" role="tablist" aria-label="Übungen">
+          {exList.map((e, i) => (
+            <button
+              key={e.exerciseId}
+              onClick={() => goTo(i)}
+              role="tab" aria-selected={i === curIdx}
+              aria-label={`Übung ${i + 1}: ${exercises?.[e.exerciseId]?.name ?? ''}`}
+              className="flex-1 h-6 flex items-center"
+            >
+              <i className={`block w-full h-1 rounded-sm ${i === curIdx || isDoneLog(e) ? 'bg-white' : 'bg-raised'}`} />
+            </button>
+          ))}
+        </div>
+      )}
+
       {isWorkoutPaused && (
-        <div className="mx-4 mb-2 px-3 py-2 rounded-2xl bg-surface flex items-center justify-between">
+        <div className="mx-4 mt-2 px-3 py-2 rounded-2xl bg-surface flex items-center justify-between">
           <span className="text-xs text-muted">Workout pausiert</span>
           <button
             onClick={handleResumeWorkout}
             disabled={completing}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white text-black text-xs font-semibold active:scale-95 transition-all"
+            className="flex items-center gap-1.5 px-3 h-9 rounded-full bg-white text-black text-xs font-semibold active:scale-95 transition-all"
           >
             <IconPlay size={11} /> Fortsetzen
           </button>
@@ -659,14 +640,14 @@ export default function Workout({ onNavigate }) {
       )}
 
       {showForceConfirm && (
-        <div className="mx-4 mb-2 card">
+        <div className="mx-4 mt-2 card">
           <p className="text-sm text-amber-300 mb-3">
             Einheit als erledigt markieren? Nicht ausgefüllte Übungen werden für die Autoregulation übersprungen.
           </p>
           <div className="flex gap-2">
-            <button className="flex-1 h-10 rounded-full border border-control text-white text-sm font-medium"
+            <button className="flex-1 h-11 rounded-full border border-control text-white text-sm font-medium"
               onClick={() => setShowForceConfirm(false)}>Abbrechen</button>
-            <button className="flex-1 h-10 rounded-full bg-white text-black text-sm font-semibold"
+            <button className="flex-1 h-11 rounded-full bg-white text-black text-sm font-semibold"
               onClick={handleForceComplete} disabled={completing}>
               {completing ? '...' : 'Abhaken'}
             </button>
@@ -675,28 +656,28 @@ export default function Workout({ onNavigate }) {
       )}
 
       {showSkipConfirm && (
-        <div className="mx-4 mb-2 card">
+        <div className="mx-4 mt-2 card">
           <p className="text-sm text-muted mb-3">
             Tag überspringen? Woche/Tag rückt vor – ohne TM-Anpassung.
           </p>
           <div className="flex gap-2">
-            <button className="flex-1 h-10 rounded-full border border-control text-white text-sm font-medium"
+            <button className="flex-1 h-11 rounded-full border border-control text-white text-sm font-medium"
               onClick={() => setShowSkipConfirm(false)}>Abbrechen</button>
-            <button className="flex-1 h-10 rounded-full bg-negative text-black text-sm font-semibold"
+            <button className="flex-1 h-11 rounded-full bg-negative text-black text-sm font-semibold"
               onClick={handleSkip}>Überspringen</button>
           </div>
         </div>
       )}
 
       {showAbortConfirm && (
-        <div className="mx-4 mb-2 card">
+        <div className="mx-4 mt-2 card">
           <p className="text-sm text-muted mb-3">
             Training endgültig verwerfen? Alle Eingaben dieser Einheit gehen verloren.
           </p>
           <div className="flex gap-2">
-            <button className="flex-1 h-10 rounded-full border border-control text-white text-sm font-medium"
+            <button className="flex-1 h-11 rounded-full border border-control text-white text-sm font-medium"
               onClick={() => setShowAbortConfirm(false)}>Abbrechen</button>
-            <button className="flex-1 h-10 rounded-full bg-negative text-black text-sm font-semibold"
+            <button className="flex-1 h-11 rounded-full bg-negative text-black text-sm font-semibold"
               onClick={handleAbortWorkout} disabled={completing}>
               {completing ? '...' : 'Verwerfen'}
             </button>
@@ -704,67 +685,76 @@ export default function Workout({ onNavigate }) {
         </div>
       )}
 
-      {log && (
-        <div className="px-4 mb-2">
-          <div className="flex gap-1" aria-hidden="true">
-            {Array.from({ length: totalCount }).map((_, i) => (
-              <i key={i} className={`flex-1 h-1 rounded-sm ${i < filledCount ? 'bg-white' : 'bg-raised'}`} />
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Festes Satz-Dashboard */}
-      {log && exercises && (
-        <SetDashboard
-          currentSet={currentSet}
-          allDone={allDone}
-          completing={completing}
-          isMinimized={barMinimized}
-          onToggle={() => setBarMinimized(p => !p)}
-          onSetDone={handleSatzErledigt}
-          onSkip={handleSkipWarmup}
-          onSkipAllWarmup={handleSkipAllWarmup}
-          onComplete={handleComplete}
-          pauseRemaining={pauseRemaining}
-          pauseTotal={pauseTotal}
-          pauseRunning={pauseRunning}
-          onPauseStart={startPauseTimer}
-          onPauseReset={resetPauseTimer}
-          pausePresets={pausePresets(pauseDurations)}
-          soundEnabled={pauseSound}
-          barbellWeight={barbellConfig.barbellWeight}
-        />
-      )}
-
-      <div className={`screen-content ${isWorkoutPaused ? 'opacity-70' : ''}`}>
+      <div
+        className={`screen-content !pt-2 !pb-28 ${isWorkoutPaused ? 'opacity-70' : ''}`}
+        onTouchStart={onTouchStart}
+        onTouchEnd={onTouchEnd}
+      >
         {log && exercises ? (
           <>
-            <CardioWarmup initialDone={cardioDone} onDone={markCardioDone} />
-            {log.exercises.map(exLog => (
-              <WorkoutCard
-                key={exLog.exerciseId}
-                exerciseLog={exLog}
-                exercise={exercises[exLog.exerciseId]}
+            <p className="text-xs text-faint num">
+              Woche {week} · {dayName(day, log.program ?? 'sbs')}
+              {elapsedSecs > 0 && <> · {formatElapsed(elapsedSecs)}</>}
+              {prevDuration !== null && <> · zuletzt {formatElapsed(prevDuration)}</>}
+              {log.deload && <> · Deload −10 % · TM eingefroren</>}
+            </p>
+
+            {curIdx === 0 && <div className="mt-3"><CardioWarmup initialDone={cardioDone} onDone={markCardioDone} /></div>}
+
+            {curLog && exercises[curLog.exerciseId] && (
+              <ExerciseView
+                key={curLog.exerciseId}
+                exerciseLog={curLog}
+                exercise={exercises[curLog.exerciseId]}
                 logId={logId}
                 onUpdate={handleUpdate}
                 onConfirmRIR={handleConfirmRIR}
-                isActive={activeCardId === exLog.exerciseId}
-                onActivate={() => setActiveCardId(exLog.exerciseId)}
-                warmupChecked={warmupCheckedMap[exLog.exerciseId]}
-                onWarmupCheck={(idx) => handleWarmupCheck(exLog.exerciseId, idx)}
-                warmupSets={warmupSetsMap[exLog.exerciseId]}
+                onSetToggle={i => handleSetToggle(curLog.exerciseId, i)}
+                setTimes={setTimesMap[curLog.exerciseId] ?? []}
+                warmupChecked={warmupCheckedMap[curLog.exerciseId]}
+                onWarmupCheck={idx => handleWarmupCheck(curLog.exerciseId, idx)}
+                onSkipAllWarmup={() => handleSkipAllWarmup(curLog.exerciseId)}
+                warmupSets={warmupSetsMap[curLog.exerciseId]}
                 barbellWeight={barbellConfig.barbellWeight}
                 plateCounts={barbellConfig.plateCounts}
-                lastTime={lastByExercise[exLog.exerciseId]}
+                lastTime={lastByExercise[curLog.exerciseId]}
                 deloadActive={!!log.deload}
-              />
-            ))}
+                nextExercise={nextInfo}
+              >
+                {(pauseEnabled || pauseRunning || pauseRemaining === 0) && (
+                  <PauseTimerCard
+                    pauseRemaining={pauseRemaining}
+                    pauseTotal={pauseTotal}
+                    pauseRunning={pauseRunning}
+                    presets={pausePresets(pauseDurations)}
+                    onStart={startPauseTimer}
+                    onReset={resetPauseTimer}
+                    onAdjust={adjustPause}
+                    soundEnabled={pauseSound}
+                  />
+                )}
+              </ExerciseView>
+            )}
+
+            <div className="flex items-center justify-between mt-3">
+              <button
+                onClick={() => goTo(curIdx - 1)} disabled={curIdx === 0}
+                className="min-h-[44px] pr-3 flex items-center gap-1 text-sm text-muted disabled:opacity-30"
+              >
+                <IconChevronLeft size={16} /> Zurück
+              </button>
+              <button
+                onClick={() => goTo(curIdx + 1)} disabled={curIdx >= exList.length - 1}
+                className="min-h-[44px] pl-3 flex items-center gap-1 text-sm text-muted disabled:opacity-30"
+              >
+                Weiter <IconChevronRight size={16} />
+              </button>
+            </div>
 
             {allDone && (
               <button className="btn-primary mt-2 mb-4"
                 onClick={handleComplete} disabled={completing}>
-                {completing ? 'Wird gespeichert...' : 'Einheit abschließen'}
+                <IconCheck size={15} /> {completing ? 'Wird gespeichert...' : 'Training beenden'}
               </button>
             )}
           </>

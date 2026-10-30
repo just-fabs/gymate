@@ -30,14 +30,14 @@ function Stepper({ value, onChange, min = 0, max = 10, step = 1, label, extra })
           min={min}
           max={max}
           value={value ?? ''}
-          placeholder="–"
+          placeholder="?"
           onChange={e => update(e.target.value === '' ? min : Number(e.target.value))}
           onWheel={e => {
             if (e.deltaY !== 0) e.preventDefault()
             const dir = e.deltaY < 0 ? 1 : -1  // Scroll hoch = +, runter = −
             update((value ?? 0) + dir * step)
           }}
-          className="w-12 text-center text-xl font-semibold bg-transparent text-white
+          className="w-12 text-center text-xl font-semibold bg-transparent text-white placeholder:text-faint
                      [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none
                      [&::-webkit-inner-spin-button]:appearance-none select-none"
           onFocus={e => e.target.select()}

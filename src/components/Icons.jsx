@@ -1,12 +1,12 @@
 import React from 'react'
 
-function Svg({ size = 16, className = '', filled = false, children }) {
+function Svg({ size = 16, className = '', filled = false, strokeWidth = 2, children }) {
   return (
     <svg
       width={size} height={size} viewBox="0 0 24 24"
       fill={filled ? 'currentColor' : 'none'}
       stroke={filled ? 'none' : 'currentColor'}
-      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+      strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round"
       className={`inline-block flex-shrink-0 align-[-0.125em] ${className}`}
       aria-hidden="true"
     >

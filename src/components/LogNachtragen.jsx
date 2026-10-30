@@ -93,13 +93,13 @@ export default function LogNachtragen({ onClose }) {
   return (
     <div className="fixed inset-0 z-[60]">
       <div className="absolute inset-0 bg-black/60" onClick={onClose} />
-      <div className="absolute bottom-0 left-0 right-0 max-w-lg mx-auto bg-surface-2 border-t border-x border-primary/30
-                      rounded-t-3xl max-h-[88vh] overflow-y-auto safe-bottom shadow-2xl">
-        <div className="sticky top-0 bg-surface-2 px-4 pt-3 pb-2 z-10 border-b border-white/5">
-          <div className="w-10 h-1 bg-surface-3 rounded-full mx-auto mb-2" />
+      <div className="absolute bottom-0 left-0 right-0 max-w-lg mx-auto bg-surface-2 border-t border-x border-rule
+                      rounded-t-3xl max-h-[88vh] overflow-y-auto safe-bottom ">
+        <div className="sticky top-0 bg-surface-2 px-4 pt-3 pb-2 z-10 border-b border-rule">
+          <div className="w-10 h-1 bg-raised rounded-full mx-auto mb-2" />
           <div className="flex justify-between items-center">
-            <h3 className="text-white font-bold text-lg">Einheit nachtragen</h3>
-            <button onClick={onClose} className="p-2 text-slate-500 hover:text-white active:scale-90 transition-all">
+            <h3 className="text-white font-semibold text-lg">Einheit nachtragen</h3>
+            <button onClick={onClose} className="p-2 text-faint hover:text-white active:scale-90 transition-all">
               <IconX size={16} />
             </button>
           </div>
@@ -107,7 +107,7 @@ export default function LogNachtragen({ onClose }) {
 
         <div className="px-4 py-4 space-y-3">
           <div className="grid grid-cols-2 gap-2">
-            <label className="bg-surface-3 rounded-xl px-3 py-2">
+            <label className="bg-raised rounded-xl px-3 py-2">
               <span className="label-sm">Datum</span>
               <input
                 type="date"
@@ -117,7 +117,7 @@ export default function LogNachtragen({ onClose }) {
                 className="w-full bg-transparent text-white text-sm outline-none"
               />
             </label>
-            <label className="bg-surface-3 rounded-xl px-3 py-2">
+            <label className="bg-raised rounded-xl px-3 py-2">
               <span className="label-sm">Woche</span>
               <input
                 type="number"
@@ -129,13 +129,13 @@ export default function LogNachtragen({ onClose }) {
             </label>
           </div>
 
-          <div className="flex gap-1 bg-surface-3 rounded-xl p-1">
+          <div className="flex gap-1 bg-raised rounded-xl p-1">
             {Array.from({ length: frequency }).map((_, i) => (
               <button
                 key={i}
                 onClick={() => setDay(i + 1)}
                 className={`flex-1 py-1.5 rounded-lg text-xs font-semibold transition-all
-                  ${day === i + 1 ? 'bg-primary text-white shadow' : 'text-slate-400'}`}
+                  ${day === i + 1 ? 'bg-white text-black' : 'text-muted'}`}
               >
                 {dayName(i + 1, program)}
               </button>
@@ -143,14 +143,14 @@ export default function LogNachtragen({ onClose }) {
           </div>
 
           {rows.length === 0 ? (
-            <div className="text-center text-slate-500 text-sm py-6">
+            <div className="text-center text-faint text-sm py-6">
               Für diesen Tag sind keine Übungen hinterlegt.
             </div>
           ) : rows.map(row => {
             const ex = byId[row.exerciseId]
             const dumbbell = isDumbbell(ex)
             return (
-              <div key={row.exerciseId} className="bg-surface-3 rounded-xl px-3 py-2">
+              <div key={row.exerciseId} className="bg-raised rounded-xl px-3 py-2">
                 <div className="text-sm text-white font-medium mb-1.5">{ex?.name ?? row.exerciseId}</div>
                 <div className="grid grid-cols-3 gap-2">
                   <label>
@@ -161,7 +161,7 @@ export default function LogNachtragen({ onClose }) {
                       onChange={e => updateRow(row.exerciseId, {
                         weight: (Number(e.target.value) || 0) * (dumbbell ? 2 : 1)
                       })}
-                      className="w-full bg-surface-2 text-white text-sm px-2 py-1 rounded-lg border border-white/10 outline-none focus:border-primary/50"
+                      className="w-full bg-surface-2 text-white text-sm px-2 py-1 rounded-lg border border-rule outline-none focus:border-white/40"
                     />
                   </label>
                   <label>
@@ -170,7 +170,7 @@ export default function LogNachtragen({ onClose }) {
                       type="number" min="0" max={row.setGoal + 2}
                       value={row.setsCompleted ?? ''}
                       onChange={e => updateRow(row.exerciseId, { setsCompleted: Number(e.target.value) })}
-                      className="w-full bg-surface-2 text-white text-sm px-2 py-1 rounded-lg border border-white/10 outline-none focus:border-primary/50"
+                      className="w-full bg-surface-2 text-white text-sm px-2 py-1 rounded-lg border border-rule outline-none focus:border-white/40"
                     />
                   </label>
                   <label>
@@ -179,7 +179,7 @@ export default function LogNachtragen({ onClose }) {
                       type="number" min="0" max="10"
                       value={row.rirOnLastSet ?? ''}
                       onChange={e => updateRow(row.exerciseId, { rirOnLastSet: Number(e.target.value) })}
-                      className="w-full bg-surface-2 text-white text-sm px-2 py-1 rounded-lg border border-white/10 outline-none focus:border-primary/50"
+                      className="w-full bg-surface-2 text-white text-sm px-2 py-1 rounded-lg border border-rule outline-none focus:border-white/40"
                     />
                   </label>
                 </div>
@@ -187,7 +187,7 @@ export default function LogNachtragen({ onClose }) {
             )
           })}
 
-          <div className="text-xs text-slate-500">
+          <div className="text-xs text-faint">
             Nachgetragene Einheiten zählen für Historie, e1RM und Rekorde — die Training Maxes
             bleiben unverändert, damit die Autoregulation nicht rückwirkend springt.
           </div>

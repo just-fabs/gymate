@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react'
 import { db } from '../db/database'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { findActiveLog } from '../logic/autoregulation'
-import { PLATE_SIZES, PLATE_COLORS, DEFAULT_PLATE_COUNTS } from '../logic/plateCalculator'
+import { PLATE_SIZES, DEFAULT_PLATE_COUNTS } from "../logic/plateCalculator"
+import { PLATE_GREYS } from "../components/BarbellView"
 import { calcBMR } from '../logic/calories'
 import { exportBackup, daysSince, getLocalBackup, restoreLocalBackup, withoutBackupKeys, resetProgress as resetProgressData, EMPTY_BODY_DATA } from '../logic/backup'
 import { IconCheck, IconAlert, IconDownload, IconUpload } from '../components/Icons'
@@ -24,10 +25,10 @@ function TMInput({ exercise, onUpdate }) {
   }
 
   return (
-    <div className="flex items-center justify-between bg-surface-3 rounded-xl px-3 py-2">
+    <div className="flex items-center justify-between bg-raised rounded-xl px-3 py-2">
       <div>
         <div className="text-sm text-white font-medium">{exercise.name}</div>
-        <div className="text-xs text-slate-500">{exercise.type}</div>
+        <div className="text-xs text-faint">{exercise.type}</div>
       </div>
       <div className="flex items-center gap-2">
         <input
@@ -36,11 +37,11 @@ function TMInput({ exercise, onUpdate }) {
           onChange={e => setVal(e.target.value)}
           onBlur={save}
           className="w-20 bg-surface-2 text-white text-right px-2 py-1 rounded-lg
-                     border border-white/10 text-sm outline-none focus:border-primary/50"
+                     border border-rule text-sm outline-none focus:border-white/40"
           step="2.5"
           min="0"
         />
-        <span className="text-slate-500 text-sm">kg</span>
+        <span className="text-faint text-sm">kg</span>
       </div>
     </div>
   )
@@ -48,16 +49,16 @@ function TMInput({ exercise, onUpdate }) {
 
 // ─── Scheiben-Zeile ───────────────────────────────────────────────────────────
 function PlateRow({ size, count, onChange }) {
-  const color = PLATE_COLORS[size]
+  const color = PLATE_GREYS[size]
   return (
-    <div className="flex items-center justify-between bg-surface-3 rounded-xl px-3 py-2">
+    <div className="flex items-center justify-between bg-raised rounded-xl px-3 py-2">
       <div className="flex items-center gap-3">
         {/* Scheiben-Vorschau */}
         <div
-          className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shadow"
+          className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold"
           style={{ backgroundColor: color.bg, color: color.text }}
         >
-          {color.label}
+          {size}
         </div>
         <span className="text-white font-medium text-sm">{size} kg</span>
       </div>
@@ -67,7 +68,7 @@ function PlateRow({ size, count, onChange }) {
           className="stepper-btn"
           onClick={() => onChange(Math.max(0, count - 2))}
         >−</button>
-        <span className="text-white font-bold w-6 text-center">{count}</span>
+        <span className="text-white font-semibold w-6 text-center">{count}</span>
         <button
           className="stepper-btn"
           onClick={() => onChange(count + 2)}
@@ -342,9 +343,9 @@ export default function Einstellungen() {
     <div className="screen">
       <div className="screen-content">
         <div className="flex justify-between items-center mb-4">
-          <h1 className="text-xl font-bold text-white">Einstellungen</h1>
+          <h1 className="text-white">Einstellungen</h1>
           {saved && (
-            <span className="text-green-400 text-sm animate-pulse flex items-center gap-1">
+            <span className="text-positive text-sm animate-pulse flex items-center gap-1">
               <IconCheck size={13} /> Gespeichert
             </span>
           )}
@@ -352,10 +353,10 @@ export default function Einstellungen() {
 
         {/* Trainingsprogramm */}
         <div className="card mb-3">
-          <h2 className="text-sm font-semibold text-slate-300 mb-3">Trainingsprogramm</h2>
+          <h2 className="text-base font-medium text-white mb-3">Trainingsprogramm</h2>
           <ProgramSwitch program={program} onChange={saveProgram} disabled={!!activeLog} />
           {activeLog && (
-            <div className="text-[10px] text-slate-500 mt-1 text-center">
+            <div className="text-xs text-faint mt-1 text-center">
               Programmwechsel erst nach Abschluss/Verwerfen der aktiven Einheit
             </div>
           )}
@@ -363,28 +364,28 @@ export default function Einstellungen() {
 
         {/* Trainingsfrequenz */}
         <div className="card mb-3">
-          <h2 className="text-sm font-semibold text-slate-300 mb-3">Trainingsfrequenz</h2>
+          <h2 className="text-base font-medium text-white mb-3">Trainingsfrequenz</h2>
           <div className="grid grid-cols-4 gap-2">
             {frequencyOptions.map(f => (
               <button
                 key={f}
                 onClick={() => saveFrequency(f)}
-                className={`py-2 rounded-xl font-bold text-sm transition-all
+                className={`py-2 rounded-xl font-semibold text-sm transition-all
                   ${frequency === f
-                    ? 'bg-primary text-white shadow-lg'
-                    : 'bg-surface-3 text-slate-400'}`}
+                    ? 'bg-white text-black'
+                    : 'bg-raised text-muted'}`}
               >
                 {f}×
               </button>
             ))}
           </div>
           {program === 'ppl' && (
-            <div className="text-[10px] text-slate-500 mt-2 text-center">
+            <div className="text-xs text-faint mt-2 text-center">
               PPL = 3 Tage (Push/Pull/Legs)
             </div>
           )}
           {program === 'gk' && (
-            <div className="text-[10px] text-slate-500 mt-2 text-center">
+            <div className="text-xs text-faint mt-2 text-center">
               Ganzkörper = 2 Tage (A/B) · bei 1×/Woche wechseln A und B automatisch
             </div>
           )}
@@ -392,8 +393,8 @@ export default function Einstellungen() {
 
         {/* Körperdaten */}
         <div className="card mb-3">
-          <h2 className="text-sm font-semibold text-slate-300 mb-1">Körperdaten</h2>
-          <p className="text-xs text-slate-500 mb-3">
+          <h2 className="text-base font-medium text-white mb-1">Körperdaten</h2>
+          <p className="text-xs text-faint mb-3">
             Grundlage für die Kalorienschätzung nach jeder Einheit (Grundumsatz nach Mifflin-St-Jeor).
           </p>
 
@@ -403,7 +404,7 @@ export default function Einstellungen() {
               { key: 'heightCm', label: 'Größe',         unit: 'cm',    step: '1' },
               { key: 'age',      label: 'Alter',         unit: 'Jahre', step: '1' },
             ].map(({ key, label, unit, step }) => (
-              <div key={key} className="flex items-center justify-between bg-surface-3 rounded-xl px-3 py-2">
+              <div key={key} className="flex items-center justify-between bg-raised rounded-xl px-3 py-2">
                 <span className="text-sm text-white font-medium">{label}</span>
                 <div className="flex items-center gap-2">
                   <input
@@ -412,16 +413,16 @@ export default function Einstellungen() {
                     onChange={e => updateBodyField(key, e.target.value)}
                     onBlur={() => saveBodyData()}
                     className="w-20 bg-surface-2 text-white text-right px-2 py-1 rounded-lg
-                               border border-white/10 text-sm outline-none focus:border-primary/50"
+                               border border-rule text-sm outline-none focus:border-white/40"
                     step={step}
                     min="0"
                   />
-                  <span className="text-slate-500 text-sm w-10">{unit}</span>
+                  <span className="text-faint text-sm w-10">{unit}</span>
                 </div>
               </div>
             ))}
 
-            <div className="flex items-center justify-between bg-surface-3 rounded-xl px-3 py-2">
+            <div className="flex items-center justify-between bg-raised rounded-xl px-3 py-2">
               <span className="text-sm text-white font-medium">Geschlecht</span>
               <div className="flex gap-1 bg-surface-2 rounded-xl p-1">
                 {[
@@ -432,7 +433,7 @@ export default function Einstellungen() {
                     key={value}
                     onClick={() => saveSex(value)}
                     className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all
-                      ${bodyData.sex === value ? 'bg-primary text-white' : 'text-slate-400'}`}
+                      ${bodyData.sex === value ? 'bg-white text-black' : 'text-muted'}`}
                   >
                     {label}
                   </button>
@@ -442,7 +443,7 @@ export default function Einstellungen() {
           </div>
 
           {calcBMR(bodyData) !== null && (
-            <div className="mt-3 text-xs text-slate-400 bg-surface-3 rounded-xl px-3 py-2">
+            <div className="mt-3 text-xs text-muted bg-raised rounded-xl px-3 py-2">
               Geschätzter Grundumsatz: <span className="text-white font-semibold">{Math.round(calcBMR(bodyData))} kcal/Tag</span>
             </div>
           )}
@@ -450,13 +451,13 @@ export default function Einstellungen() {
 
         {/* ─── Hantelscheibenrechner ─── */}
         <div className="card mb-3">
-          <h2 className="text-sm font-semibold text-slate-300 mb-1">Hantelscheibenrechner</h2>
-          <p className="text-xs text-slate-500 mb-3">
+          <h2 className="text-base font-medium text-white mb-1">Hantelscheibenrechner</h2>
+          <p className="text-xs text-faint mb-3">
             Anzahl in Schritten von 2 (je Seite eine). Stangengewicht gilt für alle Übungen.
           </p>
 
           {/* Stangengewicht */}
-          <div className="flex items-center justify-between bg-surface-3 rounded-xl px-3 py-2 mb-3">
+          <div className="flex items-center justify-between bg-raised rounded-xl px-3 py-2 mb-3">
             <span className="text-sm text-white font-medium">Stangengewicht</span>
             <div className="flex items-center gap-2">
               <input
@@ -464,11 +465,11 @@ export default function Einstellungen() {
                 value={barbellWeight}
                 onChange={e => saveBarbellWeight(e.target.value)}
                 className="w-16 bg-surface-2 text-white text-right px-2 py-1 rounded-lg
-                           border border-white/10 text-sm outline-none focus:border-primary/50"
+                           border border-rule text-sm outline-none focus:border-white/40"
                 step="1"
                 min="0"
               />
-              <span className="text-slate-500 text-sm">kg</span>
+              <span className="text-faint text-sm">kg</span>
             </div>
           </div>
 
@@ -487,21 +488,21 @@ export default function Einstellungen() {
 
         {/* Pausentimer */}
         <div className="card mb-3">
-          <h2 className="text-sm font-semibold text-slate-300 mb-3">Pausentimer</h2>
+          <h2 className="text-base font-medium text-white mb-3">Pausentimer</h2>
 
           {/* Toggle */}
           <div className="flex items-center justify-between mb-3">
             <div>
               <div className="text-sm text-white">Automatisch starten</div>
-              <div className="text-xs text-slate-500">Startet nach jedem Arbeitssatz</div>
+              <div className="text-xs text-faint">Startet nach jedem Arbeitssatz</div>
             </div>
             <button
               onClick={togglePauseEnabled}
               className={`w-12 h-6 rounded-full transition-all relative flex-shrink-0
-                ${pauseEnabled ? 'bg-primary' : 'bg-surface-3'}`}
+                ${pauseEnabled ? 'bg-white' : 'bg-active'}`}
             >
-              <div className={`absolute top-1 w-4 h-4 rounded-full bg-white transition-all
-                ${pauseEnabled ? 'left-7' : 'left-1'}`}
+              <div className={`absolute top-1 w-4 h-4 rounded-full transition-all
+                ${pauseEnabled ? 'left-7 bg-black' : 'left-1 bg-muted'}`}
               />
             </button>
           </div>
@@ -510,15 +511,15 @@ export default function Einstellungen() {
           <div className="flex items-center justify-between mb-3">
             <div>
               <div className="text-sm text-white">Ton bei Pausenende</div>
-              <div className="text-xs text-slate-500">Zusätzlich zur Vibration (Handy nicht stumm)</div>
+              <div className="text-xs text-faint">Zusätzlich zur Vibration (Handy nicht stumm)</div>
             </div>
             <button
               onClick={togglePauseSound}
               className={`w-12 h-6 rounded-full transition-all relative flex-shrink-0
-                ${pauseSound ? 'bg-primary' : 'bg-surface-3'}`}
+                ${pauseSound ? 'bg-white' : 'bg-active'}`}
             >
-              <div className={`absolute top-1 w-4 h-4 rounded-full bg-white transition-all
-                ${pauseSound ? 'left-7' : 'left-1'}`}
+              <div className={`absolute top-1 w-4 h-4 rounded-full transition-all
+                ${pauseSound ? 'left-7 bg-black' : 'left-1 bg-muted'}`}
               />
             </button>
           </div>
@@ -530,10 +531,10 @@ export default function Einstellungen() {
               { key: 'variation', label: 'Variationen',    hint: 'empf. 2–3 min' },
               { key: 'accessory', label: 'Accessories',    hint: 'empf. 1–2 min' },
             ].map(({ key, label, hint }) => (
-              <div key={key} className="flex items-center justify-between bg-surface-3 rounded-xl px-3 py-2">
+              <div key={key} className="flex items-center justify-between bg-raised rounded-xl px-3 py-2">
                 <div>
                   <div className="text-sm text-white">{label}</div>
-                  <div className="text-xs text-slate-500">{hint}</div>
+                  <div className="text-xs text-faint">{hint}</div>
                 </div>
                 <div className="flex items-center gap-2">
                   <input
@@ -542,21 +543,21 @@ export default function Einstellungen() {
                     onChange={e => updatePauseDuration(key, e.target.value)}
                     onBlur={() => savePauseDurations()}
                     className="w-16 bg-surface-2 text-white text-right px-2 py-1 rounded-lg
-                               border border-white/10 text-sm outline-none focus:border-primary/50"
+                               border border-rule text-sm outline-none focus:border-white/40"
                     step="15"
                     min="0"
                   />
-                  <span className="text-slate-500 text-sm">s</span>
+                  <span className="text-faint text-sm">s</span>
                 </div>
               </div>
             ))}
           </div>
 
-          <div className="text-xs text-slate-500 mt-2 flex items-center justify-between gap-2">
+          <div className="text-xs text-faint mt-2 flex items-center justify-between gap-2">
             <span>Die Preset-Buttons im Training zeigen immer drei verschiedene Zeiten.</span>
             <button
               onClick={() => savePauseDurations(DEFAULT_PAUSE_DURATIONS)}
-              className="px-3 py-1.5 rounded-lg bg-surface-3 text-slate-300 text-xs font-semibold active:scale-95 transition-all flex-shrink-0"
+              className="px-3 py-1.5 rounded-lg bg-raised text-muted text-xs font-semibold active:scale-95 transition-all flex-shrink-0"
             >
               Standardwerte
             </button>
@@ -565,13 +566,13 @@ export default function Einstellungen() {
 
         {/* Kraftziele */}
         <div className="card mb-3">
-          <h2 className="text-sm font-semibold text-slate-300 mb-1">Kraftziele</h2>
-          <p className="text-xs text-slate-500 mb-3">
+          <h2 className="text-base font-medium text-white mb-1">Kraftziele</h2>
+          <p className="text-xs text-faint mb-3">
             Ziel-e1RM pro Haupthebung. Der Fortschritt-Tab zeigt dir, wie nah du dran bist.
           </p>
           <div className="space-y-2">
             {mainExercises.map(ex => (
-              <div key={ex.id} className="flex items-center justify-between bg-surface-3 rounded-xl px-3 py-2">
+              <div key={ex.id} className="flex items-center justify-between bg-raised rounded-xl px-3 py-2">
                 <span className="text-sm text-white font-medium">{ex.name}</span>
                 <div className="flex items-center gap-2">
                   <input
@@ -581,11 +582,11 @@ export default function Einstellungen() {
                     onBlur={saveLiftGoals}
                     placeholder="–"
                     className="w-20 bg-surface-2 text-white text-right px-2 py-1 rounded-lg
-                               border border-white/10 text-sm outline-none focus:border-primary/50"
+                               border border-rule text-sm outline-none focus:border-white/40"
                     step="2.5"
                     min="0"
                   />
-                  <span className="text-slate-500 text-sm">kg</span>
+                  <span className="text-faint text-sm">kg</span>
                 </div>
               </div>
             ))}
@@ -594,7 +595,7 @@ export default function Einstellungen() {
 
         {/* Training Maxes – Haupthebungen */}
         <div className="card mb-3">
-          <h2 className="text-sm font-semibold text-slate-300 mb-3">Training Maxes — Haupthebungen</h2>
+          <h2 className="text-base font-medium text-white mb-3">Training Maxes — Haupthebungen</h2>
           <div className="space-y-2">
             {mainExercises.map(ex => (
               <TMInput key={`${ex.id}:${ex.trainingMax}`} exercise={ex} onUpdate={() => setTick(t => t + 1)} />
@@ -604,7 +605,7 @@ export default function Einstellungen() {
 
         {/* Training Maxes – Sonstige */}
         <div className="card mb-3">
-          <h2 className="text-sm font-semibold text-slate-300 mb-3">Training Maxes — Hilfsübungen</h2>
+          <h2 className="text-base font-medium text-white mb-3">Training Maxes — Hilfsübungen</h2>
           <div className="space-y-2">
             {otherExercises.map(ex => (
               <TMInput key={`${ex.id}:${ex.trainingMax}`} exercise={ex} onUpdate={() => setTick(t => t + 1)} />
@@ -614,8 +615,8 @@ export default function Einstellungen() {
 
         {/* Datensicherung */}
         <div className="card mb-3">
-          <h2 className="text-sm font-semibold text-slate-300 mb-1">Datensicherung</h2>
-          <p className="text-xs text-slate-500 mb-3">
+          <h2 className="text-base font-medium text-white mb-1">Datensicherung</h2>
+          <p className="text-xs text-faint mb-3">
             {daysSince(lastBackupAt) === null
               ? 'Noch kein Backup exportiert.'
               : daysSince(lastBackupAt) === 0
@@ -635,15 +636,15 @@ export default function Einstellungen() {
           <div className="flex items-center justify-between mb-3">
             <div>
               <div className="text-sm text-white">Lokaler Sicherungsstand</div>
-              <div className="text-xs text-slate-500">Speichert nach jeder Einheit einen Stand im Browser — kein Download, ersetzt nicht den Export</div>
+              <div className="text-xs text-faint">Speichert nach jeder Einheit einen Stand im Browser — kein Download, ersetzt nicht den Export</div>
             </div>
             <button
               onClick={toggleAutoBackup}
               className={`w-12 h-6 rounded-full transition-all relative flex-shrink-0
-                ${autoBackup ? 'bg-primary' : 'bg-surface-3'}`}
+                ${autoBackup ? 'bg-white' : 'bg-active'}`}
             >
-              <div className={`absolute top-1 w-4 h-4 rounded-full bg-white transition-all
-                ${autoBackup ? 'left-7' : 'left-1'}`}
+              <div className={`absolute top-1 w-4 h-4 rounded-full transition-all
+                ${autoBackup ? 'left-7 bg-black' : 'left-1 bg-muted'}`}
               />
             </button>
           </div>
@@ -665,18 +666,17 @@ export default function Einstellungen() {
         </div>
 
         {/* Danger Zone */}
-        <div className="card border border-red-900/50 mb-3">
-          <h2 className="text-sm font-semibold text-red-400 mb-3 flex items-center gap-2"><IconAlert size={15} /> Gefahrenzone</h2>
+        <div className="card mb-3">
+          <h2 className="text-base font-medium text-white mb-3">Gefahrenzone</h2>
           <button
-            className="w-full py-3 bg-red-900/30 text-red-400 rounded-xl font-semibold
-                       active:bg-red-900/50 transition-all"
+            className="w-full h-11 text-negative font-medium text-sm active:opacity-70 transition-opacity"
             onClick={resetProgress}
           >
             Fortschritt zurücksetzen
           </button>
         </div>
 
-        <div className="text-center text-slate-600 text-xs py-4">
+        <div className="text-center text-faint text-xs py-4">
           SBS Linear Progression · Version {APP_VERSION.replace(/\.0$/, '')} · Fabian Schmidt · 2026
         </div>
       </div>

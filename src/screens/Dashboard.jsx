@@ -9,7 +9,7 @@ import {
 import { exportBackup, backupOverdue, daysSince } from '../logic/backup'
 import { formatWeight } from '../logic/equipment'
 import { dayName, sessionTargets, allLoaded, PROGRAM_LABELS } from '../logic/program'
-import { IconAlert, IconPlay, IconSwap, IconChevronDown, IconChevronUp, IconDownload } from '../components/Icons'
+import { IconAlert, IconChevronDown, IconChevronUp, IconDownload } from '../components/Icons'
 
 const MUSCLE_GROUP_LABELS = {
   triceps: 'Trizeps',
@@ -32,6 +32,15 @@ const SWAP_GROUP_LABELS = {
 function slotGroupLabel(slot) {
   if (slot.type === 'accessory') return MUSCLE_GROUP_LABELS[slot.muscleGroup] ?? 'Assistenz'
   return SWAP_GROUP_LABELS[slot.swapGroup] ?? 'Übung'
+}
+
+const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa']
+function formatLastDate(date) {
+  if (!date) return null
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(date))
+  if (!m) return null
+  const d = new Date(+m[1], +m[2] - 1, +m[3])
+  return `${WD[d.getDay()]} ${m[3]}.${m[2]}.`
 }
 
 export default function Dashboard({ onNavigate }) {
@@ -198,6 +207,8 @@ export default function Dashboard({ onNavigate }) {
     setSelections(prev => ({ ...prev, [slotId]: nextId }))
   }
 
+  const lastDateLabel = formatLastDate(recentLogs?.[0]?.date)
+
   const swappableSlots = slots.filter(
     slot => allExercises && getSwapCandidates(slot, allExercises).length > 1
   )
@@ -206,34 +217,38 @@ export default function Dashboard({ onNavigate }) {
     <div className="screen">
       <div className="screen-content">
         {/* Header */}
-        <div className="mb-6">
-          <h1 className="text-2xl font-bold text-white mb-1">Gutes Training, Fabian</h1>
-          <p className="text-slate-400 text-sm">{PROGRAM_LABELS[program]}</p>
+        <div className="mb-5">
+          <h1 className="text-white num">
+            {planReady ? `Woche ${week} · ${dayName(day, activeLog?.program ?? program)}` : '…'}
+          </h1>
+          <p className="text-muted text-sm mt-1">
+            {PROGRAM_LABELS[program]}{lastDateLabel ? ` · Letztes Training ${lastDateLabel}` : ''}
+          </p>
         </div>
 
         {/* Pausen-Deload: Vorschlag nach langer Trainingspause */}
         {showPauseDeloadPrompt && (
-          <div className="card border border-sky-700/50 bg-sky-950/30 mb-4">
+          <div className="card mb-4">
             <div className="flex items-start gap-3">
-              <span className="text-sky-400 flex-shrink-0 mt-0.5"><IconAlert size={20} /></span>
+              <span className="text-sky-300 flex-shrink-0 mt-0.5"><IconAlert size={20} /></span>
               <div className="flex-1">
-                <div className="text-sky-300 font-semibold text-sm mb-1">
+                <div className="text-sky-300 font-medium text-sm mb-1">
                   {daysSince(lastTs)} Tage Pause erkannt
                 </div>
-                <div className="text-xs text-slate-400 mb-3">
+                <div className="text-xs text-muted mb-3">
                   Nach mehr als {PAUSE_DELOAD_DAYS} Tagen ohne Training empfiehlt sich eine Deload-Woche
                   mit −10 % Gewicht. Dein Training Max bleibt gespeichert, danach geht es automatisch
                   wieder bei 100 % weiter.
                 </div>
                 <div className="flex gap-2">
                   <button
-                    className="flex-1 py-2 rounded-xl bg-sky-700 text-white text-sm font-semibold active:scale-95 transition-all"
+                    className="flex-1 h-10 rounded-full bg-white text-black text-sm font-semibold active:scale-[.98] transition-transform"
                     onClick={handleStartPauseDeload}
                   >
                     Deload-Woche starten
                   </button>
                   <button
-                    className="py-2 px-4 rounded-xl bg-surface-3 text-slate-400 text-sm active:scale-95 transition-all"
+                    className="h-10 px-4 rounded-full text-muted text-sm font-medium active:scale-[.98] transition-transform"
                     onClick={handleDeclinePauseDeload}
                   >
                     Nein danke
@@ -246,7 +261,7 @@ export default function Dashboard({ onNavigate }) {
 
         {/* Laufende Deload-Woche (automatisch nach Pause ODER manuell gewählt) */}
         {pauseDeload && (
-          <div className="card border border-sky-700/40 bg-sky-950/20 mb-4 text-xs text-sky-200">
+          <div className="card mb-4 text-xs text-muted">
             {pauseDeload.manual ? 'Wiedereinstiegs-Deload aktiv' : 'Deload-Woche aktiv'} — noch {pauseDeload.remainingSessions} Einheit
             {pauseDeload.remainingSessions === 1 ? '' : 'en'} mit
             {' '}−{Math.round((1 - pauseDeload.factor) * 100)} % Gewicht. Training Max ist eingefroren.
@@ -255,26 +270,26 @@ export default function Dashboard({ onNavigate }) {
 
         {/* Deload-Banner */}
         {!showPauseDeloadPrompt && deloadSuggestions?.length > 0 && (
-          <div className="card border border-amber-700/50 bg-amber-950/30 mb-4">
+          <div className="card mb-4">
             <div className="flex items-start gap-3">
-              <span className="text-amber-400 flex-shrink-0 mt-0.5"><IconAlert size={20} /></span>
+              <span className="text-amber-300 flex-shrink-0 mt-0.5"><IconAlert size={20} /></span>
               <div className="flex-1">
-                <div className="text-amber-300 font-semibold text-sm mb-1">Deload empfohlen</div>
-                <div className="text-xs text-slate-400 mb-3">
-                  <span className="font-medium text-slate-300">
+                <div className="text-amber-300 font-medium text-sm mb-1">Deload empfohlen</div>
+                <div className="text-xs text-muted mb-3">
+                  <span className="font-medium text-muted">
                     {deloadSuggestions.map(s => s.exerciseName).join(', ')}
                   </span>
                   {' '}zeigt 2× hintereinander TM-Absenkung. Ein Deload (−10% TM) kann helfen.
                 </div>
                 <div className="flex gap-2">
                   <button
-                    className="flex-1 py-2 rounded-xl bg-amber-700 text-white text-sm font-semibold active:scale-95 transition-all"
+                    className="flex-1 h-10 rounded-full bg-white text-black text-sm font-semibold active:scale-[.98] transition-transform"
                     onClick={handleConfirmDeload}
                   >
                     Deload durchführen (−10%)
                   </button>
                   <button
-                    className="py-2 px-4 rounded-xl bg-surface-3 text-slate-400 text-sm active:scale-95 transition-all"
+                    className="h-10 px-4 rounded-full text-muted text-sm font-medium active:scale-[.98] transition-transform"
                     onClick={handleIgnoreDeload}
                   >
                     Ignorieren
@@ -287,10 +302,10 @@ export default function Dashboard({ onNavigate }) {
 
         {/* Backup-Hinweis */}
         {showBackupBanner && (
-          <div className="card border border-slate-600/50 bg-surface-2 mb-4">
+          <div className="card mb-4">
             <div className="flex items-center gap-3">
-              <span className="text-slate-400 flex-shrink-0"><IconDownload size={18} /></span>
-              <div className="flex-1 text-xs text-slate-400">
+              <span className="text-muted flex-shrink-0"><IconDownload size={18} /></span>
+              <div className="flex-1 text-xs text-muted">
                 {daysSince(lastBackupAt) === null
                   ? 'Deine Trainingsdaten wurden noch nie gesichert.'
                   : `Letztes Backup vor ${daysSince(lastBackupAt)} Tagen.`}
@@ -298,7 +313,7 @@ export default function Dashboard({ onNavigate }) {
               </div>
               <button
                 onClick={() => exportBackup()}
-                className="px-3 py-2 rounded-xl bg-surface-3 text-slate-200 text-xs font-semibold active:scale-95 transition-all flex-shrink-0"
+                className="h-9 px-4 rounded-full bg-white text-black text-xs font-semibold active:scale-[.98] transition-transform flex-shrink-0"
               >
                 Jetzt sichern
               </button>
@@ -307,148 +322,136 @@ export default function Dashboard({ onNavigate }) {
         )}
 
         {/* Aktuelle Einheit */}
-        <div className="card border border-primary/30 bg-gradient-to-br from-orange-950/40 to-surface-2">
-          <div className="flex justify-between items-start mb-4">
-            <div>
-              <div className="label-sm">Nächste Einheit</div>
-              <div className="text-3xl font-bold text-white">
-                {planReady ? `Woche ${week} — ${dayName(day, activeLog?.program ?? program)}` : '…'}
-              </div>
-            </div>
-            <div className="bg-primary/20 rounded-xl px-3 py-2 text-center">
-              <div className="text-xs text-orange-300">Woche</div>
-              <div className="text-2xl font-bold text-primary">{week ?? '–'}</div>
-            </div>
-          </div>
-
+        <div>
           {!planReady && (
-            <div className="mb-4 text-xs text-slate-500">Plan wird geladen…</div>
+            <div className="mb-4 text-xs text-faint">Plan wird geladen…</div>
           )}
 
           {workoutPreview.length > 0 && (
-            <div className="space-y-2 mb-4">
+            <div className="card !mb-0 !py-1">
+              <div className="flex justify-between items-baseline pt-3 pb-1.5">
+                <h2 className="text-base font-medium text-white">Heute, {workoutPreview.length} Übungen</h2>
+              </div>
               {workoutPreview.map(e => (
-                <div key={e.id} className="flex justify-between items-center
-                                           bg-surface-3 rounded-xl px-3 py-2">
-                  <span className="text-sm text-slate-200 font-medium">{e.name}</span>
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold text-primary">{formatWeight(e.exercise, e.weight)}</span>
-                    <span className="text-xs text-slate-500">
-                      {e.repsPerSet}×{e.setGoal}
-                    </span>
+                <div key={e.id} className="flex justify-between items-center min-h-[52px] border-t border-rule first-of-type:border-t-0">
+                  <div className="min-w-0 pr-3">
+                    <div className="text-sm font-medium text-white truncate">{e.name}</div>
+                    <div className="text-xs text-faint mt-0.5 num">{e.setGoal} Sätze × {e.repsPerSet} Wdh</div>
                   </div>
+                  <span className={`text-base font-medium num whitespace-nowrap ${e.exercise?.type === 'main' ? 'text-primary' : 'text-white'}`}>
+                    {formatWeight(e.exercise, e.weight)}
+                  </span>
                 </div>
               ))}
             </div>
           )}
 
           {activeLog && (
-            <div className="mb-4 text-xs text-orange-300 bg-orange-900/20 border border-orange-700/30 rounded-xl px-3 py-2">
+            <div className="mt-3 text-xs text-muted bg-surface rounded-2xl px-4 py-3">
               Aktive Einheit erkannt. Beim Starten wird diese Einheit fortgesetzt.
             </div>
           )}
 
-          {/* Manueller Wiedereinstiegs-Deload: nur anbieten, solange keine
-              Deload-Phase läuft/vorgeschlagen ist und noch keine Einheit aktiv ist. */}
-          {!activeLog && !pauseDeload && !showPauseDeloadPrompt && (
-            <button
-              className="w-full mb-3 py-2 rounded-xl border border-slate-600 text-slate-300 text-xs font-medium active:scale-95 transition-all"
-              onClick={handleStartManualDeload}
-            >
-              Wiedereinstieg nach Pause? Diese Einheit mit −25 % starten
-            </button>
-          )}
-
-          <button className="btn-primary flex items-center justify-center gap-2"
+          <button className="btn-primary mt-4"
             onClick={handleStartWorkout} disabled={starting || !planReady}>
             {starting
               ? 'Training wird gestartet...'
-              : <>{activeLog ? 'Training fortsetzen' : 'Training starten'} <IconPlay size={13} /></>}
+              : <>{activeLog ? 'Training fortsetzen' : 'Training starten'}</>}
           </button>
 
           {startError && (
-            <div className="mt-3 text-xs text-red-300 bg-red-950/30 border border-red-700/40 rounded-xl px-3 py-2">
+            <div className="mt-3 text-xs text-negative bg-surface rounded-2xl px-4 py-3">
               {startError}
             </div>
           )}
 
-          {/* Übungen anpassen — eingeklappt, Tauschen ist die Ausnahme */}
-          {planReady && !activeLog && swappableSlots.length > 0 && (
-            <>
+          {/* Ghost-Aktionen: Übungen anpassen + Wiedereinstiegs-Deload */}
+          <div className="flex justify-between items-center mt-1">
+            {planReady && !activeLog && swappableSlots.length > 0 ? (
               <button
                 onClick={() => setShowCustomize(p => !p)}
-                className="w-full mt-3 flex items-center justify-center gap-1.5 text-xs text-slate-500 hover:text-slate-300 transition-colors"
+                className="h-11 flex items-center gap-1.5 text-sm font-medium text-white"
               >
-                <IconSwap size={12} /> Übungen anpassen
-                {showCustomize ? <IconChevronUp size={11} /> : <IconChevronDown size={11} />}
+                Übungen anpassen
+                {showCustomize ? <IconChevronUp size={14} /> : <IconChevronDown size={14} />}
               </button>
+            ) : <span />}
+            {!activeLog && !pauseDeload && !showPauseDeloadPrompt && (
+              <button
+                className="h-11 text-sm font-medium text-muted"
+                onClick={handleStartManualDeload}
+              >
+                Nach Pause: −25 %
+              </button>
+            )}
+          </div>
 
-              {showCustomize && (
-                <div className="mt-3 space-y-2">
-                  {swappableSlots.map(slot => {
-                    const candidates = getSwapCandidates(slot, allExercises)
-                    const selected = selections[slot.id] ?? slot.id
-                    return (
-                      <div key={slot.id} className="bg-surface-3 rounded-xl px-3 py-2">
-                        <div className="text-xs text-slate-500 mb-1">{slotGroupLabel(slot)}</div>
-                        <select
-                          value={selected}
-                          onChange={e => handleSelectionChange(slot.id, e.target.value)}
-                          className="w-full bg-surface-2 text-white px-3 py-2 rounded-lg border border-white/10 text-sm outline-none focus:border-primary/50"
-                        >
-                          {candidates.map(option => {
-                            const chosenElsewhere = Object.entries(selections).some(
-                              ([sId, id]) => sId !== slot.id && id === option.id
-                            )
-                            const isCurrent = selected === option.id
-                            const preview = previewValues(option, program, recentLogs, deloadFactor)
-                            return (
-                              <option key={option.id} value={option.id} disabled={chosenElsewhere && !isCurrent}>
-                                {option.name} — {formatWeight(option, preview.weight)} · {preview.repsPerSet}×{preview.setGoal}
-                              </option>
-                            )
-                          })}
-                        </select>
-                      </div>
-                    )
-                  })}
-                </div>
-              )}
-            </>
+          {planReady && !activeLog && swappableSlots.length > 0 && showCustomize && (
+            <div className="mt-2 space-y-2">
+              {swappableSlots.map(slot => {
+                const candidates = getSwapCandidates(slot, allExercises)
+                const selected = selections[slot.id] ?? slot.id
+                return (
+                  <div key={slot.id} className="bg-surface rounded-2xl px-4 py-3">
+                    <div className="text-xs text-faint mb-1">{slotGroupLabel(slot)}</div>
+                    <select
+                      value={selected}
+                      onChange={e => handleSelectionChange(slot.id, e.target.value)}
+                      className="w-full bg-raised text-white px-3 py-2 rounded-xl text-sm outline-none"
+                    >
+                      {candidates.map(option => {
+                        const chosenElsewhere = Object.entries(selections).some(
+                          ([sId, id]) => sId !== slot.id && id === option.id
+                        )
+                        const isCurrent = selected === option.id
+                        const preview = previewValues(option, program, recentLogs, deloadFactor)
+                        return (
+                          <option key={option.id} value={option.id} disabled={chosenElsewhere && !isCurrent}>
+                            {option.name} — {formatWeight(option, preview.weight)} · {preview.repsPerSet}×{preview.setGoal}
+                          </option>
+                        )
+                      })}
+                    </select>
+                  </div>
+                )
+              })}
+            </div>
           )}
         </div>
 
         {/* Letzte Einheiten */}
         {recentLogs && recentLogs.length > 0 && (
-          <div className="mt-4">
-            <h2 className="text-sm font-semibold text-slate-400 uppercase tracking-wider mb-2">
+          <div className="mt-5">
+            <h2 className="text-base font-medium text-white mb-2">
               Letzte Einheiten
             </h2>
-            {recentLogs.slice(0, 3).map(log => (
-              <div key={log.id} className="card flex justify-between items-center">
-                <div>
-                  <div className="text-white font-semibold">
-                    Woche {log.week} — {dayName(log.day, log.program ?? 'sbs')}
+            <div className="card !py-1">
+              {recentLogs.slice(0, 3).map(log => (
+                <div key={log.id} className="flex justify-between items-center min-h-[52px] border-t border-rule first:border-t-0">
+                  <div>
+                    <div className="text-sm font-medium text-white">
+                      Woche {log.week} · {dayName(log.day, log.program ?? 'sbs')}
+                    </div>
+                    <div className="text-xs text-faint num">{log.date}</div>
                   </div>
-                  <div className="text-xs text-slate-500">{log.date}</div>
+                  <div className="text-muted text-sm num">
+                    {log.exercises?.filter(e => e.setsCompleted !== null).length} Übungen
+                  </div>
                 </div>
-                <div className="text-green-400 text-sm font-medium">
-                  {log.exercises?.filter(e => e.setsCompleted !== null).length} Übungen
-                </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         )}
 
         {/* Stats */}
-        <div className="grid grid-cols-2 gap-3 mt-4">
-          <div className="card text-center">
-            <div className="label-sm">Aktuelle Woche</div>
-            <div className="value-lg">{week ?? '–'}</div>
+        <div className="grid grid-cols-2 bg-surface rounded-2xl mt-3">
+          <div className="px-4 py-3">
+            <div className="text-xs text-faint">Aktuelle Woche</div>
+            <div className="text-base font-medium num mt-0.5">{week ?? '–'}</div>
           </div>
-          <div className="card text-center">
-            <div className="label-sm">Einheiten gesamt</div>
-            <div className="value-lg">{recentLogs?.length ?? '–'}</div>
+          <div className="px-4 py-3 border-l border-rule">
+            <div className="text-xs text-faint">Einheiten gesamt</div>
+            <div className="text-base font-medium num mt-0.5">{recentLogs?.length ?? '–'}</div>
           </div>
         </div>
       </div>

@@ -18,9 +18,9 @@ ChartJS.register(LineElement, PointElement, LinearScale, BarElement, CategorySca
 
 const MAIN_LIFTS = [
   { id: 'squat',       label: 'Squat',       color: '#f97316' },
-  { id: 'bench_press', label: 'Bench Press', color: '#ec4899' },
-  { id: 'deadlift',    label: 'Deadlift',    color: '#f59e0b' },
-  { id: 'push_press',  label: 'Push Press',  color: '#10b981' },
+  { id: 'bench_press', label: 'Bench Press', color: '#f97316' },
+  { id: 'deadlift',    label: 'Deadlift',    color: '#f97316' },
+  { id: 'push_press',  label: 'Push Press',  color: '#f97316' },
 ]
 
 const CHART_MODES = [
@@ -90,12 +90,12 @@ export default function Fortschritt() {
           label: `${lift.label} — ${modeLabel}`,
           data: liftLogs.map(l => l.value),
           borderColor: lift.color,
-          backgroundColor: lift.color + '20',
-          fill: true,
-          tension: 0.3,
+          borderWidth: 2,
+          fill: false,
+          tension: 0.25,
           pointBackgroundColor: lift.color,
-          pointRadius: 5,
-          pointHoverRadius: 7,
+          pointRadius: ctx => ctx.dataIndex === liftLogs.length - 1 ? 4 : 0,
+          pointHoverRadius: 5,
         }]
       }
     }, [logs, exercises, selectedLift, chartMode])
@@ -106,23 +106,25 @@ export default function Fortschritt() {
     plugins: {
       legend: { display: false },
       tooltip: {
-        backgroundColor: '#2c2c2c',
-        titleColor: '#e2e8f0',
-        bodyColor: '#94a3b8',
-        borderColor: '#f97316',
-        borderWidth: 1,
+        backgroundColor: '#252321',
+        titleColor: '#ffffff',
+        bodyColor: '#b4b4b4',
+        titleFont: { family: 'Inter', size: 12, weight: 500 },
+        bodyFont: { family: 'Inter', size: 12 },
       }
     },
     scales: {
       x: {
-        grid: { color: '#ffffff10' },
-        ticks: { color: '#64748b', font: { size: 11 } }
+        grid: { display: false },
+        border: { display: false },
+        ticks: { color: '#949494', font: { family: 'Inter', size: 12 } }
       },
       y: {
-        grid: { color: '#ffffff10' },
+        grid: { color: '#2b2b2b' },
+        border: { display: false },
         ticks: {
-          color: '#64748b',
-          font: { size: 11 },
+          color: '#949494',
+          font: { family: 'Inter', size: 12 },
           callback: v => `${v} kg`
         }
       }
@@ -155,12 +157,12 @@ export default function Fortschritt() {
     datasets: [{
       label: 'Körpergewicht (kg)',
       data: weightLog.map(e => e.weightKg),
-      borderColor: '#38bdf8',
-      backgroundColor: '#38bdf820',
-      fill: true,
-      tension: 0.3,
-      pointBackgroundColor: '#38bdf8',
-      pointRadius: 4,
+      borderColor: '#b4b4b4',
+      borderWidth: 2,
+      fill: false,
+      tension: 0.25,
+      pointBackgroundColor: '#b4b4b4',
+      pointRadius: ctx => ctx.dataIndex === weightLog.length - 1 ? 4 : 0,
     }]
   } : null
 
@@ -180,10 +182,9 @@ export default function Fortschritt() {
     datasets: [{
       label: 'Volumen (kg)',
       data: tonnage.map(t => t.tonnage),
-      backgroundColor: '#f9731699',
-      borderColor: '#f97316',
-      borderWidth: 1,
-      borderRadius: 6,
+      backgroundColor: tonnage.map((_, i) => i === tonnage.length - 1 ? '#f97316' : '#8a8784'),
+      borderWidth: 0,
+      borderRadius: 4,
     }]
   } : null
 
@@ -196,7 +197,7 @@ export default function Fortschritt() {
   return (
     <div className="screen">
       <div className="screen-content">
-        <h1 className="text-xl font-bold text-white mb-4">Fortschritt</h1>
+        <h1 className="text-white mb-4">Fortschritt</h1>
 
         {/* Kennzahlen */}
         <div className="grid grid-cols-2 gap-3 mb-3">
@@ -206,7 +207,7 @@ export default function Fortschritt() {
           </div>
           <div className="card text-center mb-0">
             <div className="label-sm">Rekorde</div>
-            <div className="value-lg text-amber-400 flex items-center justify-center gap-1.5">
+            <div className="value-lg flex items-center justify-center gap-1.5">
               <IconStar size={18} /> {totalPRs}
             </div>
           </div>
@@ -222,25 +223,25 @@ export default function Fortschritt() {
               key={lift.id}
               className={`card cursor-pointer transition-all border-2 mb-0
                 ${selectedLift === lift.id
-                  ? 'border-primary shadow-[0_0_12px_rgba(99,102,241,0.3)]'
+                  ? 'border-white'
                   : 'border-transparent'}`}
               onClick={() => setSelectedLift(lift.id)}
             >
               <div className="label-sm">{lift.label}</div>
-              <div className="text-xl font-bold" style={{ color: lift.color }}>
+              <div className="text-xl font-semibold text-primary num">
                 {lift.weight ?? '–'} kg
               </div>
-              <div className="text-xs text-slate-500">TM: {lift.tm ?? '–'} kg</div>
-              <div className="text-xs text-slate-600">1RM~ {lift.e1rm ?? '–'} kg</div>
+              <div className="text-xs text-faint">TM: {lift.tm ?? '–'} kg</div>
+              <div className="text-xs text-faint">1RM~ {lift.e1rm ?? '–'} kg</div>
               {lift.goalPct !== null && (
                 <div className="mt-2">
-                  <div className="h-1.5 bg-surface-3 rounded-full overflow-hidden">
+                  <div className="h-1.5 bg-raised rounded-full overflow-hidden">
                     <div
-                      className={`h-full rounded-full ${lift.goalPct >= 100 ? 'bg-green-500' : 'bg-primary'}`}
+                      className={`h-full rounded-full ${lift.goalPct >= 100 ? 'bg-positive' : 'bg-[#8a8784]'}`}
                       style={{ width: `${lift.goalPct}%` }}
                     />
                   </div>
-                  <div className={`text-[10px] mt-0.5 ${lift.goalPct >= 100 ? 'text-green-400' : 'text-slate-500'}`}>
+                  <div className={`text-xs mt-0.5 ${lift.goalPct >= 100 ? 'text-positive' : 'text-faint'}`}>
                     {lift.goalPct} % von {lift.goal} kg
                   </div>
                 </div>
@@ -251,16 +252,18 @@ export default function Fortschritt() {
 
         {/* Chart */}
         <div className="card">
-          <h2 className="font-semibold text-white mb-3">{chartTitle}</h2>
+          <h2 className="font-medium text-base text-white mb-3">{chartTitle}</h2>
 
           {/* Modus-Toggle */}
-          <div className="flex gap-1 bg-surface-3 rounded-xl p-1 mb-3">
+          <div className="flex gap-5 border-b border-rule mb-3" role="tablist">
             {CHART_MODES.map(({ key, label }) => (
               <button
                 key={key}
+                role="tab"
+                aria-selected={chartMode === key}
                 onClick={() => setChartMode(key)}
-                className={`flex-1 py-1.5 rounded-lg text-xs font-semibold transition-all
-                  ${chartMode === key ? 'bg-primary text-white shadow' : 'text-slate-400'}`}
+                className={`py-2.5 -mb-px text-sm font-medium border-b-2 transition-colors
+                  ${chartMode === key ? 'text-white border-white' : 'text-[#bbbbbb] border-transparent'}`}
               >
                 {label}
               </button>
@@ -271,7 +274,7 @@ export default function Fortschritt() {
             {chartData ? (
               <Line data={chartData} options={chartOptions} />
             ) : (
-              <div className="flex items-center justify-center h-full text-slate-500 text-sm">
+              <div className="flex items-center justify-center h-full text-faint text-sm">
                 {chartMode === 'tm'
                   ? 'Noch keine TM-Daten (erst nach dem ersten abgeschlossenen Workout verfügbar).'
                   : 'Noch keine Daten für diese Übung.'}
@@ -281,7 +284,7 @@ export default function Fortschritt() {
 
           <button
             onClick={() => setHistoryFor(selectedLift)}
-            className="btn-secondary w-full mt-3 py-2.5 text-sm"
+            className="btn-secondary w-full mt-3 h-11 text-sm"
           >
             Übungs-Historie & Notizen
           </button>
@@ -291,8 +294,8 @@ export default function Fortschritt() {
         {tonnageData && (
           <div className="card mt-2">
             <div className="flex justify-between items-baseline mb-3">
-              <h2 className="font-semibold text-white">Volumen pro Woche</h2>
-              <span className="text-xs text-slate-500">Gewicht × Sätze × Wdh.</span>
+              <h2 className="font-medium text-base text-white">Volumen pro Woche</h2>
+              <span className="text-xs text-faint">Gewicht × Sätze × Wdh.</span>
             </div>
             <div className="h-40">
               <Bar data={tonnageData} options={chartOptions} />
@@ -304,19 +307,19 @@ export default function Fortschritt() {
         {weekSets.length > 0 && (
           <div className="card mt-2">
             <div className="flex justify-between items-baseline mb-3">
-              <h2 className="font-semibold text-white">Sätze je Muskelgruppe</h2>
-              <span className="text-xs text-slate-500">Woche {currentWeek}</span>
+              <h2 className="font-medium text-base text-white">Sätze je Muskelgruppe</h2>
+              <span className="text-xs text-faint">Woche {currentWeek}</span>
             </div>
             <div className="space-y-2">
               {weekSets.map(g => (
                 <div key={g.group}>
                   <div className="flex justify-between text-xs mb-0.5">
-                    <span className="text-slate-300">{g.label}</span>
-                    <span className="text-slate-400 font-semibold">{g.sets}</span>
+                    <span className="text-muted">{g.label}</span>
+                    <span className="text-muted font-semibold">{g.sets}</span>
                   </div>
-                  <div className="h-1.5 bg-surface-3 rounded-full overflow-hidden">
+                  <div className="h-1 bg-raised rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-primary rounded-full"
+                      className="h-full bg-[#8a8784] rounded-full"
                       style={{ width: `${maxSets ? (g.sets / maxSets) * 100 : 0}%` }}
                     />
                   </div>
@@ -330,9 +333,9 @@ export default function Fortschritt() {
         {(weightChartData || lastWeight) && (
           <div className="card mt-2">
             <div className="flex justify-between items-baseline mb-3">
-              <h2 className="font-semibold text-white">Körpergewicht</h2>
+              <h2 className="font-medium text-base text-white">Körpergewicht</h2>
               {lastWeight && (
-                <span className="text-sm font-bold text-sky-400">{lastWeight} kg</span>
+                <span className="text-sm font-semibold text-muted">{lastWeight} kg</span>
               )}
             </div>
             {weightChartData ? (
@@ -340,12 +343,12 @@ export default function Fortschritt() {
                 <Line data={weightChartData} options={chartOptions} />
               </div>
             ) : (
-              <div className="text-xs text-slate-500">
+              <div className="text-xs text-faint">
                 Noch zu wenige Einträge für eine Kurve — nach jeder Woche fragt der Abschluss-Screen einmal nach deinem Gewicht.
               </div>
             )}
             {lastWeight && currentWeights.find(l => l.id === selectedLift)?.e1rm && (
-              <div className="mt-3 text-xs text-slate-400 bg-surface-3 rounded-xl px-3 py-2">
+              <div className="mt-3 text-xs text-muted bg-raised rounded-xl px-3 py-2">
                 Relative Kraft ({selectedLiftData?.label}):{' '}
                 <span className="text-white font-semibold">
                   {Math.round((currentWeights.find(l => l.id === selectedLift).e1rm / lastWeight) * 100) / 100}× Körpergewicht
@@ -358,7 +361,7 @@ export default function Fortschritt() {
         {/* RIR Übersicht */}
         {logs && logs.length > 0 && exercises && (
           <div className="card mt-2">
-            <h2 className="font-semibold text-white mb-3">RIR-Übersicht (letzte 5 Einheiten)</h2>
+            <h2 className="font-medium text-base text-white mb-3">RIR-Übersicht (letzte 5 Einheiten)</h2>
             <div className="space-y-2">
               {logs.slice(-5).reverse().map(log => {
                 const ex = log.exercises.find(e => e.exerciseId === selectedLift)
@@ -368,18 +371,18 @@ export default function Fortschritt() {
                   : null
                 return (
                   <div key={log.id} className="flex justify-between items-center
-                                                bg-surface-3 rounded-xl px-3 py-2">
-                    <span className="text-sm text-slate-300">
+                                                bg-raised rounded-xl px-3 py-2">
+                    <span className="text-sm text-muted">
                       W{log.week} {dayName(log.day, log.program ?? 'sbs')} — {log.date}
                     </span>
                     <div className="flex items-center gap-3 text-sm">
-                      <span className="text-slate-400">
+                      <span className="text-muted">
                         {ex.setsCompleted ?? '–'}/{ex.setGoal} Sätze
                       </span>
                       <span className={
-                        rirDiff === null ? 'text-slate-500' :
-                        rirDiff < 0 ? 'text-red-400' :
-                        rirDiff === 0 ? 'text-green-400' : 'text-yellow-400'
+                        rirDiff === null ? 'text-faint' :
+                        rirDiff < 0 ? 'text-negative' :
+                        rirDiff === 0 ? 'text-positive' : 'text-amber-300'
                       }>
                         RIR {ex.rirOnLastSet ?? '–'}
                       </span>

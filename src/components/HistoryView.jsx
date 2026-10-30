@@ -14,7 +14,7 @@ const DAY_BADGE = {
   sbs: { 1: 'A', 2: 'B', 3: 'C' },
   ppl: { 1: 'Pu', 2: 'Pl', 3: 'L' }
 }
-const DAY_COLORS  = { 1: '#f97316', 2: '#14b8a6', 3: '#f59e0b' }
+const DAY_COLORS  = { 1: '#e8e6e3', 2: '#a8a5a0', 3: '#7a7773' }
 const WEEKDAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
 const MONTH_NAMES = [
   'Januar', 'Februar', 'März', 'April', 'Mai', 'Juni',
@@ -36,40 +36,40 @@ function formatDuration(ms) {
 }
 
 function RIRDot({ value, target }) {
-  if (value === null || value === undefined) return <span className="text-slate-600">–</span>
+  if (value === null || value === undefined) return <span className="text-faint">–</span>
   const diff = value - target
-  const color = diff < 0 ? 'text-red-400' : diff === 0 ? 'text-green-400' : 'text-yellow-400'
-  return <span className={`font-bold ${color}`}>{value}</span>
+  const color = diff < 0 ? 'text-negative' : diff === 0 ? 'text-positive' : 'text-amber-300'
+  return <span className={`font-semibold ${color}`}>{value}</span>
 }
 
 function LogDetailBody({ log, exercises }) {
   return (
-    <div className="mt-3 space-y-2 border-t border-white/10 pt-3">
+    <div className="mt-3 space-y-2 border-t border-rule pt-3">
       {log.exercises.map(el => {
         const ex = exercises[el.exerciseId]
         if (!ex) return null
         return (
           <div key={el.exerciseId}
-               className="flex justify-between items-center bg-surface-3 rounded-xl px-3 py-2">
+               className="flex justify-between items-center bg-raised rounded-xl px-3 py-2">
             <div>
               <div className="text-sm text-white font-medium">{ex.name}</div>
-              <div className="text-xs text-slate-500">
+              <div className="text-xs text-faint">
                 {formatWeight(ex, el.weight)} × {el.repsPerSet} Wdh.
               </div>
             </div>
             <div className="text-right">
               <div className="text-sm">
                 <span className={
-                  el.setsCompleted === el.setGoal ? 'text-green-400' :
-                  el.setsCompleted < el.setGoal ? 'text-red-400' : 'text-white'
+                  el.setsCompleted === el.setGoal ? 'text-positive' :
+                  el.setsCompleted < el.setGoal ? 'text-negative' : 'text-white'
                 }>
                   {el.setsCompleted ?? '–'}
                 </span>
-                <span className="text-slate-500">/{el.setGoal} Sätze</span>
+                <span className="text-faint">/{el.setGoal} Sätze</span>
               </div>
               <div className="text-xs">
                 RIR: <RIRDot value={el.rirOnLastSet} target={el.lastSetRIRTarget} />
-                <span className="text-slate-600">/{el.lastSetRIRTarget}</span>
+                <span className="text-faint">/{el.lastSetRIRTarget}</span>
               </div>
             </div>
           </div>
@@ -81,13 +81,13 @@ function LogDetailBody({ log, exercises }) {
 
 function DeleteConfirm({ onConfirm, onCancel }) {
   return (
-    <div className="mt-3 border-t border-red-900/40 pt-3 flex items-center justify-between gap-2">
-      <span className="text-sm text-red-400">Einheit wirklich löschen?</span>
+    <div className="mt-3 border-t pt-3 flex items-center justify-between gap-2">
+      <span className="text-sm text-negative">Einheit wirklich löschen?</span>
       <div className="flex gap-2">
-        <button onClick={onCancel} className="px-3 py-1.5 rounded-lg bg-surface-3 text-slate-300 text-sm">
+        <button onClick={onCancel} className="px-3 py-1.5 rounded-lg bg-raised text-muted text-sm">
           Abbrechen
         </button>
-        <button onClick={onConfirm} className="px-3 py-1.5 rounded-lg bg-red-700 text-white text-sm font-semibold">
+        <button onClick={onConfirm} className="px-3 py-1.5 rounded-lg bg-negative text-black text-sm font-semibold">
           Löschen
         </button>
       </div>
@@ -152,17 +152,17 @@ export default function HistoryView() {
     <div className="card">
       <div className="flex justify-between items-center mb-3">
         <h2 className="font-semibold text-white">Trainingshistorie</h2>
-        <div className="flex gap-1 bg-surface-3 rounded-xl p-1">
+        <div className="flex gap-1 bg-raised rounded-xl p-1">
           <button
             onClick={() => setMode('calendar')}
-            className={`px-2.5 py-1 rounded-lg transition-all ${mode === 'calendar' ? 'bg-primary text-white' : 'text-slate-400'}`}
+            className={`px-2.5 py-1 rounded-lg transition-all ${mode === 'calendar' ? 'bg-white text-black' : 'text-muted'}`}
             title="Kalender"
           >
             <IconCalendar size={14} />
           </button>
           <button
             onClick={() => setMode('list')}
-            className={`px-2.5 py-1 rounded-lg transition-all ${mode === 'list' ? 'bg-primary text-white' : 'text-slate-400'}`}
+            className={`px-2.5 py-1 rounded-lg transition-all ${mode === 'list' ? 'bg-white text-black' : 'text-muted'}`}
             title="Liste"
           >
             <IconList size={14} />
@@ -180,7 +180,7 @@ export default function HistoryView() {
       {showBackdate && <LogNachtragen onClose={() => setShowBackdate(false)} />}
 
       {(!logs || logs.length === 0) && (
-        <div className="text-center text-slate-500 py-8 text-sm">
+        <div className="text-center text-faint py-8 text-sm">
           Noch keine abgeschlossenen Einheiten.
         </div>
       )}
@@ -189,18 +189,18 @@ export default function HistoryView() {
         <>
           {/* Monatsnavigation */}
           <div className="flex justify-between items-center mb-2">
-            <button onClick={() => shiftMonth(-1)} className="p-2 text-slate-400 active:scale-90 transition-all">
+            <button onClick={() => shiftMonth(-1)} className="p-2 text-muted active:scale-90 transition-all">
               <IconChevronLeft size={16} />
             </button>
             <span className="text-sm font-semibold text-white">
               {MONTH_NAMES[cursor.m]} {cursor.y}
             </span>
-            <button onClick={() => shiftMonth(1)} className="p-2 text-slate-400 active:scale-90 transition-all">
+            <button onClick={() => shiftMonth(1)} className="p-2 text-muted active:scale-90 transition-all">
               <IconChevronRight size={16} />
             </button>
           </div>
 
-          <div className="grid grid-cols-7 gap-1 text-center text-xs text-slate-600 mb-1">
+          <div className="grid grid-cols-7 gap-1 text-center text-xs text-faint mb-1">
             {WEEKDAYS.map(d => <span key={d}>{d}</span>)}
           </div>
 
@@ -213,21 +213,21 @@ export default function HistoryView() {
               const hasLogs = dayLogs.length > 0
               const isToday = key === todayKey
               const isSelected = key === selectedDate
-              const color = hasLogs ? DAY_COLORS[dayLogs[0].day] ?? '#f97316' : null
+              const color = hasLogs ? DAY_COLORS[dayLogs[0].day] ?? '#a8a5a0' : null
               return (
                 <button
                   key={key}
                   onClick={() => hasLogs && setSelectedDate(isSelected ? null : key)}
                   disabled={!hasLogs}
                   className={`h-10 rounded-lg flex flex-col items-center justify-center text-xs transition-all
-                    ${isSelected ? 'ring-2 ring-primary' : isToday ? 'ring-1 ring-slate-600' : ''}
-                    ${hasLogs ? 'text-white font-semibold active:scale-95' : 'text-slate-600'}`}
+                    ${isSelected ? 'ring-2 ring-white' : isToday ? 'ring-1 ring-control' : ''}
+                    ${hasLogs ? 'text-white font-semibold active:scale-95' : 'text-faint'}`}
                   style={hasLogs ? { backgroundColor: color + '30' } : undefined}
                 >
                   <span>{d}</span>
                   {hasLogs && (
                     <span
-                      className="min-w-[1rem] h-4 px-1 rounded-full text-[10px] leading-4 font-bold text-white mt-0.5"
+                      className="min-w-[1rem] h-4 px-1 rounded-full text-xs leading-4 font-semibold text-black mt-0.5"
                       style={{ backgroundColor: color }}
                     >
                       {DAY_BADGE[dayLogs[0].program ?? 'sbs']?.[dayLogs[0].day] ?? '•'}
@@ -239,7 +239,7 @@ export default function HistoryView() {
           </div>
 
           {!selectedDate && (
-            <div className="text-center text-xs text-slate-600 mt-3">
+            <div className="text-center text-xs text-faint mt-3">
               Trainingstag antippen für Details
             </div>
           )}
@@ -247,13 +247,13 @@ export default function HistoryView() {
           {/* Detail zum gewählten Tag */}
           {selectedLogs.map(log => (
             <div key={log.id}
-                 className={`mt-3 bg-surface-3 rounded-xl p-3 ${confirmDelete === log.id ? 'border border-red-900/50' : ''}`}>
+                 className={`mt-3 bg-raised rounded-xl p-3 ${confirmDelete === log.id ? 'border' : ''}`}>
               <div className="flex items-center justify-between">
                 <div>
                   <div className="font-semibold text-white text-sm">
                     {dayName(log.day, log.program ?? 'sbs')} — Woche {log.week}
                   </div>
-                  <div className="text-xs text-slate-500 flex items-center gap-1.5">
+                  <div className="text-xs text-faint flex items-center gap-1.5">
                     {log.date}
                     {formatDuration(log.endedAt - log.startedAt - (log.totalPausedMs ?? 0)) && (
                       <span className="flex items-center gap-1">
@@ -265,7 +265,7 @@ export default function HistoryView() {
                 <button
                   onClick={() => setConfirmDelete(confirmDelete === log.id ? null : log.id)}
                   className={`p-2 rounded-xl transition-all
-                    ${confirmDelete === log.id ? 'bg-red-900/40 text-red-400' : 'text-slate-600 hover:text-red-400 active:scale-90'}`}
+                    ${confirmDelete === log.id ? 'bg-raised text-negative' : 'text-faint hover:text-negative active:scale-90'}`}
                   title="Einheit löschen"
                 >
                   <IconTrash size={15} />
@@ -284,8 +284,8 @@ export default function HistoryView() {
         <div>
           {logs.map(log => (
             <div key={log.id}
-                 className={`bg-surface-3 rounded-xl p-3 mb-2 transition-all
-                   ${confirmDelete === log.id ? 'border border-red-900/50' : ''}`}>
+                 className={`bg-raised rounded-xl p-3 mb-2 transition-all
+                   ${confirmDelete === log.id ? 'border' : ''}`}>
               <div className="flex items-center gap-2">
                 <button
                   className="flex-1 flex justify-between items-center"
@@ -298,24 +298,24 @@ export default function HistoryView() {
                     <div className="font-semibold text-white text-sm">
                       Woche {log.week} — {dayName(log.day, log.program ?? 'sbs')}
                     </div>
-                    <div className="text-xs text-slate-500">{log.date}</div>
+                    <div className="text-xs text-faint">{log.date}</div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="text-xs text-slate-400">
+                    <span className="text-xs text-muted">
                       {log.exercises?.length} Übungen
                     </span>
                     {formatDuration(log.endedAt - log.startedAt - (log.totalPausedMs ?? 0)) && (
-                      <span className="text-xs text-slate-500 font-mono flex items-center gap-1">
+                      <span className="text-xs text-faint num flex items-center gap-1">
                         <IconClock size={10} /> {formatDuration(log.endedAt - log.startedAt - (log.totalPausedMs ?? 0))}
                       </span>
                     )}
-                    {expandedLog === log.id ? <IconChevronUp size={13} className="text-slate-500" /> : <IconChevronDown size={13} className="text-slate-500" />}
+                    {expandedLog === log.id ? <IconChevronUp size={13} className="text-faint" /> : <IconChevronDown size={13} className="text-faint" />}
                   </div>
                 </button>
                 <button
                   onClick={() => setConfirmDelete(confirmDelete === log.id ? null : log.id)}
                   className={`ml-1 p-2 rounded-xl transition-all
-                    ${confirmDelete === log.id ? 'bg-red-900/40 text-red-400' : 'text-slate-600 hover:text-red-400 active:scale-90'}`}
+                    ${confirmDelete === log.id ? 'bg-raised text-negative' : 'text-faint hover:text-negative active:scale-90'}`}
                   title="Einheit löschen"
                 >
                   <IconTrash size={15} />

@@ -47,7 +47,7 @@ export default function WorkoutSummary({ logId, onDone }) {
   if (!log || !allLogs || !exercises) {
     return (
       <div className="screen items-center justify-center">
-        <div className="text-slate-500">Speichere...</div>
+        <div className="text-faint">Speichere...</div>
       </div>
     )
   }
@@ -108,27 +108,27 @@ export default function WorkoutSummary({ logId, onDone }) {
     <div className="screen">
       <div className="screen-content">
         <div className="text-center pt-6 pb-4">
-          <div className="w-14 h-14 rounded-full bg-primary/20 mx-auto flex items-center justify-center text-primary">
+          <div className="w-14 h-14 rounded-full bg-primary mx-auto flex items-center justify-center text-black">
             <IconTrophy size={28} />
           </div>
-          <h2 className="text-2xl font-bold text-white mt-3">Stark, Fabian.</h2>
-          <p className="text-sm text-slate-400">
+          <h2 className="text-2xl font-semibold text-white mt-3">Stark, Fabian.</h2>
+          <p className="text-sm text-muted">
             Einheit abgeschlossen{duration ? ` · ${duration}` : ''}
           </p>
           {calories !== null && (
-            <div className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-orange-300 bg-orange-900/25 px-3 py-1.5 rounded-full">
+            <div className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-muted bg-raised px-3 py-1.5 rounded-full">
               <IconFlame size={14} /> ~{calories} kcal verbrannt
             </div>
           )}
           {calories === null && durationMs && (
-            <p className="mt-2 text-xs text-slate-600">
+            <p className="mt-2 text-xs text-faint">
               Für eine Kalorienschätzung Körperdaten in den Einstellungen ergänzen.
             </p>
           )}
         </div>
 
         {log.deload && (
-          <div className="card border border-sky-700/40 bg-sky-950/20 text-xs text-sky-200">
+          <div className="card bg-raised text-xs text-muted">
             Deload-Einheit — Gewichte um 10 % reduziert, Training Max bleibt unverändert (±0 %).
           </div>
         )}
@@ -140,23 +140,23 @@ export default function WorkoutSummary({ logId, onDone }) {
           const pr = prs[exLog.exerciseId]
           return (
             <div key={exLog.exerciseId}
-                 className={`card flex justify-between items-center ${pr ? 'border border-amber-600/40' : ''}`}>
+                 className={`card flex justify-between items-center ${pr ? 'border' : ''}`}>
               <div>
                 <div className="text-sm text-white font-semibold">{ex.name}</div>
-                <div className="text-xs text-slate-500">
+                <div className="text-xs text-faint">
                   {tmLine(ex, exLog)}
                   {pr ? ` · e1RM ${pr} kg` : ''}
                 </div>
               </div>
               <div className="flex items-center gap-2">
                 {pr && (
-                  <span className="flex items-center gap-1 text-xs font-semibold text-amber-400 bg-amber-900/30 px-2 py-1 rounded-full">
+                  <span className="flex items-center gap-1 text-xs font-semibold text-amber-300 bg-raised px-2 py-1 rounded-full">
                     <IconStar size={11} /> Rekord
                   </span>
                 )}
                 {pct !== null && (
                   <span className={`text-sm font-semibold ${
-                    pct > 0 ? 'text-green-400' : pct < 0 ? 'text-orange-400' : 'text-slate-400'
+                    pct > 0 ? 'text-positive' : pct < 0 ? 'text-muted' : 'text-muted'
                   }`}>
                     {pct > 0 ? '+' : ''}{pct} %
                   </span>
@@ -167,14 +167,14 @@ export default function WorkoutSummary({ logId, onDone }) {
         })}
 
         {skippedCount > 0 && (
-          <div className="text-center text-xs text-slate-600 mb-2">
+          <div className="text-center text-xs text-faint mb-2">
             {skippedCount} Übung{skippedCount > 1 ? 'en' : ''} ohne Wertung übersprungen
           </div>
         )}
 
         {gain !== null && gain > 0 && (
-          <div className="card bg-orange-900/20 border border-primary/30 text-center">
-            <span className="text-sm text-orange-200 inline-flex items-center gap-2">
+          <div className="card bg-raised border border-primary/30 text-center">
+            <span className="text-sm text-muted inline-flex items-center gap-2">
               <IconTrendUp size={16} /> {gain} % stärker seit deiner ersten Einheit
             </span>
           </div>
@@ -185,17 +185,17 @@ export default function WorkoutSummary({ logId, onDone }) {
           <div key={g.id} className="card">
             <div className="flex justify-between items-baseline mb-1.5">
               <span className="text-sm text-white font-semibold">{g.name} — Ziel {g.goal} kg</span>
-              <span className={`text-sm font-semibold ${g.pct >= 100 ? 'text-green-400' : 'text-orange-300'}`}>
+              <span className={`text-sm font-semibold ${g.pct >= 100 ? 'text-positive' : 'text-muted'}`}>
                 {g.pct} %
               </span>
             </div>
-            <div className="h-2 bg-surface-3 rounded-full overflow-hidden">
+            <div className="h-2 bg-raised rounded-full overflow-hidden">
               <div
-                className={`h-full rounded-full transition-all ${g.pct >= 100 ? 'bg-green-500' : 'bg-primary'}`}
+                className={`h-full rounded-full transition-all ${g.pct >= 100 ? "bg-positive" : "bg-[#8a8784]"}`}
                 style={{ width: `${g.pct}%` }}
               />
             </div>
-            <div className="text-xs text-slate-500 mt-1.5">
+            <div className="text-xs text-faint mt-1.5">
               {g.pct >= 100
                 ? 'Ziel erreicht — Zeit für ein neues!'
                 : `e1RM ${g.current} kg${g.weeksLeft && g.weeksLeft <= 52 ? ` · bei aktuellem Tempo ≈ noch ${g.weeksLeft} Woche${g.weeksLeft > 1 ? 'n' : ''}` : ''}`}
@@ -205,30 +205,30 @@ export default function WorkoutSummary({ logId, onDone }) {
 
         {/* Wöchentlicher Gewichts-Check */}
         {askWeight && (
-          <div className="card border border-white/10">
+          <div className="card border border-rule">
             <div className="text-sm text-white font-semibold mb-1">Wöchentlicher Check</div>
-            <div className="text-xs text-slate-500 mb-3">Aktuelles Körpergewicht? Fließt in Kalorien und relative Kraft ein.</div>
+            <div className="text-xs text-faint mb-3">Aktuelles Körpergewicht? Fließt in Kalorien und relative Kraft ein.</div>
             <div className="flex gap-2 items-center">
               <input
                 type="number"
                 value={weightInput}
                 onChange={e => setWeightInput(e.target.value)}
                 placeholder={bodyData?.weightKg ? String(bodyData.weightKg) : 'kg'}
-                className="flex-1 bg-surface-3 text-white text-center px-3 py-2 rounded-xl
-                           border border-white/10 outline-none focus:border-primary/50"
+                className="flex-1 bg-raised text-white text-center px-3 py-2 rounded-xl
+                           border border-rule outline-none focus:border-white/40"
                 step="0.1"
                 min="0"
               />
-              <span className="text-slate-500 text-sm">kg</span>
+              <span className="text-faint text-sm">kg</span>
               <button
                 onClick={saveWeight}
-                className="px-4 py-2 rounded-xl bg-primary text-white text-sm font-semibold active:scale-95 transition-all flex items-center gap-1.5"
+                className="px-4 py-2 rounded-xl bg-white text-black text-sm font-semibold active:scale-95 transition-all flex items-center gap-1.5"
               >
                 <IconCheck size={13} /> Speichern
               </button>
               <button
                 onClick={() => setWeightDone(true)}
-                className="px-3 py-2 rounded-xl bg-surface-3 text-slate-400 text-sm active:scale-95 transition-all"
+                className="px-3 py-2 rounded-xl bg-raised text-muted text-sm active:scale-95 transition-all"
               >
                 Später
               </button>

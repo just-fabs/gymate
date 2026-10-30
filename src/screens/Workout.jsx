@@ -74,7 +74,7 @@ function MenuItem({ icon, label, danger, onClick }) {
     <button
       onClick={onClick}
       className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 text-sm text-left transition-colors
-        ${danger ? 'text-red-400 hover:bg-red-900/20' : 'text-slate-200 hover:bg-surface-3'}`}
+        ${danger ? 'text-negative hover:bg-raised' : 'text-muted hover:bg-raised'}`}
     >
       {icon}{label}
     </button>
@@ -540,9 +540,9 @@ export default function Workout({ onNavigate }) {
     return (
       <div className="screen items-center justify-center">
         <div className="text-center px-8">
-          <div className="text-slate-400 mb-4 flex justify-center"><IconSkip size={48} /></div>
-          <h2 className="text-2xl font-bold text-white mb-2">Training übersprungen</h2>
-          <p className="text-slate-400">Weiter zum nächsten Tag.</p>
+          <div className="text-muted mb-4 flex justify-center"><IconSkip size={48} /></div>
+          <h2 className="text-2xl font-semibold text-white mb-2">Training übersprungen</h2>
+          <p className="text-muted">Weiter zum nächsten Tag.</p>
         </div>
       </div>
     )
@@ -551,9 +551,9 @@ export default function Workout({ onNavigate }) {
     return (
       <div className="screen items-center justify-center">
         <div className="text-center px-8">
-          <div className="text-red-400 mb-4 flex justify-center"><IconStop size={48} /></div>
-          <h2 className="text-2xl font-bold text-white mb-2">Training beendet</h2>
-          <p className="text-slate-400">Die aktive Einheit wurde verworfen.</p>
+          <div className="text-negative mb-4 flex justify-center"><IconStop size={48} /></div>
+          <h2 className="text-2xl font-semibold text-white mb-2">Training beendet</h2>
+          <p className="text-muted">Die aktive Einheit wurde verworfen.</p>
         </div>
       </div>
     )
@@ -562,9 +562,9 @@ export default function Workout({ onNavigate }) {
     return (
       <div className="screen items-center justify-center">
         <div className="text-center px-8">
-          <div className="text-orange-300 mb-4 flex justify-center"><IconPause size={48} /></div>
-          <h2 className="text-2xl font-bold text-white mb-2">Training pausiert</h2>
-          <p className="text-slate-400">Du kannst die Einheit später fortsetzen.</p>
+          <div className="text-muted mb-4 flex justify-center"><IconPause size={48} /></div>
+          <h2 className="text-2xl font-semibold text-white mb-2">Training pausiert</h2>
+          <p className="text-muted">Du kannst die Einheit später fortsetzen.</p>
         </div>
       </div>
     )
@@ -573,9 +573,9 @@ export default function Workout({ onNavigate }) {
     return (
       <div className="screen items-center justify-center">
         <div className="text-center px-8">
-          <div className="text-slate-400 mb-3 flex justify-center"><IconInfo size={40} /></div>
-          <h2 className="text-xl font-bold text-white mb-2">Kein aktives Training</h2>
-          <p className="text-slate-400">Du wirst zum Dashboard weitergeleitet.</p>
+          <div className="text-muted mb-3 flex justify-center"><IconInfo size={40} /></div>
+          <h2 className="text-xl font-semibold text-white mb-2">Kein aktives Training</h2>
+          <p className="text-muted">Du wirst zum Dashboard weitergeleitet.</p>
         </div>
       </div>
     )
@@ -585,23 +585,23 @@ export default function Workout({ onNavigate }) {
     <div className="screen">
       <div className="px-4 pt-4 pb-2 flex justify-between items-start">
         <div>
-          <h1 className="text-xl font-bold text-white">Woche {week} — {dayName(day, log?.program)}</h1>
-          <p className="text-xs text-slate-500">{filledCount}/{totalCount} Übungen eingetragen</p>
+          <h1 className="text-white num">Woche {week} · {dayName(day, log?.program)}</h1>
+          <p className="text-sm text-muted mt-0.5 num">{filledCount} von {totalCount} Übungen eingetragen</p>
           {log?.deload && (
-            <p className="text-xs text-sky-300">Deload-Woche · −10 % Gewicht · TM eingefroren</p>
+            <p className="text-xs text-muted">Deload-Woche · −10 % Gewicht · TM eingefroren</p>
           )}
           {prevDuration !== null && (
-            <p className="text-xs text-slate-600">Letzte Zeit: {formatElapsed(prevDuration)}</p>
+            <p className="text-xs text-faint">Letzte Zeit: {formatElapsed(prevDuration)}</p>
           )}
         </div>
         <div className="flex items-center gap-2">
           {elapsedSecs > 0 && (
-            <span className="text-sm font-mono text-primary">{formatElapsed(elapsedSecs)}</span>
+            <span className="text-sm font-medium text-muted num">{formatElapsed(elapsedSecs)}</span>
           )}
           <div className="relative">
             <button
               onClick={() => setShowMenu(m => !m)}
-              className="p-2 rounded-xl bg-surface-3 text-slate-300 active:scale-95 transition-all"
+              className="w-10 h-10 flex items-center justify-center rounded-full bg-raised text-muted active:scale-95 transition-all"
               title="Menü"
             >
               <IconDots size={16} />
@@ -609,7 +609,7 @@ export default function Workout({ onNavigate }) {
             {showMenu && (
               <>
                 <div className="fixed inset-0 z-40" onClick={() => setShowMenu(false)} />
-                <div className="absolute right-0 top-11 z-50 w-56 bg-surface-2 border border-white/10 rounded-xl shadow-xl overflow-hidden">
+                <div className="absolute right-0 top-11 z-50 w-56 bg-surface-2 border border-rule rounded-xl overflow-hidden">
                   <MenuItem
                     icon={isWorkoutPaused ? <IconPlay size={14} /> : <IconPause size={14} />}
                     label={isWorkoutPaused ? 'Fortsetzen' : 'Pausieren'}
@@ -646,12 +646,12 @@ export default function Workout({ onNavigate }) {
       </div>
 
       {isWorkoutPaused && (
-        <div className="mx-4 mb-2 px-3 py-2 rounded-xl bg-orange-900/30 border border-orange-700/30 flex items-center justify-between">
-          <span className="text-xs text-orange-200">Workout pausiert</span>
+        <div className="mx-4 mb-2 px-3 py-2 rounded-2xl bg-surface flex items-center justify-between">
+          <span className="text-xs text-muted">Workout pausiert</span>
           <button
             onClick={handleResumeWorkout}
             disabled={completing}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-green-700 text-white text-xs font-semibold active:scale-95 transition-all"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white text-black text-xs font-semibold active:scale-95 transition-all"
           >
             <IconPlay size={11} /> Fortsetzen
           </button>
@@ -659,14 +659,14 @@ export default function Workout({ onNavigate }) {
       )}
 
       {showForceConfirm && (
-        <div className="mx-4 mb-2 card border border-amber-800/50">
+        <div className="mx-4 mb-2 card">
           <p className="text-sm text-amber-300 mb-3">
             Einheit als erledigt markieren? Nicht ausgefüllte Übungen werden für die Autoregulation übersprungen.
           </p>
           <div className="flex gap-2">
-            <button className="flex-1 py-2 rounded-xl bg-surface-3 text-slate-300 text-sm"
+            <button className="flex-1 h-10 rounded-full border border-control text-white text-sm font-medium"
               onClick={() => setShowForceConfirm(false)}>Abbrechen</button>
-            <button className="flex-1 py-2 rounded-xl bg-amber-700 text-white text-sm font-semibold"
+            <button className="flex-1 h-10 rounded-full bg-white text-black text-sm font-semibold"
               onClick={handleForceComplete} disabled={completing}>
               {completing ? '...' : 'Abhaken'}
             </button>
@@ -675,28 +675,28 @@ export default function Workout({ onNavigate }) {
       )}
 
       {showSkipConfirm && (
-        <div className="mx-4 mb-2 card border border-red-900/50">
-          <p className="text-sm text-slate-300 mb-3">
+        <div className="mx-4 mb-2 card">
+          <p className="text-sm text-muted mb-3">
             Tag überspringen? Woche/Tag rückt vor – ohne TM-Anpassung.
           </p>
           <div className="flex gap-2">
-            <button className="flex-1 py-2 rounded-xl bg-surface-3 text-slate-300 text-sm"
+            <button className="flex-1 h-10 rounded-full border border-control text-white text-sm font-medium"
               onClick={() => setShowSkipConfirm(false)}>Abbrechen</button>
-            <button className="flex-1 py-2 rounded-xl bg-red-800 text-white text-sm font-semibold"
+            <button className="flex-1 h-10 rounded-full bg-negative text-black text-sm font-semibold"
               onClick={handleSkip}>Überspringen</button>
           </div>
         </div>
       )}
 
       {showAbortConfirm && (
-        <div className="mx-4 mb-2 card border border-red-900/50">
-          <p className="text-sm text-slate-300 mb-3">
+        <div className="mx-4 mb-2 card">
+          <p className="text-sm text-muted mb-3">
             Training endgültig verwerfen? Alle Eingaben dieser Einheit gehen verloren.
           </p>
           <div className="flex gap-2">
-            <button className="flex-1 py-2 rounded-xl bg-surface-3 text-slate-300 text-sm"
+            <button className="flex-1 h-10 rounded-full border border-control text-white text-sm font-medium"
               onClick={() => setShowAbortConfirm(false)}>Abbrechen</button>
-            <button className="flex-1 py-2 rounded-xl bg-red-800 text-white text-sm font-semibold"
+            <button className="flex-1 h-10 rounded-full bg-negative text-black text-sm font-semibold"
               onClick={handleAbortWorkout} disabled={completing}>
               {completing ? '...' : 'Verwerfen'}
             </button>
@@ -706,9 +706,10 @@ export default function Workout({ onNavigate }) {
 
       {log && (
         <div className="px-4 mb-2">
-          <div className="h-1 bg-surface-3 rounded-full overflow-hidden">
-            <div className="h-full bg-primary rounded-full transition-all duration-500"
-              style={{ width: `${totalCount ? (filledCount / totalCount * 100) : 0}%` }} />
+          <div className="flex gap-1" aria-hidden="true">
+            {Array.from({ length: totalCount }).map((_, i) => (
+              <i key={i} className={`flex-1 h-1 rounded-sm ${i < filledCount ? 'bg-white' : 'bg-raised'}`} />
+            ))}
           </div>
         </div>
       )}
@@ -761,7 +762,7 @@ export default function Workout({ onNavigate }) {
             ))}
 
             {allDone && (
-              <button className="btn-primary bg-green-600 hover:bg-green-700 mt-2 mb-4"
+              <button className="btn-primary mt-2 mb-4"
                 onClick={handleComplete} disabled={completing}>
                 {completing ? 'Wird gespeichert...' : 'Einheit abschließen'}
               </button>
@@ -769,7 +770,7 @@ export default function Workout({ onNavigate }) {
           </>
         ) : (
           <div className="flex items-center justify-center h-40">
-            <div className="text-slate-500">Lade Training...</div>
+            <div className="text-faint">Lade Training...</div>
           </div>
         )}
       </div>

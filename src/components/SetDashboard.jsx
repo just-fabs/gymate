@@ -29,10 +29,10 @@ export default function SetDashboard({
 
   if (isMinimized) {
     return (
-      <div className="bg-surface-2 border-b border-white/10">
+      <div className="bg-ground border-b border-rule">
         <button
           onClick={onToggle}
-          className="w-full flex items-center justify-between px-4 py-1.5 text-slate-500 hover:text-slate-300 transition-colors"
+          className="w-full flex items-center justify-between px-4 py-1.5 text-faint hover:text-muted transition-colors"
         >
           <span className="text-xs">
             {currentSet ? `${currentSet.exerciseName} · ${currentSet.setLabel}` : 'Satzführung'}
@@ -52,27 +52,29 @@ export default function SetDashboard({
   const showDumbbell = dumbbell && currentSet?.type !== 'accessory'
 
   return (
-    <div className="bg-surface-2 border-b border-white/10 shadow-md">
+    <div className="bg-ground border-b border-rule">
       <div className="px-4 py-2.5">
         <div className="flex items-start justify-between">
           <div className="flex-1 min-w-0 mr-2">
             {currentSet ? (
               <>
-                <div className="text-xs text-slate-400 truncate leading-tight">{currentSet.exerciseName}</div>
-                <div className="text-base font-bold text-white leading-snug">
-                  {currentSet.setLabel} · {formatWeight(currentSet, currentSet.weight)}
-                  {currentSet.reps ? ` × ${currentSet.reps} Wdh.` : ' – freie Wdh.'}
+                <div className="text-base font-medium text-white truncate leading-tight">{currentSet.exerciseName}</div>
+                <div className="text-sm text-muted num mt-0.5">
+                  {currentSet.setLabel}{currentSet.reps ? ` · ${currentSet.reps} Wdh.` : ' · freie Wdh.'}
+                </div>
+                <div className="text-[40px] leading-[44px] font-semibold text-primary num mt-1" style={{ letterSpacing: '-0.02em' }}>
+                  {formatWeight(currentSet, currentSet.weight)}
                 </div>
               </>
             ) : allDone ? (
-              <div className="text-sm font-semibold text-green-400 leading-snug">Alle Übungen eingetragen</div>
+              <div className="text-sm font-semibold text-positive leading-snug">Alle Übungen eingetragen</div>
             ) : (
-              <div className="text-sm text-slate-400 leading-snug">Sätze erledigt – RIR eintragen ↓</div>
+              <div className="text-sm text-muted leading-snug">Sätze erledigt – RIR eintragen ↓</div>
             )}
           </div>
           <button
             onClick={onToggle}
-            className="text-slate-500 hover:text-slate-300 transition-colors mt-0.5 flex-shrink-0"
+            className="text-faint hover:text-muted transition-colors mt-0.5 flex-shrink-0"
           >
             <IconChevronUp size={14} />
           </button>
@@ -85,26 +87,26 @@ export default function SetDashboard({
             perSide={currentSet.plates.perSide}
             possible={currentSet.plates.possible}
             remainder={currentSet.plates.remainder}
-            className="bg-surface-3"
+            className="bg-surface"
           />
         )}
 
         {showDumbbell && (
-          <DumbbellView weightPerHand={currentSet.weight / 2} className="bg-surface-3" />
+          <DumbbellView weightPerHand={currentSet.weight / 2} className="bg-surface" />
         )}
 
         {currentSet && (
           <div className="flex gap-2 mt-2">
             <button
               onClick={onSetDone}
-              className="flex-1 py-2.5 rounded-xl bg-primary text-white text-sm font-semibold active:scale-95 transition-transform flex items-center justify-center gap-1.5"
+              className="flex-1 h-12 rounded-full bg-white text-black text-base font-semibold active:scale-[.98] transition-transform flex items-center justify-center gap-1.5"
             >
               <IconCheck size={15} /> Satz erledigt
             </button>
             {currentSet.isWarmup && (
               <button
                 onClick={onSkip}
-                className="py-2 px-4 rounded-xl bg-surface-3 text-slate-400 active:scale-95 transition-transform"
+                className="w-12 h-12 flex items-center justify-center rounded-full bg-raised text-muted active:scale-95 transition-transform"
                 title="Aufwärmsatz überspringen"
               >
                 <IconSkip size={15} />
@@ -116,7 +118,7 @@ export default function SetDashboard({
         {currentSet?.isWarmup && (
           <button
             onClick={onSkipAllWarmup}
-            className="w-full mt-1.5 py-1 text-xs text-slate-500 hover:text-slate-300 text-center transition-colors"
+            className="w-full mt-1.5 py-1 text-xs text-faint hover:text-muted text-center transition-colors"
           >
             Schon aufgewärmt? Alle Aufwärmsätze dieser Übung überspringen
           </button>
@@ -126,7 +128,7 @@ export default function SetDashboard({
           <button
             onClick={onComplete}
             disabled={completing}
-            className="w-full mt-2 py-2.5 rounded-xl bg-green-600 text-white text-sm font-semibold active:scale-95 transition-transform flex items-center justify-center gap-1.5"
+            className="w-full mt-2 h-12 rounded-full bg-white text-black text-base font-semibold active:scale-[.98] transition-transform flex items-center justify-center gap-1.5"
           >
             <IconCheck size={15} /> {completing ? 'Wird gespeichert...' : 'Einheit abschließen'}
           </button>
@@ -134,38 +136,38 @@ export default function SetDashboard({
 
         {/* Kompakter Pausentimer */}
         {pauseActive ? (
-          <div className={`mt-2 flex items-center gap-2 rounded-xl px-3 py-1.5 transition-all
-            ${pauseDone ? 'bg-green-900/30' : 'bg-surface-3/50'}`}>
+          <div className={`mt-2 flex items-center gap-3 rounded-2xl px-4 py-3 transition-all bg-raised
+            ${pauseDone ? '' : ''}`}>
             {pauseDone ? (
-              <span className="text-green-400 text-xs font-bold flex-1 animate-pulse">Pause vorbei – los!</span>
+              <span className="text-positive text-xs font-semibold flex-1 animate-pulse">Pause vorbei – los!</span>
             ) : (
               <>
-                <div className="flex-1 h-1.5 bg-surface-3 rounded-full overflow-hidden">
+                <div className="flex-1 h-1.5 bg-[#3a3735] rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-primary/70 rounded-full transition-all duration-1000"
+                    className="h-full bg-white rounded-full transition-all duration-1000"
                     style={{ width: `${(pauseRemaining / pauseTotal) * 100}%` }}
                   />
                 </div>
-                <span className="text-xs font-mono font-bold text-white w-8 text-right tabular-nums">
+                <span className="text-2xl font-semibold text-white min-w-[3rem] text-right tabular-nums">
                   {pauseRemaining}s
                 </span>
               </>
             )}
             <button
               onClick={onPauseReset}
-              className="text-slate-600 hover:text-slate-400 active:scale-90 transition-all ml-1"
+              className="text-faint hover:text-muted active:scale-90 transition-all ml-1"
             >
               <IconX size={12} />
             </button>
           </div>
         ) : !allDone && (
           <div className="mt-2 flex items-center gap-2">
-            <span className="text-xs text-slate-600">Pause</span>
+            <span className="text-xs text-faint">Pause</span>
             {pausePresets.map(s => (
               <button
                 key={s}
                 onClick={() => onPauseStart(s)}
-                className="px-2.5 py-1 rounded-lg bg-surface-3 text-slate-400 text-xs font-semibold active:scale-90 transition-all hover:text-white"
+                className="h-9 px-4 rounded-full bg-raised text-white text-sm font-medium active:scale-90 transition-all hover:text-white"
               >
                 {s}s
               </button>

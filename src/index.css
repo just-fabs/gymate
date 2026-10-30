@@ -2,15 +2,26 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --ground: #0e0d0c; --surface: #181716; --raised: #252321; --active: #2c2a28;
+  --rule: #1f1d1c; --control: #4a4744;
+  --text: #ffffff; --muted: #b4b4b4; --faint: #949494;
+  --accent: #f97316; --positive: #3fc07a; --negative: #e5566f; --grid: #2b2b2b;
+}
+
 @layer base {
   html, body, #root {
     height: 100%;
-    background-color: #1a1a1a;
-    color: #e2e8f0;
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background-color: #0e0d0c;
+    color: #ffffff;
+    font-family: 'Inter', system-ui, sans-serif;
+    font-size: 14px;
+    -webkit-font-smoothing: antialiased;
     -webkit-tap-highlight-color: transparent;
   }
   * { box-sizing: border-box; }
+  h1 { font-size: 24px; line-height: 30px; font-weight: 600; letter-spacing: -0.01em; }
+  input, button, select, textarea { font-family: inherit; }
 }
 
 @layer components {
@@ -21,41 +32,36 @@
     @apply flex-1 overflow-y-auto pb-20 px-4 pt-4;
   }
   .card {
-    @apply bg-surface-2 rounded-2xl p-4 mb-3 shadow-lg;
+    @apply bg-surface rounded-2xl p-4 mb-3;
   }
   .btn-primary {
-    @apply bg-primary hover:bg-primary-dark text-white font-semibold py-3 px-6 rounded-xl
-           transition-all active:scale-95 shadow-lg w-full text-center;
+    @apply bg-white text-black font-semibold text-base h-12 px-6 rounded-full
+           transition-transform active:scale-[.98] w-full text-center flex items-center justify-center gap-2;
   }
   .btn-secondary {
-    @apply bg-surface-3 text-slate-200 font-semibold py-2 px-4 rounded-xl
-           transition-all active:scale-95;
+    @apply border border-control bg-transparent text-white font-medium text-sm py-2 px-4 rounded-full
+           transition-transform active:scale-[.98];
   }
   .stepper-btn {
-    @apply w-10 h-10 rounded-xl bg-surface-3 text-xl font-bold flex items-center
+    @apply w-10 h-10 rounded-full bg-raised text-xl font-medium flex items-center
            justify-center active:scale-90 transition-transform select-none cursor-pointer;
   }
   .label-sm {
-    @apply text-xs text-slate-400 uppercase tracking-wider mb-1;
+    @apply text-xs text-faint mb-1;
   }
   .value-lg {
-    @apply text-2xl font-bold text-white;
+    @apply text-2xl font-semibold text-white tabular-nums;
   }
-  .badge-main {
-    @apply bg-orange-900/40 text-orange-300 text-xs px-2 py-0.5 rounded-full font-medium;
-  }
-  .badge-variation {
-    @apply bg-slate-800 text-slate-300 text-xs px-2 py-0.5 rounded-full font-medium;
-  }
-  .badge-accessory {
-    @apply bg-slate-700 text-slate-300 text-xs px-2 py-0.5 rounded-full font-medium;
+  .num { font-variant-numeric: tabular-nums; }
+  .badge-main, .badge-variation, .badge-accessory {
+    @apply bg-raised text-muted text-xs px-2 py-0.5 rounded-full font-medium;
   }
 }
 
 /* Custom scrollbar */
 ::-webkit-scrollbar { width: 4px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #f97316; border-radius: 4px; }
+::-webkit-scrollbar-thumb { background: #4a4744; border-radius: 4px; }
 
 /* Safe area for modern phones */
 .safe-bottom { padding-bottom: env(safe-area-inset-bottom, 0px); }

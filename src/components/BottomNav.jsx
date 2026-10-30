@@ -10,7 +10,7 @@ const tabs = [
 
 export default function BottomNav({ active, onChange }) {
   return (
-    <nav className="fixed bottom-0 left-0 right-0 bg-surface-2 border-t border-white/5
+    <nav className="fixed bottom-0 left-0 right-0 bg-ground border-t border-rule
                     flex items-center justify-around safe-bottom z-50 h-16">
       {tabs.map(({ id, label, Icon }) => (
         <button
@@ -18,12 +18,12 @@ export default function BottomNav({ active, onChange }) {
           onClick={() => onChange(id)}
           className={`flex flex-col items-center gap-1 px-2 py-1 rounded-xl transition-all
             ${active === id
-              ? 'text-primary'
-              : 'text-slate-500 active:text-slate-300'
+              ? 'text-white'
+              : 'text-[#bbbbbb] active:text-white'
             }`}
         >
-          <Icon size={20} />
-          <span className="text-[10px] font-medium leading-none">{label}</span>
+          <Icon size={20} strokeWidth={1.5} />
+          <span className="text-xs font-medium leading-none">{label}</span>
         </button>
       ))}
     </nav>

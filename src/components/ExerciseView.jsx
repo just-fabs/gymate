@@ -112,7 +112,7 @@ const nf = n => (n == null ? '–' : Number(n).toLocaleString('de-DE', { maximum
 
 // ─── ExerciseView (eine Übung auf einmal) ───────────────────────────────────
 export default function ExerciseView({
-  exerciseLog, exercise, logId, onUpdate, onConfirmRIR,
+  exerciseLog, exercise, logId, onUpdate, onConfirmRIR, onLogClosed,
   onSetToggle, setTimes = [],
   warmupChecked, onWarmupCheck, onSkipAllWarmup, warmupSets,
   barbellWeight, plateCounts, lastTime, deloadActive = false,
@@ -163,7 +163,8 @@ export default function ExerciseView({
     if (!isValidWeight(exercise, inputValue)) return
     // Bei Kurzhanteln wird "pro Hantel" eingegeben, gespeichert wird weiterhin das Gesamtgewicht
     const newWeight = dumbbell ? inputValue * 2 : inputValue
-    const log = await db.workoutLogs.get(logId)
+    const log = await loadOpenLog()
+    if (!log) return
     const updatedExercises = log.exercises.map(e =>
       e.exerciseId === exerciseLog.exerciseId ? { ...e, weight: newWeight } : e
     )
@@ -174,12 +175,24 @@ export default function ExerciseView({
     onUpdate()
   }
 
-  async function updateField(field, value) {
+  /** Log frisch lesen; ist die Einheit schon abgeschlossen (Auto-Ende/anderer Tab), nichts schreiben. */
+  async function loadOpenLog() {
     const log = await db.workoutLogs.get(logId)
+    if (!log || log.completed) { onLogClosed?.(); return null }
+    return log
+  }
+
+  async function updateField(field, value) {
+    const log = await loadOpenLog()
+    if (!log) return
     const updated = log.exercises.map(e =>
       e.exerciseId === exerciseLog.exerciseId ? { ...e, [field]: value } : e
     )
-    await db.workoutLogs.update(logId, { exercises: updated })
+    // Satz-Eingabe per Stepper zählt wie der Haken: letzte Aktivität für das Auto-Ende
+    await db.workoutLogs.update(logId, {
+      exercises: updated,
+      ...(field === 'setsCompleted' ? { lastSetAt: Date.now() } : {}),
+    })
     onUpdate()
   }
 
@@ -189,7 +202,8 @@ export default function ExerciseView({
   }
 
   async function handleConfirmRIR() {
-    const log = await db.workoutLogs.get(logId)
+    const log = await loadOpenLog()
+    if (!log) return
     const updated = log.exercises.map(e =>
       e.exerciseId === exerciseLog.exerciseId
         ? { ...e, rirOnLastSet: e.rirOnLastSet ?? 0 }

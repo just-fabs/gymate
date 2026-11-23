@@ -10,7 +10,7 @@ import { completeWorkout, skipWorkout, forceCompleteWorkout, findActiveLog, clos
 import { lastSessionDurationMs } from '../logic/stats'
 import { calcWarmupSets } from '../logic/warmup'
 import { effectiveBarWeight, formatWeight } from '../logic/equipment'
-import { dayName, sessionTargets } from '../logic/program'
+import { dayName, sessionTargets, currentFrequency } from '../logic/program'
 import { pausePresets, primeAudio } from '../logic/pause'
 import {
   IconDots, IconPlay, IconPause, IconSkip, IconStop, IconTrash, IconCheck, IconInfo, IconChevronLeft, IconChevronRight
@@ -317,10 +317,17 @@ export default function Workout({ onNavigate }) {
     }))
   }
 
+  /** Einheit wurde zwischenzeitlich beendet (Auto-Ende / anderer Tab): keine Eingaben mehr, zurück aufs Dashboard. */
+  function handleLogClosed() {
+    clearInterval(pauseIntervalRef.current)
+    onNavigate('dashboard')
+  }
+
   /** Haken an Satz i: nächster offener Satz → erledigt (+ Pausentimer), letzter erledigter → zurücknehmen. */
   async function handleSetToggle(exerciseId, idx) {
     if (!logId) return
     const logData = await db.workoutLogs.get(logId)
+    if (!logData || logData.completed) { handleLogClosed(); return }
     const exLog = logData.exercises.find(e => e.exerciseId === exerciseId)
     if (!exLog) return
     const count = exLog.setsCompleted ?? 0
@@ -331,7 +338,8 @@ export default function Workout({ onNavigate }) {
     const updated = logData.exercises.map(e =>
       e.exerciseId === exerciseId ? { ...e, setsCompleted: newCount } : e
     )
-    await db.workoutLogs.update(logId, { exercises: updated })
+    // lastSetAt: letzte Satz-Eingabe, Grundlage des Auto-Endes (autoFinish.js)
+    await db.workoutLogs.update(logId, { exercises: updated, lastSetAt: Date.now() })
     refresh()
     if (newCount > count) {
       const t = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
@@ -380,7 +388,7 @@ export default function Workout({ onNavigate }) {
     if (!logId || completing) return
     setCompleting(true)
     try {
-      const freq = (await db.appState.get('frequency'))?.value ?? 3
+      const freq = await currentFrequency()
       await completeWorkout(logId, freq)
       setDone(true)
     } catch (e) { console.error(e) }
@@ -388,7 +396,7 @@ export default function Workout({ onNavigate }) {
   }
 
   async function handleSkip() {
-    const freq = (await db.appState.get('frequency'))?.value ?? 3
+    const freq = await currentFrequency()
     await skipWorkout(week, day, freq)
     setSkipped(true)
     setTimeout(() => onNavigate('dashboard'), 1500)
@@ -398,7 +406,7 @@ export default function Workout({ onNavigate }) {
     if (!logId || completing) return
     setCompleting(true)
     try {
-      const freq = (await db.appState.get('frequency'))?.value ?? 3
+      const freq = await currentFrequency()
       await forceCompleteWorkout(logId, freq)
       setDone(true)
     } catch (e) { console.error(e) }
@@ -711,6 +719,7 @@ export default function Workout({ onNavigate }) {
                 logId={logId}
                 onUpdate={handleUpdate}
                 onConfirmRIR={handleConfirmRIR}
+                onLogClosed={handleLogClosed}
                 onSetToggle={i => handleSetToggle(curLog.exerciseId, i)}
                 setTimes={setTimesMap[curLog.exerciseId] ?? []}
                 warmupChecked={warmupCheckedMap[curLog.exerciseId]}

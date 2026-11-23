@@ -255,6 +255,7 @@ export default function HistoryView() {
                   </div>
                   <div className="text-xs text-faint flex items-center gap-1.5">
                     {log.date}
+                    {log.autoFinished && <span>· automatisch beendet</span>}
                     {formatDuration(log.endedAt - log.startedAt - (log.totalPausedMs ?? 0)) && (
                       <span className="flex items-center gap-1">
                         · <IconClock size={10} /> {formatDuration(log.endedAt - log.startedAt - (log.totalPausedMs ?? 0))}
@@ -298,7 +299,7 @@ export default function HistoryView() {
                     <div className="font-semibold text-white text-sm">
                       Woche {log.week} — {dayName(log.day, log.program ?? 'sbs')}{log.rehab ? ' · Reha' : ''}
                     </div>
-                    <div className="text-xs text-faint">{log.date}</div>
+                    <div className="text-xs text-faint">{log.date}{log.autoFinished && ' · automatisch beendet'}</div>
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="text-xs text-muted">

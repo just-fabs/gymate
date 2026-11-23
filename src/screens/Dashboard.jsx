@@ -8,9 +8,11 @@ import {
 } from '../logic/autoregulation'
 import { exportBackup, backupOverdue, daysSince, localDate } from '../logic/backup'
 import { formatWeight } from '../logic/equipment'
-import { dayName, sessionTargets, allLoaded, PROGRAM_LABELS } from '../logic/program'
+import { dayName, sessionTargets, allLoaded, currentFrequency, PROGRAM_LABELS } from '../logic/program'
 import { rehabInEffect, inSlot, pausedSlotIds, replaceLabel, getProtocol } from '../logic/rehab'
 import RehabSwitch from '../components/RehabSwitch'
+import AutoFinishNotices from '../components/AutoFinishNotices'
+import { isStaleEmpty, restartEmptyLog } from '../logic/autoFinish'
 import { IconAlert, IconChevronDown, IconChevronUp, IconDownload } from '../components/Icons'
 
 const MUSCLE_GROUP_LABELS = {
@@ -177,7 +179,7 @@ export default function Dashboard({ onNavigate }) {
   }
 
   async function handleStartPauseDeload() {
-    const freq = (await getState('frequency')) ?? 3
+    const freq = await currentFrequency()
     await startPauseDeload(freq)
   }
 
@@ -197,6 +199,10 @@ export default function Dashboard({ onNavigate }) {
     setStarting(true)
     try {
       const currentActiveLog = await findActiveLog(week, day)
+      if (currentActiveLog && isStaleEmpty(currentActiveLog)) {
+        // Alte leere Einheit fortsetzen: Startzeit/Datum neu (sonst Dauer ab dem Vortag, A5)
+        await restartEmptyLog(currentActiveLog.id)
+      }
       if (!currentActiveLog) {
         // Auswahl für das nächste Mal merken
         const saved = (await getState('lastSelections')) ?? {}
@@ -259,6 +265,9 @@ export default function Dashboard({ onNavigate }) {
             </p>
           )}
         </div>
+
+        {/* Auto-Ende: Info nach automatischem Abschluss / Hinweis auf leere Alt-Einheit */}
+        {planReady && <AutoFinishNotices activeLog={activeLog} onResume={handleStartWorkout} />}
 
         {/* Pausen-Deload: Vorschlag nach langer Trainingspause */}
         {showPauseDeloadPrompt && (

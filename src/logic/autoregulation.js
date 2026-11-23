@@ -246,15 +246,52 @@ export function nextSlot(day, week, frequency) {
   return { nextDay, nextWeek }
 }
 
+/** Sperre je Log-ID (Modulebene): manuelles Beenden und Auto-Ende laufen nacheinander, nie gleichzeitig. */
+const completionLocks = new Map()
+
 /**
  * Schließt eine Trainingseinheit ab:
  * - Aktualisiert Training Maxes aller absolvierten Übungen
  * - Markiert den Log als abgeschlossen
  * - Wechselt zur nächsten Woche/Tag-Kombination
  */
-export async function completeWorkout(logId, frequency) {
+export function completeWorkout(logId, frequency, opts = {}) {
+  const prev = completionLocks.get(logId) ?? Promise.resolve()
+  // Nachfolger wartet auf den Vorgänger (egal ob erfolgreich) und sieht dann `completed` → alreadyCompleted.
+  const run = prev.catch(() => {}).then(() => completeWorkoutAtomic(logId, frequency, opts))
+  completionLocks.set(logId, run)
+  const release = () => { if (completionLocks.get(logId) === run) completionLocks.delete(logId) }
+  run.then(release, release)
+  return run
+}
+
+/**
+ * Eine Dexie-Transaktion über ALLE betroffenen Tabellen: Prüfung „schon abgeschlossen?“ und
+ * sämtliche Schreibvorgänge (Log, TMs, Position, Deload-Zähler, Deload-Vorschläge) sind
+ * atomar — ein zweiter Tab oder ein paralleler Aufruf sieht entweder den alten oder den
+ * fertigen Stand. Innerhalb der Transaktion nur Dexie-Promises (sonst TransactionInactiveError).
+ */
+function completeWorkoutAtomic(logId, frequency, opts) {
+  // Der Callback MUSS `async` sein: Dexie erkennt native async/await nur an einer async-Funktion;
+  // mit `() => promise` committet die Transaktion zu früh (PrematureCommitError, per fake-indexeddb belegt).
+  return db.transaction('rw', db.exercises, db.workoutLogs, db.appState, async () => completeWorkoutTx(logId, frequency, opts))
+}
+
+async function completeWorkoutTx(logId, frequency, opts) {
   const log = await db.workoutLogs.get(logId)
   if (!log) throw new Error('Log not found')
+
+  // Idempotent: eine bereits abgeschlossene Einheit nie ein zweites Mal verbuchen
+  // (TM-Anpassung, Tag-Vorschub, Deload-Zähler). Schützt vor dem Rennen zwischen
+  // Auto-Ende und dem Beenden-Knopf.
+  if (log.completed) {
+    const [w, d] = [await getState('currentWeek'), await getState('currentDay')]
+    return { nextWeek: w, nextDay: d, alreadyCompleted: true }
+  }
+
+  // Erneute Validierung gegen den frischen Log INNERHALB der Transaktion (z. B. Auto-Ende:
+  // zwischen Entscheidung und Abschluss pausiert oder einen Satz eingetragen → nicht beenden).
+  if (opts.guard && !opts.guard(log)) return { skipped: true }
 
   // Deload-Woche: TM eingefroren. Mit 10 % weniger Last meldet die Autoregulation
   // systematisch hohe RIR und würde den TM hochziehen — dann käme man nie bei
@@ -266,6 +303,9 @@ export async function completeWorkout(logId, frequency) {
   // Training Maxes updaten
   for (const exerciseLog of log.exercises) {
     if (exerciseLog.setsCompleted === null || exerciseLog.rirOnLastSet === null) continue
+    // Auto-Ende: Übungen ohne einen erledigten Satz fassen ihren TM nicht an
+    // (sonst wäre „0 Sätze“ eine −5 %-Absenkung durch bloßes Vergessen).
+    if (opts.skipUntouched && exerciseLog.setsCompleted < 1) continue
     // Manuell beendete Übungen: TM nur anpassen wenn alle Zielsätze erreicht wurden (SBS-konform)
     if (exerciseLog.manuallyClosed && exerciseLog.setsCompleted < exerciseLog.setGoal) continue
 
@@ -297,6 +337,7 @@ export async function completeWorkout(logId, frequency) {
   await db.workoutLogs.update(logId, {
     completed: true,
     ...(!log.endedAt ? closeTiming(log) : {}),
+    ...(opts.extra ?? {}),
     exercises: log.exercises
   })
 

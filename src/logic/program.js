@@ -76,13 +76,25 @@ export function allowedFrequencies(exercises, program = 'sbs') {
 export async function normalizeSchedule() {
   const program = (await getState('program')) ?? 'sbs'
   const allowed = allowedFrequencies(await db.exercises.toArray(), program)
-  let frequency = (await getState('frequency')) ?? 3
-  if (!allowed.includes(frequency)) {
-    frequency = allowed[allowed.length - 1]
-    await setState('frequency', frequency)
-  }
+  const frequency = resolveFrequency(await getState('frequency'), allowed)
+  if (frequency !== (await getState('frequency'))) await setState('frequency', frequency)
   if (((await getState('currentDay')) ?? 1) > frequency) await setState('currentDay', frequency)
   return frequency
+}
+
+/** Gespeicherte Frequenz, sofern erlaubt — sonst die höchste erlaubte (einzige Quelle für den Default). */
+export function resolveFrequency(stored, allowed) {
+  return allowed.includes(stored) ? stored : allowed[allowed.length - 1]
+}
+
+/**
+ * Aktuell gültige Frequenz zum Weiterschalten (completeWorkout/skip/Deload) — liest nur, schreibt nichts.
+ * Ersetzt das verstreute `?? 3` (falsch für GK = 2, PPL = 3).
+ */
+export async function currentFrequency() {
+  const program = (await getState('program')) ?? 'sbs'
+  const allowed = allowedFrequencies(await db.exercises.toArray(), program)
+  return resolveFrequency(await getState('frequency'), allowed)
 }
 
 // ─── PPL: 5×3 ↔ 3×3 Wechsel der Haupthebungen ────────────────────────────────

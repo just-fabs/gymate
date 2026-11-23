@@ -9,6 +9,7 @@ import { exportBackup } from './logic/backup'
 import { initDB } from './db/database'
 import { normalizeSchedule } from './logic/program'
 import MovementLoop from './components/MovementLoop'
+import { runAutoFinish, AUTO_FINISH_CHECK_MS } from './logic/autoFinish'
 
 function PatternDebug() {
   const patterns = [
@@ -55,6 +56,22 @@ export default function App() {
         setReady(true)
       })
   }, [])
+
+  // Auto-Ende (> 120 min): beim Start, bei Rückkehr in die App und per Intervall.
+  // Eine PWA im Hintergrund läuft nicht zuverlässig — daher alle drei Auslöser.
+  useEffect(() => {
+    if (!ready || initError) return
+    let alive = true
+    const check = () => runAutoFinish().then(done => {
+      // Lief gerade der Trainings-Screen der beendeten Einheit → zurück aufs Dashboard.
+      if (alive && done.length) setScreen(s => (s === 'workout' ? 'dashboard' : s))
+    }).catch(err => console.error('Auto-Ende fehlgeschlagen:', err))
+    const onVisible = () => { if (document.visibilityState === 'visible') check() }
+    check()
+    document.addEventListener('visibilitychange', onVisible)
+    const timer = setInterval(check, AUTO_FINISH_CHECK_MS)
+    return () => { alive = false; document.removeEventListener('visibilitychange', onVisible); clearInterval(timer) }
+  }, [ready, initError])
 
   if (!ready) {
     return (

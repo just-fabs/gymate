@@ -489,7 +489,7 @@ export default function Workout({ onNavigate }) {
   }
 
   if (done && logId) {
-    return <WorkoutSummary logId={logId} onDone={() => onNavigate('dashboard')} />
+    return <WorkoutSummary logId={logId} onDone={() => onNavigate('dashboard')} onStartRehab={() => onNavigate('rehab', { mode: 'start' })} />
   }
   if (skipped) {
     return (

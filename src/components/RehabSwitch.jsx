@@ -7,7 +7,7 @@ import { IconSwap, IconLock, IconClock, IconAlert } from './Icons'
  * Zustände (bar-states.png): aus · an · gesperrt (Programm ≠ gk) · gesperrt (Einheit offen).
  * Gesperrt = aria-disabled, kein Dialog, Grund steht als sichtbarer Text.
  */
-export default function RehabSwitch({ program, rehab, activeLog, ready }) {
+export default function RehabSwitch({ program, rehab, activeLog, ready, embedded = false }) {
   const [sheet, setSheet] = useState(null) // 'on' | 'off' | null
   // S4: Ausschalten geht immer (auch bei program ≠ gk, z. B. nach Import) — nie eine Sackgasse.
   const { on, lock } = rehabSwitchState({ ready, program, rehab, hasActiveLog: !!activeLog })
@@ -33,7 +33,8 @@ export default function RehabSwitch({ program, rehab, activeLog, ready }) {
         aria-disabled={lock != null}
         aria-label="Reha-Modus"
         onClick={toggle}
-        className={`w-full min-h-[56px] mb-4 px-4 py-2 bg-surface rounded-2xl flex items-center justify-between gap-3 text-left
+        className={`w-full min-h-[56px] px-4 py-2 flex items-center justify-between gap-3 text-left
+          ${embedded ? '' : 'mb-4 bg-surface rounded-2xl'}
           ${lock ? 'opacity-40 cursor-not-allowed' : 'active:opacity-80'}`}
       >
         <span className="min-w-0">
@@ -70,7 +71,7 @@ export default function RehabSwitch({ program, rehab, activeLog, ready }) {
   )
 }
 
-function Sheet({ label, onClose, children }) {
+export function Sheet({ label, onClose, children }) {
   useEffect(() => {
     const onKey = e => { if (e.key === 'Escape') onClose() }
     document.addEventListener('keydown', onKey)

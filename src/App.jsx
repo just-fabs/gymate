@@ -10,6 +10,11 @@ import { initDB } from './db/database'
 import { normalizeSchedule } from './logic/program'
 import MovementLoop from './components/MovementLoop'
 import { runAutoFinish, AUTO_FINISH_CHECK_MS } from './logic/autoFinish'
+import RehabPlayer from './components/RehabPlayer'
+import { getState } from './db/database'
+import { rehabInEffect } from './logic/rehab'
+import { rehabDay } from './logic/rehabStats'
+import { closeStale, resolveShortcut, getLogs, loadSession } from './logic/rehabStore'
 
 function PatternDebug() {
   const patterns = [
@@ -36,6 +41,7 @@ function PatternDebug() {
 
 export default function App() {
   const [screen, setScreen] = useState('dashboard')
+  const [rehabMode, setRehabMode] = useState('start') // start | ready | resume
   const [ready, setReady] = useState(false)
   const [initError, setInitError] = useState(null)
 
@@ -56,6 +62,39 @@ export default function App() {
         setReady(true)
       })
   }, [])
+
+  // Navigation; der Reha-Player ist ein Vollbild-Screen ohne untere Nav (Modus als Argument)
+  function navigate(next, arg) {
+    if (next === 'rehab') setRehabMode(arg?.mode ?? 'start')
+    setScreen(next)
+  }
+
+  // Reha täglich: Stand von gestern (nach 04:00) zu „teilweise“ umschreiben — beim Start und beim Zurückkehren
+  useEffect(() => {
+    if (!ready || initError) return
+    const close = () => closeStale().catch(err => console.error('Reha-Stand schließen fehlgeschlagen:', err))
+    const onVisible = () => { if (document.visibilityState === 'visible') close() }
+    close()
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [ready, initError])
+
+  // App-Shortcut „Reha heute“ (/?reha=today): Player öffnen — nur bei aktivem Reha-Modus (sonst Startseite)
+  useEffect(() => {
+    if (!ready || initError) return
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('reha') !== 'today') return
+    window.history.replaceState(null, '', window.location.pathname) // kein erneutes Auslösen beim Neuladen
+    ;(async () => {
+      await closeStale()
+      const target = resolveShortcut({
+        program: (await getState('program')) ?? 'sbs', rehab: (await getState('rehab')) ?? null,
+        logs: await getLogs(), session: await loadSession(), today: rehabDay(),
+      })
+      if (target !== 'dashboard') navigate('rehab', { mode: target })
+    })().catch(err => console.error('Shortcut fehlgeschlagen:', err))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, initError])
 
   // Auto-Ende (> 120 min): beim Start, bei Rückkehr in die App und per Intervall.
   // Eine PWA im Hintergrund läuft nicht zuverlässig — daher alle drei Auslöser.
@@ -109,13 +148,15 @@ export default function App() {
   return (
     <div className="flex flex-col h-full max-w-lg mx-auto relative">
       <main className="flex-1 overflow-hidden">
-        {screen === 'dashboard'     && <Dashboard onNavigate={setScreen} />}
-        {screen === 'workout'       && <Workout onNavigate={setScreen} />}
+        {screen === 'dashboard'     && <Dashboard onNavigate={navigate} />}
+        {screen === 'workout'       && <Workout onNavigate={navigate} />}
         {screen === 'fortschritt'   && <Fortschritt />}
         {screen === 'einstellungen' && <Einstellungen />}
       </main>
 
-      <BottomNav active={screen} onChange={setScreen} />
+      {screen === 'rehab'
+        ? <RehabPlayer key={rehabMode} mode={rehabMode} onExit={() => setScreen('dashboard')} />
+        : <BottomNav active={screen} onChange={setScreen} />}
     </div>
   )
 }

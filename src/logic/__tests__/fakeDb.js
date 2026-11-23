@@ -48,6 +48,7 @@ export function createFakeDb() {
     exercises: table('id'),
     workoutLogs: table('id'),
     appState: table('key'),
+    rehabLogs: table('id'),
     async transaction(...args) { return args[args.length - 1]() },
   }
 }
@@ -67,4 +68,5 @@ export function resetFakeDb(db) {
   db.exercises.rows.clear()
   db.workoutLogs.rows.clear()
   db.appState.rows.clear()
+  db.rehabLogs.rows.clear()
 }

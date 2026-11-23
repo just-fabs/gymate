@@ -10,7 +10,7 @@ import { exportBackup, backupOverdue, daysSince, localDate } from '../logic/back
 import { formatWeight } from '../logic/equipment'
 import { dayName, sessionTargets, allLoaded, currentFrequency, PROGRAM_LABELS } from '../logic/program'
 import { rehabInEffect, inSlot, pausedSlotIds, replaceLabel, getProtocol } from '../logic/rehab'
-import RehabSwitch from '../components/RehabSwitch'
+import RehabTodayCard from '../components/RehabTodayCard'
 import AutoFinishNotices from '../components/AutoFinishNotices'
 import { isStaleEmpty, restartEmptyLog } from '../logic/autoFinish'
 import { IconAlert, IconChevronDown, IconChevronUp, IconDownload } from '../components/Icons'
@@ -235,16 +235,17 @@ export default function Dashboard({ onNavigate }) {
   return (
     <div className="screen">
       <div className="screen-content">
-        {/* Reha-Schalter: erstes Element der Startseite (E1) */}
-        <RehabSwitch
+        {/* Reha-Schalter + Kurzblock „Reha heute“: eine Karte, erstes Element der Startseite (E1, B3) */}
+        <RehabTodayCard
           program={program}
           rehab={rehab}
           activeLog={activeLog}
           ready={planReady}
+          onOpen={mode => onNavigate('rehab', { mode })}
         />
 
         {/* Header */}
-        <div className="mb-5">
+        <div className={rehabOn ? 'mb-4' : 'mb-5'}>
           <h1 className="text-white num">
             {!planReady
               ? '…'
@@ -257,13 +258,6 @@ export default function Dashboard({ onNavigate }) {
               ? `Woche ${week}${rehabSince ? ` · seit ${rehabSince}` : ''}`
               : <>{PROGRAM_LABELS[program]}{lastDateLabel ? ` · Letztes Training ${lastDateLabel}` : ''}</>}
           </p>
-          {rehabOn && (
-            <p className="text-[13px] text-muted mt-2 leading-snug">
-              Schmerzregel: beim Üben höchstens{' '}
-              <span className="text-white font-medium">{getProtocol(rehab).painLimit} von 10</span>,
-              am nächsten Morgen nicht schlechter.
-            </p>
-          )}
         </div>
 
         {/* Auto-Ende: Info nach automatischem Abschluss / Hinweis auf leere Alt-Einheit */}
@@ -376,7 +370,7 @@ export default function Dashboard({ onNavigate }) {
                 <h2 className="text-base font-medium text-white">Heute, {workoutPreview.length} Übungen</h2>
               </div>
               {workoutPreview.map(e => (
-                <div key={e.id} className="flex justify-between items-center min-h-[52px] border-t border-rule first-of-type:border-t-0">
+                <div key={e.id} className="flex justify-between items-center min-h-[48px] border-t border-rule first-of-type:border-t-0">
                   <div className="min-w-0 pr-3">
                     <div className="text-sm font-medium text-white truncate">{e.name}</div>
                     <div className="text-xs text-faint mt-0.5 num">
@@ -414,6 +408,15 @@ export default function Dashboard({ onNavigate }) {
             <div className="mt-3 text-xs text-negative bg-surface rounded-2xl px-4 py-3">
               {startError}
             </div>
+          )}
+
+          {/* Schmerzregel als Fußzeile unter dem Start-Knopf (UX B3: hält den Knopf über dem Falz) */}
+          {rehabOn && (
+            <p className="text-[13px] text-muted mt-3 leading-snug">
+              Schmerzregel: beim Üben höchstens{' '}
+              <span className="text-white font-medium">{getProtocol(rehab).painLimit} von 10</span>,
+              am nächsten Morgen nicht schlechter.
+            </p>
           )}
 
           {/* Ghost-Aktionen: Übungen anpassen + Wiedereinstiegs-Deload */}

@@ -1,5 +1,5 @@
 const CACHE_NAME = 'sbs-pwa-v1.8.0'
-const SHELL = ['/', '/index.html', '/manifest.json', '/icon-192.png', '/icon-512.png']
+const SHELL = ['/', '/index.html', '/manifest.json', '/icon-192.png', '/icon-512.png', '/icon-reha-96.png']
 
 // Beim Install: App-Shell cachen
 self.addEventListener('install', event => {

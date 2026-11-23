@@ -27,5 +27,20 @@
       "type": "image/png",
       "purpose": "maskable"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "Reha heute",
+      "short_name": "Reha heute",
+      "description": "Kurzblock für die Schulter starten",
+      "url": "/?reha=today",
+      "icons": [
+        {
+          "src": "/icon-reha-96.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
+    }
   ]
 }

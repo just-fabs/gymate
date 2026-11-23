@@ -5,7 +5,11 @@ import { db, EXERCISES_SEED } from '../db/database'
  * alle vorherigen) und wird beim Wiederherstellen/Import nicht überschrieben.
  */
 const BACKUP_KEYS = ['localBackup', 'lastBackupAt', 'lastLocalSnapshotAt']
-export const withoutBackupKeys = state => state.filter(s => !BACKUP_KEYS.includes(s.key))
+// Flüchtiger Zustand, der nie in ein Backup gehört (Reha-Fortsetzungs-Stand: nur für den
+// laufenden Tag gültig, bei Import/Restore/Reset verworfen).
+const EPHEMERAL_KEYS = ['rehabSession']
+export const withoutBackupKeys = state =>
+  state.filter(s => !BACKUP_KEYS.includes(s.key) && !EPHEMERAL_KEYS.includes(s.key))
 
 /**
  * Baut das Backup-Payload (alle Tabellen) auf.
@@ -14,7 +18,9 @@ export async function collectSnapshot() {
   const exercises = await db.exercises.toArray()
   const logs = await db.workoutLogs.toArray()
   const state = withoutBackupKeys(await db.appState.toArray())
-  return { exercises, logs, state, exportDate: new Date().toISOString() }
+  // rehabLogs: Reha täglich; `rehabPrefs` liegt als appState-Key schon in `state`
+  const rehabLogs = await db.rehabLogs.toArray()
+  return { exercises, logs, state, rehabLogs, exportDate: new Date().toISOString() }
 }
 
 /**
@@ -62,19 +68,75 @@ export async function getLocalBackup() {
  */
 export async function restoreLocalBackup(data) {
   if (!data?.exercises || !data?.logs || !data?.state) throw new Error('Ungültiger Backup-Snapshot')
-  await db.transaction('rw', db.exercises, db.workoutLogs, db.appState, async () => {
+  await db.transaction('rw', db.exercises, db.workoutLogs, db.appState, db.rehabLogs, async () => {
     await db.exercises.clear()
     await db.workoutLogs.clear()
+    // Alt-Snapshots ohne Reha-Daten: Reha-Logs/-Präferenzen leeren statt veraltete zu behalten
+    await db.rehabLogs.clear()
     // appState NICHT komplett leeren: Backup-Buchhaltung/autoBackupEnabled behalten.
     // bulkPut statt bulkAdd: bestehende Keys (currentWeek, ...) würden sonst einen
     // ConstraintError werfen und die ganze Transaktion still zurückrollen.
     // Reha-Zustand gehört zu den TMs im Snapshot: fehlt er dort, darf kein veralteter bleiben.
-    await db.appState.delete('rehab')
+    await db.appState.bulkDelete(['rehab', 'rehabPrefs', 'rehabSession'])
     await db.appState.bulkPut(withoutBackupKeys(data.state))
     await db.exercises.bulkPut(data.exercises)
     await db.workoutLogs.bulkPut(data.logs)
+    if (data.rehabLogs?.length) await db.rehabLogs.bulkPut(data.rehabLogs)
   })
   return true
+}
+
+/**
+ * Backup-Datei prüfen (wirft bei Fehlern, fasst noch nichts an). Alt-Backups ohne `rehabLogs`
+ * sind gültig (→ leere Liste). Gibt die bereinigten Teile zurück.
+ */
+export function parseBackup(data) {
+  const exercises = data?.exercises
+  const logs = data?.logs
+  // Alt-Exporte enthalten noch verschachtelte localBackup-Ketten — nicht zurückschreiben
+  const state = withoutBackupKeys(data?.state ?? [])
+  const rehabLogs = data?.rehabLogs ?? []
+  if (!Array.isArray(exercises) || !Array.isArray(logs) || !Array.isArray(state) || !Array.isArray(rehabLogs)) {
+    throw new Error('Ungültiges Backup-Format')
+  }
+  if (exercises.length === 0) throw new Error('Backup enthält keine Übungen')
+  // Feld-Check: ein Record mit falschem Typ (z.B. dayAssignment als String) kommt
+  // sonst durch und crasht erst beim Rendern → weißer Screen.
+  // dayAssignment ist optional: PPL-only-Übungen (dips, pull_ups, ...) haben keins —
+  // ein heute exportiertes Backup wäre sonst nicht mehr importierbar.
+  if (!exercises.every(x => x?.id && typeof x.name === 'string' &&
+        (x.dayAssignment === undefined || Array.isArray(x.dayAssignment)))) {
+    throw new Error('Ungültiges Backup-Format')
+  }
+  if (!logs.every(l => l?.week > 0 && l?.day > 0 && Array.isArray(l.exercises))) {
+    throw new Error('Ungültiges Backup-Format')
+  }
+  if (!state.every(s => typeof s?.key === 'string')) {
+    throw new Error('Ungültiges Backup-Format')
+  }
+  if (!rehabLogs.every(r => typeof r?.date === 'string' && Array.isArray(r.items))) {
+    throw new Error('Ungültiges Backup-Format')
+  }
+  return { exercises, logs, state, rehabLogs }
+}
+
+/**
+ * Import: ersetzt ALLE Tabellen in einer Transaktion (schlägt ein Schritt fehl, rollt Dexie
+ * zurück). `appState.clear()` verwirft auch einen alten Reha-Fortsetzungs-Stand.
+ */
+export async function applyImport({ exercises, logs, state, rehabLogs }) {
+  await db.transaction('rw', db.exercises, db.workoutLogs, db.appState, db.rehabLogs, async () => {
+    await db.exercises.clear()
+    await db.workoutLogs.clear()
+    await db.rehabLogs.clear()
+    await db.appState.clear()
+    // bulkPut statt bulkAdd: doppelte Keys im Backup würden sonst einen
+    // ConstraintError werfen und die ganze Transaktion zurückrollen.
+    await db.exercises.bulkPut(exercises)
+    if (logs.length) await db.workoutLogs.bulkPut(logs)
+    if (state.length) await db.appState.bulkPut(state)
+    if (rehabLogs?.length) await db.rehabLogs.bulkPut(rehabLogs)
+  })
 }
 
 export const EMPTY_BODY_DATA = { weightKg: null, age: null, heightCm: null, sex: 'male' }
@@ -84,8 +146,9 @@ export const EMPTY_BODY_DATA = { weightKg: null, age: null, heightCm: null, sex:
  * (zurück auf Seed-Startwerte). Einstellungen (Programm, Frequenz, Scheiben …) bleiben.
  */
 export async function resetProgress() {
-  await db.transaction('rw', db.workoutLogs, db.appState, db.exercises, async () => {
+  await db.transaction('rw', db.workoutLogs, db.appState, db.exercises, db.rehabLogs, async () => {
     await db.workoutLogs.clear()
+    await db.rehabLogs.clear()
     await db.appState.bulkDelete([
       'localBackup', 'lastLocalSnapshotAt', 'weightLog', 'lastBackupAt', 'deloadSuggestions',
       'deloadBaseline', 'lastSelections',
@@ -93,6 +156,8 @@ export async function resetProgress() {
       'pauseDeload', 'pauseDeloadPromptedFor', 'cardioByLog',
       // Reha-Zustand (inkl. eingefrorener TMs) ist Fortschrittsstand: TMs gehen auf Seed zurück
       'rehab',
+      // Reha täglich: Präferenzen (Haltezeiten, gesehene Anleitungen) und Fortsetzungs-Stand
+      'rehabPrefs', 'rehabSession',
     ])
     await db.appState.put({ key: 'currentWeek', value: 1 })
     await db.appState.put({ key: 'currentDay', value: 1 })

@@ -6,6 +6,11 @@ import { calcWorkoutCalories } from '../logic/calories'
 import { autoBackup, localDate } from '../logic/backup'
 import { activeDurationMs } from '../logic/stats'
 import { IconTrophy, IconStar, IconTrendUp, IconFlame, IconCheck } from './Icons'
+import { rehabInEffect } from '../logic/rehab'
+import { buildPlan, durationLabel } from '../logic/rehabBlock'
+import { cardState } from '../logic/rehabStore'
+import { primeAudio } from '../logic/pause'
+import { useRehabDaily, useRehabDay } from './RehabTodayCard'
 
 function round1(v) { return Math.round(v * 10) / 10 }
 
@@ -28,7 +33,8 @@ function tmChangePct(exLog) {
  * Abschluss-Screen nach einer Einheit: TM-Änderungen, e1RM-Rekorde
  * und der Gesamtfortschritt seit der ersten Einheit.
  */
-export default function WorkoutSummary({ logId, onDone }) {
+export default function WorkoutSummary({ logId, onDone, onStartRehab }) {
+  const [attachLater, setAttachLater] = useState(false)
   const [weightInput, setWeightInput] = useState('')
   const [weightDone, setWeightDone] = useState(false)
   const [finishing, setFinishing] = useState(false)
@@ -43,6 +49,13 @@ export default function WorkoutSummary({ logId, onDone }) {
   const weightLog = useLiveQuery(async () => (await db.appState.get('weightLog'))?.value ?? [])
   const liftGoals = useLiveQuery(async () => (await db.appState.get('liftGoals'))?.value ?? {})
   const autoBackupEnabled = useLiveQuery(async () => (await db.appState.get('autoBackupEnabled'))?.value ?? false)
+  // Reha: Karte „Kurzblock jetzt anhängen?“ (nur wenn Reha an und der Kurzblock heute noch offen ist)
+  const rehabCtx = useLiveQuery(async () => ({
+    program: (await db.appState.get('program'))?.value ?? 'sbs',
+    rehab: (await db.appState.get('rehab'))?.value ?? null,
+  }))
+  const rehabDaily = useRehabDaily()
+  const rehabToday = useRehabDay()
 
   if (!log || !allLogs || !exercises) {
     return (
@@ -95,14 +108,18 @@ export default function WorkoutSummary({ logId, onDone }) {
     setWeightDone(true)
   }
 
-  async function handleDone() {
+  async function handleDone(then = onDone) {
     if (finishing) return
     setFinishing(true)
     try {
       if (autoBackupEnabled) await autoBackup()
     } catch (e) { console.error('Auto-Backup fehlgeschlagen', e) }
-    onDone()
+    then()
   }
+
+  const attachRehab = !attachLater && rehabCtx && rehabDaily && onStartRehab
+    && rehabInEffect(rehabCtx.program, rehabCtx.rehab)
+    && ['open', 'partial'].includes(cardState({ logs: rehabDaily.logs, session: rehabDaily.session, today: rehabToday }))
 
   return (
     <div className="screen">
@@ -126,6 +143,23 @@ export default function WorkoutSummary({ logId, onDone }) {
             </p>
           )}
         </div>
+
+        {attachRehab && (
+          <div className="card" data-testid="reha-attach">
+            <div className="text-base font-medium text-white">Kurzblock jetzt anhängen?</div>
+            <div className="text-xs text-faint mt-0.5">
+              Heute noch offen · {durationLabel(buildPlan(rehabCtx.rehab, rehabDaily.prefs, rehabDaily.prefs.optionalToday?.day === rehabToday ? rehabDaily.prefs.optionalToday.id : null))} · du bist warm
+            </div>
+            <div className="flex gap-2 mt-3">
+              <button
+                className="flex-1 h-11 rounded-full bg-white text-black text-sm font-semibold active:scale-[.98] transition-transform"
+                disabled={finishing}
+                onClick={() => { primeAudio(); handleDone(onStartRehab) }}
+              >Jetzt starten</button>
+              <button className="btn-secondary h-11 px-5" onClick={() => setAttachLater(true)}>Später</button>
+            </div>
+          </div>
+        )}
 
         {log.deload && (
           <div className="card bg-raised text-xs text-muted">
@@ -236,7 +270,7 @@ export default function WorkoutSummary({ logId, onDone }) {
           </div>
         )}
 
-        <button className="btn-primary mt-2" onClick={handleDone} disabled={finishing}>
+        <button className="btn-primary mt-2" onClick={() => handleDone()} disabled={finishing}>
           {finishing ? '...' : 'Fertig'}
         </button>
       </div>

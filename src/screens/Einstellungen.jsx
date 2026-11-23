@@ -5,7 +5,7 @@ import { findActiveLog } from '../logic/autoregulation'
 import { PLATE_SIZES, DEFAULT_PLATE_COUNTS } from "../logic/plateCalculator"
 import { PLATE_GREYS } from "../components/BarbellView"
 import { calcBMR } from '../logic/calories'
-import { exportBackup, daysSince, getLocalBackup, restoreLocalBackup, withoutBackupKeys, resetProgress as resetProgressData, EMPTY_BODY_DATA } from '../logic/backup'
+import { exportBackup, daysSince, getLocalBackup, restoreLocalBackup, resetProgress as resetProgressData, parseBackup, applyImport, EMPTY_BODY_DATA } from '../logic/backup'
 import { IconCheck, IconAlert, IconDownload, IconUpload, IconLock } from '../components/Icons'
 import ProgramSwitch from '../components/ProgramSwitch'
 import { primeAudio, beep } from '../logic/pause'
@@ -291,45 +291,15 @@ export default function Einstellungen() {
       const data = JSON.parse(text)
 
       // Erst vollständig prüfen, dann erst Daten anfassen: ein ungültiges Backup
-      // darf den vorhandenen Bestand nicht zerstören.
-      const exercises = data.exercises
-      const logs = data.logs
-      // Alt-Exporte enthalten noch verschachtelte localBackup-Ketten — nicht zurückschreiben
-      const state = withoutBackupKeys(data.state ?? [])
-      if (!Array.isArray(exercises) || !Array.isArray(logs) || !Array.isArray(state)) {
-        throw new Error('Ungültiges Backup-Format')
-      }
-      if (exercises.length === 0) throw new Error('Backup enthält keine Übungen')
-      // Feld-Check: ein Record mit falschem Typ (z.B. dayAssignment als String) kommt
-      // sonst durch und crasht erst beim Rendern → weißer Screen.
-      // dayAssignment ist optional: PPL-only-Übungen (dips, pull_ups, ...) haben keins —
-      // ein heute exportiertes Backup wäre sonst nicht mehr importierbar.
-      if (!exercises.every(x => x?.id && typeof x.name === 'string' &&
-            (x.dayAssignment === undefined || Array.isArray(x.dayAssignment)))) {
-        throw new Error('Ungültiges Backup-Format')
-      }
-      if (!logs.every(l => l?.week > 0 && l?.day > 0 && Array.isArray(l.exercises))) {
-        throw new Error('Ungültiges Backup-Format')
-      }
-      if (!state.every(s => typeof s?.key === 'string')) {
-        throw new Error('Ungültiges Backup-Format')
-      }
+      // darf den vorhandenen Bestand nicht zerstören (Alt-Backups ohne Reha-Daten sind gültig).
+      const parsed = parseBackup(data)
+      const { exercises, logs, rehabLogs } = parsed
 
-      const count = `${exercises.length} Übungen, ${logs.length} Einheiten`
+      const count = `${exercises.length} Übungen, ${logs.length} Einheiten` +
+        (rehabLogs.length ? `, ${rehabLogs.length} Reha-Blöcke` : '')
       if (!confirm(`Backup importieren (${count})?\n\nAlle aktuellen Trainingsdaten in dieser App werden dabei ersetzt.`)) return
 
-      // Alles in einer Transaktion: schlägt ein Schritt fehl, rollt Dexie zurück
-      // und der bisherige Datenbestand bleibt erhalten.
-      await db.transaction('rw', db.exercises, db.workoutLogs, db.appState, async () => {
-        await db.exercises.clear()
-        await db.workoutLogs.clear()
-        await db.appState.clear()
-        // bulkPut statt bulkAdd: doppelte Keys im Backup würden sonst einen
-        // ConstraintError werfen und die ganze Transaktion zurückrollen.
-        await db.exercises.bulkPut(exercises)
-        if (logs.length) await db.workoutLogs.bulkPut(logs)
-        if (state.length) await db.appState.bulkPut(state)
-      })
+      await applyImport(parsed)
 
       setTick(t => t + 1)
       alert('Import erfolgreich!')

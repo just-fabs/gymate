@@ -93,6 +93,93 @@ export const REHAB_PROTOCOLS = {
       },
     },
 
+    // ─── Reha täglich (Schritt B, §0a + E12): jeden Tag gleich, unabhängig vom Training ───
+    // Zeitregel: Arbeit + 10 s Satzpause (Sätze − 1) + 12 s Wechsel zwischen den Übungen.
+    // `parts` = zwei Teile mit eigenem Wechsel (außen/innen), gemeinsame Haltezeit (Prefs-Key = `id`).
+    // Phase 2/3: bis Schritt C gilt der Block von Phase 1 (dailyBlockDef fällt darauf zurück).
+    // Reihenfolge fest: [Pendeln] → Bizeps → Außen → Innen → Schulterblätter → [Thread the Needle].
+    dailyBlock: {
+      1: {
+        switchS: 12,
+        leadS: 3,
+        core: [
+          { id: 'rehab_iso_biceps', mode: 'hold', sets: 5, holdS: 40, restS: 10, effort: '5–7/10',
+            holdRange: [5, 60] },
+          { id: 'rehab_iso_er_ir', parts: ['er', 'ir'], mode: 'hold', sets: 4, restS: 10,
+            holdS: { start: 10, max: 30, step: 5 }, holdRange: [5, 30], progressAfterDays: 3 },
+          // Schulterblätter: 1 Satz × 10 Wiederholungen à 5 s halten, 2 s lösen (E12)
+          { id: 'rehab_scap_setting', mode: 'reps', sets: 1, restS: 10, reps: 10, repHoldS: 5, releaseS: 2 },
+        ],
+        // Max. eine pro Tag; Pendeln als Erstes, Thread the Needle als Letztes (§0a.2)
+        optional: [
+          { id: 'rehab_pendulum', position: 'first', mode: 'hold', sets: 1, holdS: 60, restS: 10,
+            holdRange: [30, 120], chip: '+ Pendeln', when: 'Bei Ruheschmerz oder Steifigkeit' },
+          { id: 'rehab_thread_needle', position: 'last', mode: 'reps', sets: 2, restS: 10, reps: 8,
+            sides: ['rechte Seite', 'linke Seite'], tempoS: 4, chip: '+ Thread the Needle',
+            when: 'Bei Steifigkeit im oberen Rücken' },
+        ],
+      },
+    },
+
+    // Texte je Übung: `hint` = ein Satz, immer sichtbar; `how`/`mistake` = erstes Mal + Anleitungs-Sheet
+    exerciseInfo: {
+      rehab_pendulum: {
+        name: 'Pendeln',
+        hint: 'Mit der gesunden Hand abstützen, Arm locker hängen lassen und durch Körperschwung bewegen.',
+        how: 'Mit der gesunden Hand abstützen, vorbeugen, den betroffenen Arm locker hängen lassen. Durch Gewichtsverlagerung des Körpers schwingen: vor und zurück, seitlich, kleine Kreise. Der Arm bleibt passiv.',
+        mistake: 'Den Arm aktiv bewegen.',
+        link: 'https://www.nhsggc.org.uk/media/247487/shoulder-pendular-exercises.pdf',
+        linkLabel: 'nhsggc.org.uk',
+      },
+      rehab_iso_biceps: {
+        name: 'Isometrisches Bizeps-Halten',
+        hint: 'Oberarm am Körper, Ellbogen 90°. Mit der anderen Hand von oben dagegen drücken, nichts bewegt sich. Schulterblatt hinten-unten.',
+        how: 'Oberarm am Körper, Ellbogen 90°, Handfläche oben. Mit der anderen Hand von oben dagegen drücken oder unter die Tischplatte drücken. Nichts bewegt sich. Kraft 5–7 von 10. Schulterblatt hinten-unten, Schulter nicht hochziehen.',
+        mistake: 'Die Schulter hochziehen.',
+        link: 'https://www.rehabhero.ca/exercise/isometric-biceps-curl',
+        linkLabel: 'rehabhero.ca',
+      },
+      'rehab_iso_er_ir.er': {
+        name: 'Rotation außen, Türrahmen',
+        hint: 'Seitlich im Türrahmen, Ellbogen am Körper 90°. Handrücken gegen den Rahmen drücken. Schulterblatt hinten-unten.',
+        how: 'Seitlich im Türrahmen stehen, Ellbogen am Körper im 90°-Winkel. Den Handrücken gegen den Rahmen drücken, nichts bewegt sich. Schulterblatt hinten-unten, Schulter nicht hochziehen.',
+        mistake: 'Mit dem Oberkörper mitdrehen oder die Schulter hochziehen.',
+        link: 'https://www.nhsaaa.net/wp-content/uploads/section-1-weak-and-painful-shoulder.pdf',
+        linkLabel: 'nhsaaa.net (Level 1)',
+      },
+      'rehab_iso_er_ir.ir': {
+        name: 'Rotation innen, Türrahmen',
+        hint: 'Seitlich im Türrahmen, Ellbogen am Körper 90°. Handfläche gegen den Rahmen drücken. Schulterblatt hinten-unten.',
+        how: 'Seitlich im Türrahmen stehen, Ellbogen am Körper im 90°-Winkel. Die Handfläche gegen den Rahmen auf der anderen Seite drücken, nichts bewegt sich. Schulterblatt hinten-unten.',
+        mistake: 'Mit dem Oberkörper mitdrehen oder die Schulter hochziehen.',
+        link: 'https://www.nhsaaa.net/wp-content/uploads/section-1-weak-and-painful-shoulder.pdf',
+        linkLabel: 'nhsaaa.net (Level 1)',
+      },
+      rehab_scap_setting: {
+        name: 'Schulterblätter setzen',
+        hint: 'Aufrecht sitzen, Schulterblätter sanft nach hinten und unten ziehen, nicht zusammenpressen.',
+        how: 'Aufrecht sitzen. Die Schulterblätter sanft nach hinten und unten ziehen, 5 Sekunden halten, kurz lösen. Zehnmal.',
+        mistake: 'Die Schulterblätter zusammenpressen oder die Schultern hochziehen.',
+        link: 'https://www.cuh.nhs.uk/patient-information/scapular-stabilisation-exercises/',
+        linkLabel: 'cuh.nhs.uk',
+      },
+      rehab_thread_needle: {
+        name: 'Thread the Needle',
+        hint: 'Vierfüßlerstand. Einen Arm zur Decke drehen und hinterherschauen, dann unter dem Körper durchschieben.',
+        how: 'Vierfüßlerstand, beide Hände am Boden. Einen Arm zur Decke drehen und mit dem Blick folgen, dann den Arm unter dem Körper durchschieben. Je Ton eine Wiederholung. Erst rechte, dann linke Seite.',
+        mistake: 'Das Becken mitdrehen statt die Brustwirbelsäule.',
+        link: 'https://www.southtees.nhs.uk/resources/threading-the-needle/',
+        linkLabel: 'southtees.nhs.uk',
+      },
+    },
+
+    // Warnzeichen (§8) — Info-Karte im Reha-Bereich
+    warnings: [
+      'Schnalzen, danach eine Beule am Oberarm („Popeye-Zeichen“): Verdacht auf einen Riss, sofort ärztlich abklären.',
+      'Deutliche Kraftlosigkeit oder starker Nachtschmerz.',
+      'Nach 3–4 Wochen keine Besserung: Orthopädie oder Physiotherapie.',
+    ],
+
     // Anzeigename der ersetzten Übung („ersetzt Schrägbank“)
     replaceLabels: {
       bench_press: 'Bankdrücken',

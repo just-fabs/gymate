@@ -20,6 +20,18 @@ db.version(2).stores({
   appState: 'key'
 })
 
+// v3 (Reha täglich, Schritt B): Tabelle `rehabLogs` (ein Eintrag je Block und Tag, `date` =
+// Reha-Tag mit Wechsel um 04:00). Reha-Logs liegen bewusst NICHT in `workoutLogs`, damit sie nie in
+// TM, e1RM, Tonnage oder Fortschritts-Charts einfließen. Fortsetzungs-Stand (`rehabSession`) und
+// Präferenzen (`rehabPrefs`) liegen als appState-Keys (kein weiterer Bump nötig). Additiv: bestehende
+// Tabellen und Daten bleiben unverändert, es ist keine Datenmigration nötig.
+db.version(3).stores({
+  exercises: 'id, type, mainLift',
+  workoutLogs: '++id, week, day, date, completed, [week+day]',
+  appState: 'key',
+  rehabLogs: '++id, date, block'
+})
+
 // ─── Seed Data ────────────────────────────────────────────────────────────────
 // Aktueller Stand: Woche 6, Februar 2026
 

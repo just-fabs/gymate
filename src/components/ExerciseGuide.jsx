@@ -78,6 +78,16 @@ export default function ExerciseGuide({ exercise, guide, onClose }) {
           >
             <IconPlay size={13} /> Auf YouTube ansehen
           </a>
+          {guide?.link && (
+            <a
+              href={guide.link}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="block text-center text-sm text-muted underline min-h-[44px] leading-[44px]"
+            >
+              Anleitung öffnen
+            </a>
+          )}
 
           {/* Ausführung */}
           {guide?.steps && (

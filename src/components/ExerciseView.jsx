@@ -10,7 +10,7 @@ import ExerciseGuide from './ExerciseGuide'
 import { getGuide } from '../data/exerciseGuides'
 import {
   IconCheck, IconStop, IconFlame, IconBarbell, IconDumbbell,
-  IconChevronDown, IconChevronUp, IconInfo
+  IconChevronDown, IconChevronUp, IconInfo, IconHand
 } from './Icons'
 
 // ─── Stepper ─────────────────────────────────────────────────────────────────
@@ -116,7 +116,7 @@ export default function ExerciseView({
   onSetToggle, setTimes = [],
   warmupChecked, onWarmupCheck, onSkipAllWarmup, warmupSets,
   barbellWeight, plateCounts, lastTime, deloadActive = false,
-  nextExercise, children,
+  nextExercise, replacesName = null, children,
 }) {
   const [showDetails, setShowDetails] = useState(false)
   const [showWarmup, setShowWarmup]   = useState(false)
@@ -149,6 +149,11 @@ export default function ExerciseView({
   const checked = warmupChecked ?? [false, false, false, false, false]
   const warmupDone = checked.filter(Boolean).length
   const tmPreview = previewTMChange(exercise, exerciseLog)
+  // Reha: eingefrorene TMs (Faktor-Übungen) ändern sich nie — wie in der Deload-Einheit
+  const rehabFrozen = !!exerciseLog.tmFrozen
+  const tmLocked = deloadActive || rehabFrozen
+  const repsText = exerciseLog.repsLabel ?? repsPerSet ?? 'freie'
+  const rehabNote = exerciseLog.rehabNote ?? null
   const intensity = exercise.trainingMax > 0 && weight != null && !bodyweight
     ? Math.round((weight / exercise.trainingMax) * 1000) / 10 : null
 
@@ -164,7 +169,7 @@ export default function ExerciseView({
     )
     await db.workoutLogs.update(logId, { exercises: updatedExercises })
     // TM ableiten — in der Deload-Einheit nicht (TM eingefroren, siehe tmAfterWeightEdit)
-    const newTM = tmAfterWeightEdit(exercise, exerciseLog, newWeight, deloadActive)
+    const newTM = tmAfterWeightEdit(exercise, exerciseLog, newWeight, tmLocked)
     if (newTM != null) await db.exercises.update(exercise.id, { trainingMax: newTM })
     onUpdate()
   }
@@ -214,10 +219,28 @@ export default function ExerciseView({
           <IconInfo size={18} />
         </button>
       </div>
+      {replacesName && (
+        <span className="inline-block mt-1.5 px-2.5 py-0.5 rounded-full bg-raised text-xs text-muted">
+          ersetzt {replacesName}
+        </span>
+      )}
       <p className="text-sm text-muted num mt-1">
-        {setGoal} Sätze × {repsPerSet ?? 'freie'} Wdh
-        {rirTarget != null && <> · letzter Satz bis RIR {rirTarget}</>}
+        {setGoal} Sätze × {repsText} Wdh
+        {exerciseLog.rpe != null
+          ? <> · Start bei RPE {exerciseLog.rpe}</>
+          : rirTarget != null && <> · letzter Satz bis RIR {rirTarget}</>}
       </p>
+
+      {/* Reha-Pflichthinweis: immer sichtbar, nicht einklappbar */}
+      {rehabNote && (
+        <div className="mt-3 px-4 py-3 rounded-2xl bg-raised flex gap-3 items-start" role="note">
+          <span className="text-white flex-shrink-0 mt-0.5"><IconHand size={18} /></span>
+          <div>
+            <div className="text-sm font-semibold text-white leading-snug">{rehabNote.title}</div>
+            {rehabNote.detail && <div className="text-[13px] text-muted leading-snug mt-1">{rehabNote.detail}</div>}
+          </div>
+        </div>
+      )}
 
       {manuallyClosed && (
         <div className="mt-3 px-3 py-2 rounded-xl bg-raised text-xs text-muted">
@@ -399,8 +422,8 @@ export default function ExerciseView({
       {/* Live-Vorschau der Autoregulation */}
       {tmPreview && (
         <div className="mt-3 px-3 py-2 rounded-xl bg-surface text-xs text-muted text-center">
-          {deloadActive ? (
-            <>Deload-Woche · TM bleibt bei {Math.round(exercise.trainingMax * 10) / 10} kg</>
+          {tmLocked ? (
+            <>{rehabFrozen && !deloadActive ? 'Reha-Modus' : 'Deload-Woche'} · TM bleibt bei {Math.round(exercise.trainingMax * 10) / 10} kg</>
           ) : (
             <>
               {exerciseLog.setsCompleted}/{setGoal} Sätze, RIR {exerciseLog.rirOnLastSet} →{' '}

@@ -6,9 +6,11 @@ import {
   getSwapCandidates, getDaySlots, lastWorkoutTs, pauseDeloadDue, startPauseDeload,
   startManualDeload, PAUSE_DELOAD_DAYS
 } from '../logic/autoregulation'
-import { exportBackup, backupOverdue, daysSince } from '../logic/backup'
+import { exportBackup, backupOverdue, daysSince, localDate } from '../logic/backup'
 import { formatWeight } from '../logic/equipment'
 import { dayName, sessionTargets, allLoaded, PROGRAM_LABELS } from '../logic/program'
+import { rehabInEffect, inSlot, pausedSlotIds, replaceLabel, getProtocol } from '../logic/rehab'
+import RehabSwitch from '../components/RehabSwitch'
 import { IconAlert, IconChevronDown, IconChevronUp, IconDownload } from '../components/Icons'
 
 const MUSCLE_GROUP_LABELS = {
@@ -52,6 +54,8 @@ export default function Dashboard({ onNavigate }) {
   const allExercises = useLiveQuery(() => db.exercises.toArray())
   // Kein Lade-Notfallwert: solange `program` undefined ist, steht der Plan nicht (planReady)
   const program = useLiveQuery(async () => (await db.appState.get('program'))?.value ?? 'sbs')
+  // Reha-Zustand: null = nie eingeschaltet (geladen), undefined = lädt noch (→ planReady)
+  const rehab = useLiveQuery(async () => (await db.appState.get('rehab'))?.value ?? null)
   const deloadSuggestions = useLiveQuery(async () => {
     const entry = await db.appState.get('deloadSuggestions')
     return entry?.value ?? []
@@ -82,9 +86,10 @@ export default function Dashboard({ onNavigate }) {
   const deloadFactor = pauseDeload?.factor ?? 1
 
   const slots = useMemo(
-    () => (allExercises && program && day ? getDaySlots(allExercises, day, program) : []),
-    [allExercises, day, program]
+    () => (allExercises && program && day ? getDaySlots(allExercises, day, program, rehab) : []),
+    [allExercises, day, program, rehab]
   )
+  const rehabOn = rehabInEffect(program, rehab)
   const exerciseById = useMemo(
     () => Object.fromEntries((allExercises ?? []).map(e => [e.id, e])),
     [allExercises]
@@ -93,7 +98,8 @@ export default function Dashboard({ onNavigate }) {
   // Programm-spezifischer Schlüssel: SBS behält den alten Number-Key,
   // jedes weitere Programm bekommt sein eigenes Präfix (sonst überschreiben
   // sich die zuletzt gewählten Übungen zwischen PPL und Ganzkörper)
-  const selKey = program === 'sbs' ? day : program + day
+  // Reha-Plan hat eigene Auswahl (Slot-IDs unterscheiden sich vom Normalplan).
+  const selKey = program === 'sbs' ? day : (rehabOn ? 'gkreha' : program) + day
 
   // Auswahl initialisieren: zuletzt verwendete Auswahl für diesen Tag übernehmen
   useEffect(() => {
@@ -106,7 +112,7 @@ export default function Dashboard({ onNavigate }) {
       const next = {}
       const used = new Set()
       for (const slot of slots) {
-        const candidates = getSwapCandidates(slot, allExercises)
+        const candidates = getSwapCandidates(slot, allExercises, rehab, program)
         const wanted = candidates.find(e => e.id === daySaved[slot.id] && !used.has(e.id))
         const resolved = wanted ?? (!used.has(slot.id) ? slot : candidates.find(e => !used.has(e.id)) ?? slot)
         next[slot.id] = resolved.id
@@ -116,13 +122,13 @@ export default function Dashboard({ onNavigate }) {
     }
     init()
     return () => { cancelled = true }
-  }, [selKey, allExercises, slots])
+  }, [selKey, allExercises, slots, rehab])
 
   // Der Plan wird erst gezeigt, wenn ALLE Quellen geladen sind. Rechnet die Vorschau
   // mit Platzhaltern (noch keine Logs = Parität 0, kein Deload = Faktor 1), zeigt sie
   // ein anderes Schema als der Log, der beim Start entsteht — genau das sah aus wie
   // ein Wechsel von 3×3 auf 5×3 während der Einheit.
-  const planReady = allLoaded(allExercises, recentLogs, pauseDeload, program, session)
+  const planReady = allLoaded(allExercises, recentLogs, pauseDeload, program, session, rehab)
 
   // Log-Reihenfolge ist bereits korrekt (per slotIndex gespeichert) — nicht nachsortieren:
   // `exercise.order` fehlt den PPL-Übungen (nur `pplOrder`) und ergäbe NaN.
@@ -138,13 +144,16 @@ export default function Dashboard({ onNavigate }) {
           name: exercise.name,
           exercise,
           weight: exLog.weight,
+          repsLabel: exLog.repsLabel,
+          replaces: exLog.replaces,
           ...sessionTargets(exLog, exercise),
         }
       })
       .filter(Boolean)
     : slots.map(slot => {
-        const chosen = exerciseById[selections[slot.id]] ?? slot
-        const preview = planEntry(chosen, program, recentLogs, deloadFactor)
+        // Der Slot selbst trägt ggf. Reha-Felder (rehabReplaces) — Tausch-Wahl nicht
+        const chosen = inSlot(selections[slot.id] === slot.id ? slot : (exerciseById[selections[slot.id]] ?? slot), slot)
+        const preview = planEntry(chosen, program, recentLogs, deloadFactor, rehab)
         return {
           id: slot.id,
           name: chosen.name,
@@ -152,6 +161,8 @@ export default function Dashboard({ onNavigate }) {
           exercise: chosen,
           weight: preview.weight,
           repsPerSet: preview.repsPerSet,
+          repsLabel: preview.repsLabel,
+          replaces: preview.replaces,
           setGoal: preview.setGoal,
         }
       })
@@ -208,22 +219,45 @@ export default function Dashboard({ onNavigate }) {
   }
 
   const lastDateLabel = formatLastDate(recentLogs?.[0]?.date)
+  const rehabSince = rehabOn && rehab.startedAt ? formatLastDate(localDate(new Date(rehab.startedAt))) : null
+  const rehabPaused = rehabOn ? pausedSlotIds(rehab, day).map(id => exerciseById[id]?.name ?? id) : []
 
   const swappableSlots = slots.filter(
-    slot => allExercises && getSwapCandidates(slot, allExercises).length > 1
+    slot => allExercises && getSwapCandidates(slot, allExercises, rehab, program).length > 1
   )
 
   return (
     <div className="screen">
       <div className="screen-content">
+        {/* Reha-Schalter: erstes Element der Startseite (E1) */}
+        <RehabSwitch
+          program={program}
+          rehab={rehab}
+          activeLog={activeLog}
+          ready={planReady}
+        />
+
         {/* Header */}
         <div className="mb-5">
           <h1 className="text-white num">
-            {planReady ? `Woche ${week} · ${dayName(day, activeLog?.program ?? program)}` : '…'}
+            {!planReady
+              ? '…'
+              : rehabOn
+                ? `Reha · Phase ${rehab.phase ?? 1} · ${dayName(day, activeLog?.program ?? program)}`
+                : `Woche ${week} · ${dayName(day, activeLog?.program ?? program)}`}
           </h1>
           <p className="text-muted text-sm mt-1">
-            {PROGRAM_LABELS[program]}{lastDateLabel ? ` · Letztes Training ${lastDateLabel}` : ''}
+            {rehabOn
+              ? `Woche ${week}${rehabSince ? ` · seit ${rehabSince}` : ''}`
+              : <>{PROGRAM_LABELS[program]}{lastDateLabel ? ` · Letztes Training ${lastDateLabel}` : ''}</>}
           </p>
+          {rehabOn && (
+            <p className="text-[13px] text-muted mt-2 leading-snug">
+              Schmerzregel: beim Üben höchstens{' '}
+              <span className="text-white font-medium">{getProtocol(rehab).painLimit} von 10</span>,
+              am nächsten Morgen nicht schlechter.
+            </p>
+          )}
         </div>
 
         {/* Pausen-Deload: Vorschlag nach langer Trainingspause */}
@@ -336,13 +370,21 @@ export default function Dashboard({ onNavigate }) {
                 <div key={e.id} className="flex justify-between items-center min-h-[52px] border-t border-rule first-of-type:border-t-0">
                   <div className="min-w-0 pr-3">
                     <div className="text-sm font-medium text-white truncate">{e.name}</div>
-                    <div className="text-xs text-faint mt-0.5 num">{e.setGoal} Sätze × {e.repsPerSet} Wdh</div>
+                    <div className="text-xs text-faint mt-0.5 num">
+                      {e.setGoal} Sätze × {e.repsLabel ?? e.repsPerSet} Wdh
+                      {e.replaces && <> · ersetzt {replaceLabel(rehab, e.replaces, exerciseById[e.replaces]?.name)}</>}
+                    </div>
                   </div>
                   <span className={`text-base font-medium num whitespace-nowrap ${e.exercise?.type === 'main' ? 'text-primary' : 'text-white'}`}>
                     {formatWeight(e.exercise, e.weight)}
                   </span>
                 </div>
               ))}
+              {rehabPaused.length > 0 && (
+                <div className="border-t border-rule py-3 text-xs text-faint">
+                  Pausiert in Phase {rehab.phase ?? 1}: {rehabPaused.join(', ')}
+                </div>
+              )}
             </div>
           )}
 
@@ -389,7 +431,7 @@ export default function Dashboard({ onNavigate }) {
           {planReady && !activeLog && swappableSlots.length > 0 && showCustomize && (
             <div className="mt-2 space-y-2">
               {swappableSlots.map(slot => {
-                const candidates = getSwapCandidates(slot, allExercises)
+                const candidates = getSwapCandidates(slot, allExercises, rehab, program)
                 const selected = selections[slot.id] ?? slot.id
                 return (
                   <div key={slot.id} className="bg-surface rounded-2xl px-4 py-3">
@@ -404,10 +446,10 @@ export default function Dashboard({ onNavigate }) {
                           ([sId, id]) => sId !== slot.id && id === option.id
                         )
                         const isCurrent = selected === option.id
-                        const preview = previewValues(option, program, recentLogs, deloadFactor)
+                        const preview = planEntry(inSlot(option, slot), program, recentLogs, deloadFactor, rehab)
                         return (
                           <option key={option.id} value={option.id} disabled={chosenElsewhere && !isCurrent}>
-                            {option.name} — {formatWeight(option, preview.weight)} · {preview.repsPerSet}×{preview.setGoal}
+                            {option.name} — {formatWeight(option, preview.weight)} · {preview.repsLabel ?? preview.repsPerSet}×{preview.setGoal}
                           </option>
                         )
                       })}

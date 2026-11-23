@@ -6,19 +6,21 @@ import { PLATE_SIZES, DEFAULT_PLATE_COUNTS } from "../logic/plateCalculator"
 import { PLATE_GREYS } from "../components/BarbellView"
 import { calcBMR } from '../logic/calories'
 import { exportBackup, daysSince, getLocalBackup, restoreLocalBackup, withoutBackupKeys, resetProgress as resetProgressData, EMPTY_BODY_DATA } from '../logic/backup'
-import { IconCheck, IconAlert, IconDownload, IconUpload } from '../components/Icons'
+import { IconCheck, IconAlert, IconDownload, IconUpload, IconLock } from '../components/Icons'
 import ProgramSwitch from '../components/ProgramSwitch'
 import { primeAudio, beep } from '../logic/pause'
 import { allowedFrequencies, normalizeSchedule } from '../logic/program'
+import { isTmFrozen } from '../logic/rehab'
 import { isValidWeight } from '../logic/equipment'
 import { DEFAULT_PAUSE_DURATIONS } from '../db/database'
 import { version as APP_VERSION } from '../../package.json'
 
-function TMInput({ exercise, onUpdate }) {
+function TMInput({ exercise, onUpdate, frozen = false }) {
   const [val, setVal] = useState(exercise.trainingMax)
 
   async function save() {
     const num = parseFloat(val)
+    if (frozen) return
     if (!isValidWeight(exercise, num) || num === exercise.trainingMax) return
     await db.exercises.update(exercise.id, { trainingMax: num })
     onUpdate()
@@ -29,6 +31,11 @@ function TMInput({ exercise, onUpdate }) {
       <div>
         <div className="text-sm text-white font-medium">{exercise.name}</div>
         <div className="text-xs text-faint">{exercise.type}</div>
+        {frozen && (
+          <div className="text-xs text-faint flex items-center gap-1 mt-0.5">
+            <IconLock size={12} /> eingefroren während Reha
+          </div>
+        )}
       </div>
       <div className="flex items-center gap-2">
         <input
@@ -36,8 +43,11 @@ function TMInput({ exercise, onUpdate }) {
           value={val}
           onChange={e => setVal(e.target.value)}
           onBlur={save}
+          disabled={frozen}
+          aria-label={frozen ? `${exercise.name}: TM eingefroren während Reha` : undefined}
           className="w-20 bg-surface-2 text-white text-right px-2 py-1 rounded-lg
-                     border border-rule text-sm outline-none focus:border-white/40"
+                     border border-rule text-sm outline-none focus:border-white/40
+                     disabled:opacity-40"
           step="2.5"
           min="0"
         />
@@ -130,6 +140,10 @@ export default function Einstellungen() {
     const d = (await db.appState.get('currentDay'))?.value ?? 1
     return findActiveLog(w, d)
   })
+  // Aktiver Reha-Modus sperrt den Programmwechsel: Reha gilt nur im Ganzkörperplan —
+  // erst auf der Startseite ausschalten (statt still den Plan zu wechseln).
+  const rehabState = useLiveQuery(async () => (await db.appState.get('rehab'))?.value ?? null)
+  const rehabActive = rehabState?.active === true
   // Nur Frequenzen mit belegten Tagen — Tag 4–6 ohne Übungen wäre eine Sackgasse
   const frequencyOptions = exercises ? allowedFrequencies(exercises, program) : [3]
   const mainExercises  = exercises?.filter(e => e.type === 'main') ?? []
@@ -141,7 +155,7 @@ export default function Einstellungen() {
   }
 
   async function saveProgram(next) {
-    if (activeLog) return
+    if (activeLog || rehabActive) return
     setProgram(next)
     await db.appState.put({ key: 'program', value: next })
     if (next === 'sbs') {
@@ -354,7 +368,12 @@ export default function Einstellungen() {
         {/* Trainingsprogramm */}
         <div className="card mb-3">
           <h2 className="text-base font-medium text-white mb-3">Trainingsprogramm</h2>
-          <ProgramSwitch program={program} onChange={saveProgram} disabled={!!activeLog} />
+          <ProgramSwitch program={program} onChange={saveProgram} disabled={!!activeLog || !!rehabActive} />
+          {rehabActive && !activeLog && (
+            <div className="text-xs text-faint mt-1 text-center">
+              Reha-Modus läuft — Programmwechsel erst nach dem Ausschalten (Startseite)
+            </div>
+          )}
           {activeLog && (
             <div className="text-xs text-faint mt-1 text-center">
               Programmwechsel erst nach Abschluss/Verwerfen der aktiven Einheit
@@ -598,7 +617,7 @@ export default function Einstellungen() {
           <h2 className="text-base font-medium text-white mb-3">Training Maxes — Haupthebungen</h2>
           <div className="space-y-2">
             {mainExercises.map(ex => (
-              <TMInput key={`${ex.id}:${ex.trainingMax}`} exercise={ex} onUpdate={() => setTick(t => t + 1)} />
+              <TMInput key={`${ex.id}:${ex.trainingMax}`} frozen={isTmFrozen(rehabState, ex.id)} exercise={ex} onUpdate={() => setTick(t => t + 1)} />
             ))}
           </div>
         </div>
@@ -608,7 +627,7 @@ export default function Einstellungen() {
           <h2 className="text-base font-medium text-white mb-3">Training Maxes — Hilfsübungen</h2>
           <div className="space-y-2">
             {otherExercises.map(ex => (
-              <TMInput key={`${ex.id}:${ex.trainingMax}`} exercise={ex} onUpdate={() => setTick(t => t + 1)} />
+              <TMInput key={`${ex.id}:${ex.trainingMax}`} frozen={isTmFrozen(rehabState, ex.id)} exercise={ex} onUpdate={() => setTick(t => t + 1)} />
             ))}
           </div>
         </div>

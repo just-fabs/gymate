@@ -2,6 +2,10 @@ import { db, calcWeight, getState, setState } from '../db/database'
 import { pplScheme, countPPLIn } from './program'
 import { isDumbbell, dumbbellTotal, isValidWeight } from './equipment'
 import { daysSince, localDate } from './backup'
+import {
+  applyRehabSlots, blockedIds, rehabInEffect, effectiveRule, rehabLogFields, rehabLogMarker,
+  inSlot, isRehabOnly,
+} from './rehab'
 
 /**
  * Arbeitsgewicht inkl. Hantel-Raster: Kurzhanteln nur in einstellbaren Stufen.
@@ -18,20 +22,24 @@ function workingWeight(exercise, intensity, factor = 1) {
  * den Wechsel zwischen Volumen- (5×3, leichter) und Intensitätseinheit (3×3).
  * `factor` = temporärer Gewichtsfaktor der Deload-Woche (1 = normal).
  */
-export function buildExerciseLogs(exercises, program = 'sbs', counts = {}, factor = 1) {
+export function buildExerciseLogs(exercises, program = 'sbs', counts = {}, factor = 1, rehab = null) {
+  const inRehab = rehabInEffect(program, rehab)
   return exercises.map(e => {
     const scheme = pplScheme(counts[e.id], e, program)
     const intensity = scheme?.intensity ?? e.intensity
+    // Reha-Lastregeln (Daten in rehabProtocols.js): Faktor, Satzschema, Mindest-RIR.
+    const rule = inRehab ? effectiveRule(rehab, e) : null
     return {
       exerciseId: e.id,
-      weight: workingWeight(e, intensity, factor),
-      repsPerSet: e.repsPerSet,
+      weight: workingWeight(e, intensity, factor * (rule?.factor ?? 1)),
+      repsPerSet: rule?.repsPerSet ?? e.repsPerSet,
       intensity,
-      setGoal: scheme?.setGoal ?? e.setGoal,
+      setGoal: rule?.setGoal ?? scheme?.setGoal ?? e.setGoal,
       setsCompleted: null,
       rirOnLastSet: null,
-      lastSetRIRTarget: e.lastSetRIRTarget,
-      notes: ''
+      lastSetRIRTarget: Math.max(e.lastSetRIRTarget ?? 0, rule?.minRIR ?? 0),
+      notes: '',
+      ...rehabLogFields(program, rehab, e)
     }
   })
 }
@@ -43,16 +51,16 @@ export function buildExerciseLogs(exercises, program = 'sbs', counts = {}, facto
  * (z.B. `[]`, solange useLiveQuery noch lädt) ergibt Parität 0 und damit ein
  * anderes Schema als die Einheit später wirklich bekommt (5×3 statt 3×3).
  */
-export function planExerciseLogs(exercises, program = 'sbs', logs = [], factor = 1) {
+export function planExerciseLogs(exercises, program = 'sbs', logs = [], factor = 1, rehab = null) {
   const counts = Object.fromEntries(
     exercises.filter(e => e.type === 'main').map(e => [e.id, countPPLIn(logs, e.id)])
   )
-  return buildExerciseLogs(exercises, program, counts, factor)
+  return buildExerciseLogs(exercises, program, counts, factor, rehab)
 }
 
 /** Plan-Eintrag einer einzelnen Übung (Vorschau, Fortschritt-Kachel) — dieselbe Quelle. */
-export function planEntry(exercise, program = 'sbs', logs = [], factor = 1) {
-  return planExerciseLogs([exercise], program, logs, factor)[0]
+export function planEntry(exercise, program = 'sbs', logs = [], factor = 1, rehab = null) {
+  return planExerciseLogs([exercise], program, logs, factor, rehab)[0]
 }
 
 // ─── Pausen-Deload (>14 Tage ohne Training) ──────────────────────────────────
@@ -135,6 +143,15 @@ export async function findActiveLog(week, day) {
  * Exakt gemäß SBS-Spezifikation.
  */
 export function calculateNewTrainingMax(exercise, log) {
+  // Reha: eingefrorene TMs bleiben unangetastet; Ersatzübungen steigen höchstens um tmCapPct.
+  if (log.tmFrozen) return exercise.trainingMax
+  const next = baseNewTrainingMax(exercise, log)
+  return log.tmCapPct != null
+    ? Math.min(next, exercise.trainingMax * (1 + log.tmCapPct))
+    : next
+}
+
+function baseNewTrainingMax(exercise, log) {
   // Accessories: +2,5 kg ab 2 RIR über Ziel, +1,25 kg bei 1 RIR über Ziel.
   // Auf oder unter dem Ziel bleibt der TM stehen — Accessories senken nie ab.
   if (exercise.type === 'accessory') {
@@ -243,6 +260,8 @@ export async function completeWorkout(logId, frequency) {
   // systematisch hohe RIR und würde den TM hochziehen — dann käme man nie bei
   // 100 % heraus. Ein Deload ist keine Progressionswoche.
   const pauseDeload = await getState('pauseDeload')
+  // Reha-Modus: Freeze (`tmFrozen`) und +1 %-Deckel (`tmCapPct`) stammen NUR aus den Feldern
+  // des Übungs-Logs (festgeschrieben beim Start der Einheit, E10/S2) — nie aus dem aktuellen State.
 
   // Training Maxes updaten
   for (const exerciseLog of log.exercises) {
@@ -253,7 +272,7 @@ export async function completeWorkout(logId, frequency) {
     const exercise = await db.exercises.get(exerciseLog.exerciseId)
     if (!exercise) continue
 
-    if (pauseDeload) {
+    if (pauseDeload || exerciseLog.tmFrozen) {
       // Werte trotzdem eintragen, damit die Zusammenfassung "±0 %" statt einer Lücke zeigt
       exerciseLog.prevTrainingMax = exercise.trainingMax
       exerciseLog.newTrainingMax = exercise.trainingMax
@@ -298,20 +317,26 @@ export async function completeWorkout(logId, frequency) {
  * Liefert alle tauschbaren Alternativen für einen Übungs-Slot:
  * Accessories über die Muskelgruppe, Haupt-/Variationsübungen über die swapGroup.
  */
-export function getSwapCandidates(slotExercise, allExercises) {
+export function getSwapCandidates(slotExercise, allExercises, rehab = null, program = 'gk') {
+  // Reha: gesperrte IDs der Phase (inkl. ersetzter Originale) sind nie Tauschkandidat
+  // (der Slot selbst bleibt). Reha-only-Übungen gibt es im Normalplan nicht als Tausch (K6).
+  const inRehab = rehabInEffect(program, rehab)
+  const blocked = inRehab ? blockedIds(rehab) : new Set()
+  const allowed = e => e.id === slotExercise.id
+    || (!blocked.has(e.id) && (inRehab || !isRehabOnly(e.id)))
   if (slotExercise.type === 'accessory') {
-    return allExercises.filter(e => e.type === 'accessory' && e.muscleGroup === slotExercise.muscleGroup)
+    return allExercises.filter(e => e.type === 'accessory' && e.muscleGroup === slotExercise.muscleGroup && allowed(e))
   }
   if (!slotExercise.swapGroup) return [slotExercise]
-  return allExercises.filter(e => e.type !== 'accessory' && e.swapGroup === slotExercise.swapGroup)
+  return allExercises.filter(e => e.type !== 'accessory' && e.swapGroup === slotExercise.swapGroup && allowed(e))
 }
 
 /**
  * Die Slots eines Trainingstags: alle zugewiesenen Übungen außer reinen Tausch-Optionen.
  * Im PPL-Programm zählen `pplDays`/`pplOrder` statt `dayAssignment`/`order`,
- * im Ganzkörper-Programm `gkDays`/`gkOrder`.
+ * im Ganzkörper-Programm `gkDays`/`gkOrder`. Mit aktivem `rehab` (nur gk) gilt der Reha-Override.
  */
-export function getDaySlots(allExercises, day, program = 'sbs') {
+export function getDaySlots(allExercises, day, program = 'sbs', rehab = null) {
   const daysOf = e => {
     if (program === 'ppl') return e.pplDays ?? []
     if (program === 'gk') return e.gkDays ?? []
@@ -323,9 +348,13 @@ export function getDaySlots(allExercises, day, program = 'sbs') {
     return e.order
   }
 
-  return allExercises
+  const slots = allExercises
     .filter(e => daysOf(e).includes(day) && !(e.type === 'accessory' && e.isSwapOption))
     .sort((a, b) => ordOf(a) - ordOf(b))
+
+  // Reha-Modus (nur gk): Plan-Override über die Protokolldaten — gleiche Quelle für
+  // Vorschau, Nachtrag und Log-Erstellung.
+  return rehabInEffect(program, rehab) ? applyRehabSlots(slots, allExercises, day, rehab) : slots
 }
 
 /**
@@ -339,11 +368,12 @@ export async function createActiveLogWithSelections(week, day, selections = {}, 
   if (existing) return existing
 
   const allExercises = await db.exercises.toArray()
-  const slots = getDaySlots(allExercises, day, program)
+  const rehab = (await getState('rehab')) ?? null
+  const slots = getDaySlots(allExercises, day, program, rehab)
 
   const usedIds = new Set()
   const finalExercises = slots.map((slot, slotIndex) => {
-    const candidates = getSwapCandidates(slot, allExercises)
+    const candidates = getSwapCandidates(slot, allExercises, rehab, program)
     const wanted = candidates.find(e => e.id === selections[slot.id] && !usedIds.has(e.id))
     // Reihenfolge der Fallbacks KORREKT: nur unbenutzte Übungen wählen. Der frühere
     // finale `?? slot`-Fallback konnte eine bereits vergebene Übung duplizieren
@@ -356,9 +386,11 @@ export async function createActiveLogWithSelections(week, day, selections = {}, 
       null
     if (!resolved) return null
     usedIds.add(resolved.id)
+    // Der Slot selbst trägt ggf. Reha-Felder (rehabReplaces) — die Kandidatenliste nicht.
+    const chosen = inSlot(resolved, slot)
     // Slot-Position statt `slot.order`: getDaySlots sortiert bereits programm-abhängig
     // (PPL nutzt pplOrder), `order` würde die PPL-Reihenfolge wieder zerwürfeln.
-    return { exercise: resolved, order: slotIndex }
+    return { exercise: chosen, order: slotIndex }
   }).filter(Boolean)
 
   // Ohne Übungen keinen Log anlegen: ein leerer Log liesse sich nie abschliessen
@@ -377,13 +409,16 @@ export async function createActiveLogWithSelections(week, day, selections = {}, 
     finalExercises.sort((a, b) => a.order - b.order).map(f => f.exercise),
     program,
     allLogs,
-    factor
+    factor,
+    rehab
   )
+  const rehabMarker = rehabLogMarker(program, rehab)
 
   const id = await db.workoutLogs.add({
     week,
     day,
     program,
+    ...(rehabMarker ? { rehab: rehabMarker } : {}),
     date: localDate(),
     startedAt: Date.now(),
     exercises: exerciseLogs,
@@ -432,13 +467,14 @@ const logPos = l => l.week * 10 + l.day
  * `baselines` ({exerciseId: logPos}) legt nach Deload/Ignorieren das alte Fenster still —
  * gezählt werden nur Logs danach, also erst 3 NEUE Abwärts-Logs lösen erneut aus.
  */
-export function findDeloadSuggestions(logs, mainExercises, baselines = {}) {
+export function findDeloadSuggestions(logs, mainExercises, baselines = {}, frozenIds = []) {
   const completedLogs = logs
     .filter(l => l.completed)
     .sort((a, b) => logPos(a) - logPos(b))
   const suggestions = []
 
   for (const exercise of mainExercises) {
+    if (frozenIds.includes(exercise.id)) continue // Reha: eingefrorener TM wird nie gesenkt
     const baseline = baselines[exercise.id] ?? -Infinity
     const exerciseLogs = completedLogs
       .filter(log => logPos(log) > baseline)
@@ -462,10 +498,17 @@ export function findDeloadSuggestions(logs, mainExercises, baselines = {}) {
   return suggestions
 }
 
+async function frozenRehabIds() {
+  const rehab = await getState('rehab')
+  return rehab?.active === true ? Object.keys(rehab.frozenTMs ?? {}) : []
+}
+
 async function currentDeloadSuggestions() {
   const logs = await db.workoutLogs.toArray()
   const mainExercises = await db.exercises.filter(e => e.type === 'main').toArray()
-  return findDeloadSuggestions(logs, mainExercises, (await getState('deloadBaseline')) ?? {})
+  return findDeloadSuggestions(
+    logs, mainExercises, (await getState('deloadBaseline')) ?? {}, await frozenRehabIds()
+  )
 }
 
 /**

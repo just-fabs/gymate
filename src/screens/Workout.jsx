@@ -5,6 +5,7 @@ import ExerciseView from '../components/ExerciseView'
 import PauseTimerCard from '../components/PauseTimerCard'
 import CardioWarmup from '../components/CardioWarmup'
 import WorkoutSummary from '../components/WorkoutSummary'
+import { replaceLabel } from '../logic/rehab'
 import { completeWorkout, skipWorkout, forceCompleteWorkout, findActiveLog, closeTiming } from '../logic/autoregulation'
 import { lastSessionDurationMs } from '../logic/stats'
 import { calcWarmupSets } from '../logic/warmup'
@@ -697,6 +698,7 @@ export default function Workout({ onNavigate }) {
               {elapsedSecs > 0 && <> · {formatElapsed(elapsedSecs)}</>}
               {prevDuration !== null && <> · zuletzt {formatElapsed(prevDuration)}</>}
               {log.deload && <> · Deload −10 % · TM eingefroren</>}
+              {log.rehab && <> · Reha · Phase {log.rehab.phase}</>}
             </p>
 
             {curIdx === 0 && <div className="mt-3"><CardioWarmup initialDone={cardioDone} onDone={markCardioDone} /></div>}
@@ -719,6 +721,9 @@ export default function Workout({ onNavigate }) {
                 plateCounts={barbellConfig.plateCounts}
                 lastTime={lastByExercise[curLog.exerciseId]}
                 deloadActive={!!log.deload}
+                replacesName={curLog.replaces
+                  ? replaceLabel(log.rehab, curLog.replaces, exercises[curLog.replaces]?.name)
+                  : null}
                 nextExercise={nextInfo}
               >
                 {(pauseEnabled || pauseRunning || pauseRemaining === 0) && (

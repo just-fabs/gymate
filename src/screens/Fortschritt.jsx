@@ -58,6 +58,8 @@ export default function Fortschritt() {
         .map(log => {
           const el = log.exercises.find(e => e.exerciseId === selectedLift)
           if (!el) return null
+          // Reha: lastreduzierte Einheiten (Faktor) sähen wie ein Leistungseinbruch aus
+          if (el.rehabFactor != null) return null
           let value
           if (chartMode === 'weight') {
             value = el.weight

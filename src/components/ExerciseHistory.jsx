@@ -19,7 +19,9 @@ export function exerciseTimeline(logs, exerciseId) {
         week: log.week,
         day: log.day,
         program: log.program ?? 'sbs',
-        e1rm: sessionE1RM(el),
+        // Reha: lastreduzierte Einheiten (Faktor) nicht als Leistungseinbruch zeigen
+        e1rm: el.rehabFactor != null ? null : sessionE1RM(el),
+        rehab: log.rehab ?? null,
         weight: el.weight,
         setsCompleted: el.setsCompleted,
         setGoal: el.setGoal,

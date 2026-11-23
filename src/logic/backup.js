@@ -68,6 +68,8 @@ export async function restoreLocalBackup(data) {
     // appState NICHT komplett leeren: Backup-Buchhaltung/autoBackupEnabled behalten.
     // bulkPut statt bulkAdd: bestehende Keys (currentWeek, ...) würden sonst einen
     // ConstraintError werfen und die ganze Transaktion still zurückrollen.
+    // Reha-Zustand gehört zu den TMs im Snapshot: fehlt er dort, darf kein veralteter bleiben.
+    await db.appState.delete('rehab')
     await db.appState.bulkPut(withoutBackupKeys(data.state))
     await db.exercises.bulkPut(data.exercises)
     await db.workoutLogs.bulkPut(data.logs)
@@ -89,6 +91,8 @@ export async function resetProgress() {
       'deloadBaseline', 'lastSelections',
       // Laufende Pausen-Deload-Phase gehört zum Fortschritt — sonst −10 % auf frischen TMs
       'pauseDeload', 'pauseDeloadPromptedFor', 'cardioByLog',
+      // Reha-Zustand (inkl. eingefrorener TMs) ist Fortschrittsstand: TMs gehen auf Seed zurück
+      'rehab',
     ])
     await db.appState.put({ key: 'currentWeek', value: 1 })
     await db.appState.put({ key: 'currentDay', value: 1 })

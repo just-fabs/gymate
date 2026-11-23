@@ -334,7 +334,76 @@ export const EXERCISES_SEED = [
     gkOrder: 6
   },
 
+  // === REHA-ÜBUNGEN (Bizepssehne, Inkrement A) ===
+  // Eigene IDs mit eigenem TM, damit die Original-TMs (Bank, Rudern, Klimmzüge …)
+  // nicht verfälscht werden. Kein gkDays/dayAssignment: sie stehen nur über den
+  // Reha-Override (rehabProtocols.js) im Plan, nie im normalen Ganzkörperplan.
+  // Start-TMs so gewählt, dass das Arbeitsgewicht ≈ E9 (1) passt (danach Autoregulation).
+  {
+    // Kurzhantel = Gesamtgewicht: TM 32,5 × 0,75 → 25 kg gesamt (2 × 12,5 — nächste Hantel-Raste zu 2 × 12)
+    id: 'db_floor_press',
+    name: 'DB Floor Press',
+    type: 'variation',
+    muscleGroup: 'chest',
+    mainLift: 'bench_press',
+    swapGroup: 'bench',
+    equipment: 'dumbbell',
+    trainingMax: 32.5,
+    intensity: 0.75,
+    repsPerSet: 8,
+    setGoal: 3,
+    lastSetRIRTarget: 0,
+    rounding: 5
+  },
+  {
+    id: 'landmine_row',
+    name: 'Landmine Row',
+    type: 'variation',
+    muscleGroup: 'back',
+    mainLift: null,
+    swapGroup: 'pull',
+    equipment: 'landmine',
+    trainingMax: 34,
+    intensity: 0.75,
+    repsPerSet: 10,
+    setGoal: 3,
+    lastSetRIRTarget: 0,
+    rounding: 2.5
+  },
+  {
+    id: 'landmine_press',
+    name: 'Landmine Press',
+    type: 'variation',
+    muscleGroup: 'shoulders',
+    mainLift: 'push_press',
+    swapGroup: 'press',
+    equipment: 'landmine',
+    trainingMax: 20,
+    intensity: 0.75,
+    repsPerSet: 8,
+    setGoal: 3,
+    lastSetRIRTarget: 0,
+    rounding: 2.5
+  },
+
   // === ACCESSORIES ===
+  {
+    // Accessory (additive Progression, wie Face Pulls); swapGroup nur der Vollständigkeit
+    // halber (Anforderung 6.4) — für Accessories zählt muscleGroup.
+    id: 'straight_arm_pulldown',
+    name: 'Straight-Arm Pulldown',
+    type: 'accessory',
+    muscleGroup: 'lats',
+    mainLift: null,
+    swapGroup: 'pull',
+    equipment: 'cable',
+    trainingMax: 20,
+    intensity: 1.0,
+    repsPerSet: 12,
+    setGoal: 3,
+    lastSetRIRTarget: 2,
+    rounding: 2.5
+  },
   {
     // Körpergewicht: TM 0 = Zusatzgewicht am Gürtel. Als accessory läuft die
     // Progression additiv (+1,25/+2,5 kg) — prozentual wäre bei TM 0 ein No-Op.
@@ -559,6 +628,12 @@ export const EXERCISES_SEED = [
   }
 ]
 
+/** Seed-Übungen, die der Bestand noch nicht kennt (Migration für bestehende Installationen). */
+export function missingSeedExercises(existing) {
+  const have = new Set(existing.map(e => e.id))
+  return EXERCISES_SEED.filter(e => !have.has(e.id))
+}
+
 // ─── Init / Seed ──────────────────────────────────────────────────────────────
 // Single-Flight: parallele initDB()-Aufrufe (React-StrictMode-Effekt / zwei Tabs)
 // sollen nicht doppelt seeden (sonst ConstraintError beim zweiten bulkAdd).
@@ -584,7 +659,7 @@ async function _initDBImpl() {
     try {
       const existing = await db.exercises.toArray()
       const byId = Object.fromEntries(existing.map(e => [e.id, e]))
-      const missing = EXERCISES_SEED.filter(e => !byId[e.id])
+      const missing = missingSeedExercises(existing)
       if (missing.length > 0) await db.exercises.bulkAdd(missing)
 
       const ACCESSORY_GROUPS = {

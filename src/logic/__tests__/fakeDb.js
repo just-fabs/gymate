@@ -12,6 +12,32 @@ function table(keyPath) {
     async update(key, patch) { if (rows.has(key)) rows.set(key, { ...rows.get(key), ...clone(patch) }) },
     async delete(key) { rows.delete(key) },
     async bulkDelete(keys) { for (const k of keys) rows.delete(k) },
+    async count() { return rows.size },
+    async bulkAdd(list) {
+      for (const o of list) {
+        if (rows.has(o[keyPath])) throw new Error(`ConstraintError ${o[keyPath]}`)
+        rows.set(o[keyPath], clone(o))
+      }
+    },
+    // ++id-Tabellen (workoutLogs): fortlaufende Schlüssel wie Dexie
+    async add(obj) {
+      const id = obj[keyPath] ?? Math.max(0, ...[...rows.keys()].filter(Number.isFinite)) + 1
+      rows.set(id, { ...clone(obj), [keyPath]: id })
+      return id
+    },
+    // Nur der Compound-Index [a+b] aus findActiveLog: where(..).equals([x,y]).filter(fn).first()
+    where(index) {
+      const fields = index.replace(/[[\]]/g, '').split('+')
+      return {
+        equals: vals => ({
+          filter: fn => ({
+            first: async () => [...rows.values()]
+              .filter(r => fields.every((f, i) => r[f] === vals[i]) && fn(r))
+              .map(clone)[0],
+          }),
+        }),
+      }
+    },
     async clear() { rows.clear() },
     filter(fn) { return { toArray: async () => [...rows.values()].filter(fn).map(clone) } },
   }

@@ -5,6 +5,7 @@ import { planExerciseLogs, getDaySlots } from '../logic/autoregulation'
 import { dayName, prefillKey } from '../logic/program'
 import { isDumbbell } from '../logic/equipment'
 import { localDate } from '../logic/backup'
+import { rehabLogMarker } from '../logic/rehab'
 import { IconX, IconCheck } from './Icons'
 
 const today = () => localDate()
@@ -26,6 +27,7 @@ export default function LogNachtragen({ onClose }) {
   const [week, setWeek] = useState(1)
   const [day, setDay] = useState(1)
   const [program, setProgram] = useState('sbs')
+  const [rehab, setRehab] = useState(null)
   const [frequency, setFrequency] = useState(3)
   const [rows, setRows] = useState([])
   const [loaded, setLoaded] = useState(false)
@@ -40,6 +42,7 @@ export default function LogNachtragen({ onClose }) {
       setWeek((await getState('currentWeek')) ?? 1)
       setDay((await getState('currentDay')) ?? 1)
       setProgram((await getState('program')) ?? 'sbs')
+      setRehab((await getState('rehab')) ?? null)
       setFrequency((await getState('frequency')) ?? 3)
       setLoaded(true)
     }
@@ -54,13 +57,14 @@ export default function LogNachtragen({ onClose }) {
     const key = prefillKey({ loaded, allExercises, allLogs, program, day })
     if (key == null || key === prefilledFor.current) return
     prefilledFor.current = key
-    const slots = getDaySlots(allExercises, day, program)
-    setRows(planExerciseLogs(slots, program, allLogs).map(entry => ({
+    // Reha: gleicher Override wie im Plan — gesperrte Übungen können nicht nachgetragen werden
+    const slots = getDaySlots(allExercises, day, program, rehab)
+    setRows(planExerciseLogs(slots, program, allLogs, 1, rehab).map(entry => ({
       ...entry,
       setsCompleted: entry.setGoal,
       rirOnLastSet: entry.lastSetRIRTarget,
     })))
-  }, [loaded, allExercises, allLogs, day, program])
+  }, [loaded, allExercises, allLogs, day, program, rehab])
 
   const byId = Object.fromEntries((allExercises ?? []).map(e => [e.id, e]))
 
@@ -77,6 +81,7 @@ export default function LogNachtragen({ onClose }) {
         week: Number(week) || 1,
         day,
         program,
+        ...(rehabLogMarker(program, rehab) ? { rehab: rehabLogMarker(program, rehab) } : {}),
         date,
         startedAt: ts,
         endedAt: ts,

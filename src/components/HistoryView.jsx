@@ -251,7 +251,7 @@ export default function HistoryView() {
               <div className="flex items-center justify-between">
                 <div>
                   <div className="font-semibold text-white text-sm">
-                    {dayName(log.day, log.program ?? 'sbs')} — Woche {log.week}
+                    {dayName(log.day, log.program ?? 'sbs')} — Woche {log.week}{log.rehab ? ' · Reha' : ''}
                   </div>
                   <div className="text-xs text-faint flex items-center gap-1.5">
                     {log.date}
@@ -296,7 +296,7 @@ export default function HistoryView() {
                 >
                   <div className="text-left">
                     <div className="font-semibold text-white text-sm">
-                      Woche {log.week} — {dayName(log.day, log.program ?? 'sbs')}
+                      Woche {log.week} — {dayName(log.day, log.program ?? 'sbs')}{log.rehab ? ' · Reha' : ''}
                     </div>
                     <div className="text-xs text-faint">{log.date}</div>
                   </div>

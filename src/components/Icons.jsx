@@ -49,3 +49,6 @@ export const IconInfo = p => <Svg {...p}><circle cx="12" cy="12" r="10" /><path 
 export const IconRun = p => <Svg {...p}><circle cx="14" cy="4" r="2" /><path d="m10 22 2.5-5" /><path d="m17 22-3-6-4-3 1.5-6" /><path d="m7 12 2.5-5 4 1 3 3 3 .5" /></Svg>
 export const IconDownload = p => <Svg {...p}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5" /><path d="M12 15V3" /></Svg>
 export const IconUpload = p => <Svg {...p}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m17 8-5-5-5 5" /><path d="M12 3v12" /></Svg>
+
+export const IconLock = p => <Svg {...p}><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></Svg>
+export const IconHand = p => <Svg {...p}><path d="M18 11V6a2 2 0 0 0-4 0" /><path d="M14 10V4a2 2 0 0 0-4 0v2" /><path d="M10 10.5V6a2 2 0 0 0-4 0v8" /><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" /></Svg>

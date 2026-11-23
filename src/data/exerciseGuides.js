@@ -4,6 +4,7 @@
  * - pattern (+ barFront): Bewegungsmuster für die Animation (MovementLoop.jsx)
  * - videoId: kuratiertes Kurz-Tutorial (<4 min) auf YouTube, per Klick geladen
  * - search: Suchbegriff für den "Auf YouTube ansehen"-Button
+ * - link: optionale Anleitungsseite (öffnet in neuem Tab)
  */
 
 export const MUSCLE_LABELS = {
@@ -525,6 +526,79 @@ export const EXERCISE_GUIDES = {
     ],
     search: 'Hanging Leg Raise Ausführung',
     videoId: 'hdng3Nm1x_E',
+  },
+  // ─── Reha-Übungen (Inkrement A) — `link` = Anleitung aus der Anforderung ───
+  db_floor_press: {
+    primary: ['chest', 'triceps'],
+    secondary: ['shoulders_front'],
+    pattern: 'bench',
+    steps: [
+      'Rücken am Boden, Knie gebeugt, Handflächen zueinander',
+      'Kurzhanteln über der Brust, Schulterblätter flach am Boden',
+      'Ablassen, bis der Oberarm den Boden berührt, kurz absetzen',
+      'Kontrolliert wieder hochdrücken',
+    ],
+    tips: [
+      'Neutraler Griff — nur wenn es schmerzfrei geht',
+      'Kein starkes Hohlkreuz: damit holt man sich die tiefe Position zurück',
+      'Reha-Start bei RPE 6: etwa 4 Wiederholungen bleiben übrig',
+    ],
+    search: 'Dumbbell Floor Press neutral grip Ausführung',
+    link: 'https://www.exerciselibrary.com/exercise/dumbbell-floor-press-neutral-grip/',
+  },
+  straight_arm_pulldown: {
+    primary: ['lats'],
+    secondary: ['triceps', 'abs'],
+    pattern: 'pulldown',
+    steps: [
+      'Vor dem Lat-Turm stehen, leicht vorgebeugt',
+      'Arme fast gestreckt, Stange oder Seil oben greifen',
+      'Im Bogen bis zu den Oberschenkeln ziehen',
+      'Langsam und kontrolliert zurückführen',
+    ],
+    tips: [
+      'Ellbogen nicht beugen — sonst wird es ein Trizeps- bzw. Ruderzug',
+      'Schulterblätter aktiv nach hinten/unten',
+      'Leichtes Gewicht, RIR ≥ 3',
+    ],
+    search: 'Straight Arm Pulldown Ausführung',
+    link: 'https://www.puregym.com/exercises/back/lat-exercises/straight-arm-lat-pulldown/',
+  },
+  landmine_row: {
+    primary: ['lats', 'rear_delts'],
+    secondary: ['biceps', 'lower_back'],
+    pattern: 'row',
+    steps: [
+      'Über der Stange stehen, Hüfte gebeugt, Rücken gerade',
+      'Neutralen Griff am Stangenende oder Dreieckgriff nehmen',
+      'Zur Hüfte / zum unteren Bauch ziehen, Schulterblätter zurück',
+      'Kontrolliert strecken',
+    ],
+    tips: [
+      'Ellbogen nicht weit hinter den Rumpf ziehen — Oberarm bleibt vorn',
+      'Kein Schwung aus dem Rücken',
+      'Reha-Start bei RPE 6',
+    ],
+    search: 'Landmine Row Ausführung',
+    link: 'https://www.exerciselibrary.com/exercise/landmine-row/',
+  },
+  landmine_press: {
+    primary: ['shoulders_front', 'chest'],
+    secondary: ['triceps', 'abs'],
+    pattern: 'press',
+    steps: [
+      'Halbkniend, Stangenende auf Schulterhöhe',
+      'Einarmig schräg nach vorn oben drücken',
+      'Arm oben fast strecken, Rumpf stabil',
+      'Kontrolliert zur Schulter zurück',
+    ],
+    tips: [
+      'Der Arm geht nicht senkrecht über den Kopf — schonender als OHP',
+      'Kein Hohlkreuz, Gesäß angespannt',
+      'Erst ab Reha-Phase 2 im Plan',
+    ],
+    search: 'Landmine Press half kneeling Ausführung',
+    link: 'https://www.sthenofitness.com/exercises/landmine-press',
   },
 }
 

@@ -10,7 +10,7 @@ import { exportBackup, backupOverdue, daysSince, localDate } from '../logic/back
 import { formatWeight } from '../logic/equipment'
 import { dayName, sessionTargets, allLoaded, currentFrequency, PROGRAM_LABELS } from '../logic/program'
 import { rehabInEffect, inSlot, pausedSlotIds, replaceLabel, getProtocol } from '../logic/rehab'
-import RehabTodayCard, { RehabPhaseRow } from '../components/RehabTodayCard'
+import RehabTodayCard, { RehabPhaseRow, RehabWeekRow } from '../components/RehabTodayCard'
 import AutoFinishNotices from '../components/AutoFinishNotices'
 import { isStaleEmpty, restartEmptyLog } from '../logic/autoFinish'
 import { IconAlert, IconChevronDown, IconChevronUp, IconDownload } from '../components/Icons'
@@ -410,6 +410,9 @@ export default function Dashboard({ onNavigate }) {
               {startError}
             </div>
           )}
+
+          {/* Wochenpunkte + Serie ab Phase 2 unter dem Start-Knopf (Falz, C3) */}
+          {planReady && rehabOn && (rehab.phase ?? 1) >= 2 && (rehab.phase ?? 1) < 3 && <RehabWeekRow rehab={rehab} />}
 
           {/* Phase + Kriterien: eigene Zeile unter dem Start-Knopf (UX B3, Falz) */}
           {planReady && rehabOn && <RehabPhaseRow rehab={rehab} onNavigate={onNavigate} />}

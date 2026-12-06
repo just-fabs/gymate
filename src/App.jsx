@@ -12,7 +12,7 @@ import MovementLoop from './components/MovementLoop'
 import { runAutoFinish, AUTO_FINISH_CHECK_MS } from './logic/autoFinish'
 import RehabPlayer from './components/RehabPlayer'
 import RehabPhase from './components/RehabPhase'
-import LoadBlockPlaceholder from './components/LoadBlockPlaceholder'
+import LoadBlock from './components/LoadBlock'
 import { getState } from './db/database'
 import { rehabInEffect } from './logic/rehab'
 import { rehabDay } from './logic/rehabStats'
@@ -155,7 +155,7 @@ export default function App() {
         {screen === 'fortschritt'   && <Fortschritt />}
         {screen === 'einstellungen' && <Einstellungen />}
         {screen === 'phase'         && <RehabPhase onBack={() => setScreen('dashboard')} />}
-        {screen === 'loadblock'     && <LoadBlockPlaceholder onBack={() => setScreen('dashboard')} />}
+        {screen === 'loadblock'     && <LoadBlock onBack={() => setScreen('dashboard')} />}
       </main>
 
       {screen === 'rehab'

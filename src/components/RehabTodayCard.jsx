@@ -115,6 +115,23 @@ export function RehabPhaseRow({ rehab, onNavigate }) {
   )
 }
 
+/**
+ * Wochenpunkte + Serie ab Phase 2 unter dem Start-Knopf statt in der Karte (C3, Falz: Phase 2 hat
+ * eine Übung und die Belastungsblock-Zeile mehr, „Training starten“ läge sonst bei 808 px).
+ */
+export function RehabWeekRow({ rehab }) {
+  const data = useRehabDaily()
+  const today = useRehabDay()
+  if (!data) return null
+  const startDay = rehab?.startedAt ? rehabDay(rehab.startedAt) : null
+  return (
+    <div className="px-1 mt-3 flex items-end justify-between gap-3" data-testid="reha-week-row">
+      <WeekDots dots={weekDots(data.logs, today, startDay)} />
+      <SeriesBlock count={series(data.logs, today)} showZero={showZeroSeries(data.logs, today)} />
+    </div>
+  )
+}
+
 /** Zeile der Karte: Titel + Unterzeile links, Wert rechts, optional Chevron. Ganze Zeile antippbar, sobald onClick gesetzt ist. */
 export function CardRow({ title, sub, onClick, children, chevron = !!onClick, testid }) {
   const body = (
@@ -167,7 +184,7 @@ export default function RehabTodayCard({ program, rehab, activeLog, ready, onOpe
     onOpen(mode)
   }
 
-  const secondaryBtn = 'h-11 px-5 rounded-full bg-raised text-white text-sm font-semibold flex-shrink-0 active:scale-[.98] transition-transform'
+  const secondaryBtn = 'min-h-[48px] px-5 rounded-full bg-raised text-white text-sm font-semibold flex-shrink-0 active:scale-[.98] transition-transform'
 
   return (
     <div className="bg-surface rounded-2xl mb-4 overflow-hidden">
@@ -183,7 +200,7 @@ export default function RehabTodayCard({ program, rehab, activeLog, ready, onOpe
           ) : (
             <>
               {phase < 3 && (<>
-              <div className="px-4 py-2.5 flex items-center gap-3 min-h-[64px]">
+              <div className="px-4 py-2 flex items-center gap-3 min-h-[64px]">
                 {info.state === 'done' && (
                   <span className="w-6 h-6 rounded-full bg-primary text-black flex items-center justify-center flex-shrink-0"><IconCheck size={14} strokeWidth={3} /></span>
                 )}
@@ -207,10 +224,12 @@ export default function RehabTodayCard({ program, rehab, activeLog, ready, onOpe
               {(info.state === 'open' || info.state === 'partial') && (
                 <OptionalChips rehab={rehab} prefs={data.prefs} today={today} className="px-4 pb-2.5 -mt-0.5" />
               )}
-              <div className="px-4 pb-3 pt-1 flex items-end justify-between gap-3">
-                <WeekDots dots={info.dots} />
-                <SeriesBlock count={info.count} showZero={info.showZero} />
-              </div>
+              {phase < 2 && (
+                <div className="px-4 pb-3 pt-1 flex items-end justify-between gap-3">
+                  <WeekDots dots={info.dots} />
+                  <SeriesBlock count={info.count} showZero={info.showZero} />
+                </div>
+              )}
               </>)}
               {info.load && (
                 <CardRow

@@ -104,8 +104,21 @@ export function rehabSuggestion({ program = 'gk', rehab, workoutLogs, rehabLogs,
  * 'ack' (nur zur Kenntnis, bei allgemeinem Hinweis), 'ignore' (Ignorieren — bis zur nächsten Einheit).
  * Ohne diesen Aufruf bleibt jeder Zustand unverändert.
  */
+const inflight = new Set()
 export async function applySuggestion(suggestion, choice, { now = Date.now() } = {}) {
   if (!suggestion) return null
+  // Doppeltipp-Schutz: ein Vorschlag wirkt genau einmal (läuft schon / ist schon bearbeitet → null)
+  if (inflight.has(suggestion.key)) return null
+  inflight.add(suggestion.key)
+  try {
+    return await applyOnce(suggestion, choice, now)
+  } finally {
+    inflight.delete(suggestion.key)
+  }
+}
+
+async function applyOnce(suggestion, choice, now) {
+  if ((await loadCheck()).handled[suggestion.key]) return null
   if (choice === 'load') {
     if (!suggestion.exerciseId) throw new Error('Kein Übungsbezug für „Last −10 %“')
     await applyLoadReduction(suggestion.exerciseId, now)

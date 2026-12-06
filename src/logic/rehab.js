@@ -213,6 +213,7 @@ export function rehabLogFields(program, rehab, exercise, now = Date.now()) {
   const fields = {}
   if (exercise.rehabReplaces) fields.replaces = exercise.rehabReplaces
   if (note) fields.rehabNote = note
+  if (rule?.reducedBy != null) fields.rehabReducedBy = rule.reducedBy
   if (rule?.rpe != null) fields.rpe = rule.rpe
   if (rule?.repsLabel) fields.repsLabel = rule.repsLabel
   if (rule?.tmCapPct != null) fields.tmCapPct = rule.tmCapPct

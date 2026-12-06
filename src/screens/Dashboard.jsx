@@ -11,6 +11,7 @@ import { formatWeight } from '../logic/equipment'
 import { dayName, sessionTargets, allLoaded, currentFrequency, PROGRAM_LABELS } from '../logic/program'
 import { rehabInEffect, inSlot, pausedSlotIds, replaceLabel, getProtocol } from '../logic/rehab'
 import RehabTodayCard, { RehabPhaseRow, RehabWeekRow } from '../components/RehabTodayCard'
+import { MorningPollView, SuggestionBannerView, CheckToast, useRehabCheck } from '../components/RehabCheck'
 import AutoFinishNotices from '../components/AutoFinishNotices'
 import { isStaleEmpty, restartEmptyLog } from '../logic/autoFinish'
 import { IconAlert, IconChevronDown, IconChevronUp, IconDownload } from '../components/Icons'
@@ -169,6 +170,15 @@ export default function Dashboard({ onNavigate }) {
         }
       })
 
+  // Reha: Rückstufungs-Banner (geht vor) ODER Morgenabfrage — nie beides (rehabCheck.morningPoll)
+  const rehabCheck = useRehabCheck({
+    program,
+    rehab,
+    plan: workoutPreview.map(e => ({
+      id: e.id, name: e.name, weight: e.weight, exercise: e.exercise, fmt: w => formatWeight(e.exercise, w),
+    })),
+  })
+
   async function handleConfirmDeload() {
     const ids = deloadSuggestions.map(s => s.exerciseId)
     await applyDeload(ids)
@@ -260,6 +270,12 @@ export default function Dashboard({ onNavigate }) {
               : <>{PROGRAM_LABELS[program]}{lastDateLabel ? ` · Letztes Training ${lastDateLabel}` : ''}</>}
           </p>
         </div>
+
+        {/* Reha: Rückstufungs-Banner oder Morgenabfrage (UX 05/06, nie zusammen) */}
+        {rehabCheck.showBanner && (
+          <SuggestionBannerView view={rehabCheck.view} onChoose={rehabCheck.choose} />
+        )}
+        {rehabCheck.showPoll && <MorningPollView onAnswer={rehabCheck.answer} />}
 
         {/* Auto-Ende: Info nach automatischem Abschluss / Hinweis auf leere Alt-Einheit */}
         {planReady && <AutoFinishNotices activeLog={activeLog} onResume={handleStartWorkout} />}
@@ -418,7 +434,7 @@ export default function Dashboard({ onNavigate }) {
           {planReady && rehabOn && <RehabPhaseRow rehab={rehab} onNavigate={onNavigate} />}
 
           {/* Schmerzregel als Fußzeile unter dem Start-Knopf (UX B3: hält den Knopf über dem Falz) */}
-          {rehabOn && (
+          {rehabOn && !rehabCheck.showBanner && !rehabCheck.showPoll && (
             <p className="text-[13px] text-muted mt-3 leading-snug">
               Schmerzregel: beim Üben höchstens{' '}
               <span className="text-white font-medium">{getProtocol(rehab).painLimit} von 10</span>,
@@ -516,6 +532,7 @@ export default function Dashboard({ onNavigate }) {
           </div>
         </div>
       </div>
+      <CheckToast text={rehabCheck.toast} />
     </div>
   )
 }

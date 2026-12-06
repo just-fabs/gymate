@@ -3,7 +3,8 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/database'
 import { IconCheck, IconChevronLeft } from './Icons'
 import { EndRehabSheet } from './RehabSwitch'
-import { setCriterion, setRehabSide, phaseCriteria } from '../logic/rehab'
+import { setCriterion, setRehabSide, phaseCriteria, clearLoadReduction } from '../logic/rehab'
+import { reductionRows } from '../logic/rehabCheckUi'
 import {
   PHASE_INFO, phaseHeader, phaseActions, undoToast, switchPhase, undoSwitch, endRehab, UNDO_MS,
 } from '../logic/rehabPhaseUi'
@@ -43,7 +44,7 @@ function PhaseBar({ phase }) {
  * damit alle Zustände ohne DB renderbar/testbar sind.
  */
 export function PhaseView({
-  rehab, now = Date.now(), toast = null, sideOpen = false, endOpen = false,
+  rehab, now = Date.now(), toast = null, sideOpen = false, endOpen = false, reductions = [], onClearReduction,
   onBack, onToggleCriterion, onForward, onBackPhase, onUndo, onToggleSide, onSetSide, onEnd, onCloseEnd, onConfirmEnd,
 }) {
   const head = phaseHeader(rehab, now)
@@ -82,6 +83,18 @@ export function PhaseView({
                 <span className="text-[15px] text-white leading-snug">{c.text}</span>
                 <CheckCircle checked={c.checked} />
               </button>
+            ))}
+          </div>
+        )}
+
+        {reductions.length > 0 && (
+          <div className="bg-surface rounded-2xl mt-4 overflow-hidden" role="group" aria-label="Aktive Rückstufungen" data-testid="reha-reductions">
+            <h2 className="text-base font-semibold text-white px-4 pt-4 pb-1">Leichter bis auf Weiteres</h2>
+            {reductions.map(r => (
+              <div key={r.id} className="min-h-[56px] px-4 py-2 flex items-center justify-between gap-3 border-t border-rule first:border-t-0">
+                <span className="text-[15px] text-white leading-snug">{r.name} · Last −{r.pct} %</span>
+                <button type="button" onClick={() => onClearReduction?.(r.id)} className="min-h-[48px] px-2 text-sm font-medium text-white underline underline-offset-4">Aufheben</button>
+              </div>
             ))}
           </div>
         )}
@@ -147,6 +160,7 @@ export function PhaseView({
 /** Container: liest den Reha-Stand live, führt Aktionen aus, hält Toast-Uhr und Dialog-Zustand. */
 export default function RehabPhase({ onBack }) {
   const rehab = useLiveQuery(async () => (await db.appState.get('rehab'))?.value ?? null)
+  const names = useLiveQuery(async () => Object.fromEntries((await db.exercises.toArray()).map(e => [e.id, e.name])), []) ?? {}
   const [now, setNow] = useState(() => Date.now())
   const [sideOpen, setSideOpen] = useState(false)
   const [endOpen, setEndOpen] = useState(false)
@@ -177,6 +191,7 @@ export default function RehabPhase({ onBack }) {
   return (
     <PhaseView
       rehab={rehab} now={now} toast={toast} sideOpen={sideOpen} endOpen={endOpen}
+      reductions={reductionRows(rehab, names)} onClearReduction={run(id => clearLoadReduction(id))}
       onBack={onBack}
       onToggleCriterion={run((id, v) => setCriterion(id, v))}
       onForward={run(to => switchPhase(to))}

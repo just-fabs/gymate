@@ -256,6 +256,13 @@ export default function ExerciseView({
         </div>
       )}
 
+      {/* Bestätigte Rückstufung „Last −10 %“ (gilt bis zum Phasenwechsel oder bis Fabian sie aufhebt) */}
+      {exerciseLog.rehabReducedBy != null && (
+        <div className="mt-3 px-3 py-2 rounded-xl bg-raised text-[13px] text-muted" data-testid="reha-reduced">
+          Last −{Math.round((1 - exerciseLog.rehabReducedBy) * 100)} % (Rückstufung) · aufheben unter Phase
+        </div>
+      )}
+
       {manuallyClosed && (
         <div className="mt-3 px-3 py-2 rounded-xl bg-raised text-xs text-muted">
           Manuell beendet – kein TM-Update (außer alle Sätze + RIR gesetzt)

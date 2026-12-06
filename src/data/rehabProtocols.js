@@ -20,6 +20,7 @@
  * - Prozent-Rückkehr: Lastregel mit `pctOfFrozenTM` (Start-Anteil), `weeklyStep` (+x je Woche ab
  *   Phasenstart), `maxPct` (Deckel, Standard 1). Arbeitsgewicht = frozenTM × pct × intensity.
  *   Erst bei pct ≥ 1 darf die Autoregulation den TM wieder ändern (6.7).
+ *                        `pctOfFrozenTM: 0` = nur Körpergewicht (Faktor 0); `freeFromWeek` = ab dieser Phasenwoche frei
  * - returnRules          Phase-3-Regeln (= loadRules[3])
  * - blockedUntilWeek     Phase 3: ID erst ab dieser REHA-Woche (gezählt ab Reha-Start, §4.3)
  * - phaseSetupNotes      Hinweise nur in einer Phase (zusätzlich zu setupNotes)
@@ -34,7 +35,12 @@ const RETURN_RULES = {
   bizep_curls: { pctOfFrozenTM: 0.5, weeklyStep: 0.1, minRIR: 2 },
   // Spec nennt nur den Einstieg (60 %); Wochenschritt +10 % ist Annahme, damit „≥ 100 %“ erreichbar bleibt
   db_ohp: { pctOfFrozenTM: 0.6, weeklyStep: 0.1, minRIR: 2 },
-  // pull_ups: nur Setup-Notiz „mit Band“ (E6), keine Lastregel
+  // §4.3 (C-M1): Klimmzüge/Dips nur mit Körpergewicht, TM eingefroren (Lastfaktor 0 → Zusatzgewicht 0).
+  // Klimmzüge: Zusatzgewicht frühestens nach 2 schmerzfreien Wochen → ab Phasenwoche 3 frei (`freeFromWeek`).
+  // Dips (zuletzt, frühestens Reha-Woche 8, `blockedUntilWeek`): bleiben Körpergewicht bis zur manuellen
+  // Freigabe bzw. zum Ende der Reha (kein Wochenschritt, keine automatische Freigabe).
+  pull_ups: { pctOfFrozenTM: 0, freeFromWeek: 3, minRIR: 2 },
+  dips: { pctOfFrozenTM: 0, minRIR: 2 },
 }
 
 export const REHAB_PROTOCOLS = {
@@ -135,6 +141,10 @@ export const REHAB_PROTOCOLS = {
         pull_ups: {
           title: 'Erst mit Band, dann ohne',
           detail: 'Neutraler Griff oder Obergriff mit Band. Zusatzgewicht frühestens nach 2 schmerzfreien Wochen.',
+        },
+        dips: {
+          title: 'Verkürzter Bewegungsweg',
+          detail: 'Nur mit Körpergewicht, nur so tief, wie es schmerzfrei geht. Zusatzgewicht erst bei schmerzfreien 3 × 10.',
         },
       },
     },

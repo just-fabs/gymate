@@ -66,6 +66,8 @@ const round3 = x => Math.round(x * 1000) / 1000
 
 /** Anteil am eingefrorenen TM für Woche `week` ab Phasenstart (Start + Wochenschritt, gedeckelt). */
 export function pctForWeek(rule, week) {
+  // `freeFromWeek`: ab dieser Phasenwoche entfällt die Regel (100 %, Freigabe), z. B. Klimmzüge ab Woche 3
+  if (rule.freeFromWeek != null && week >= rule.freeFromWeek) return 1
   const step = rule.weeklyStep ?? 0
   return round3(Math.min(rule.maxPct ?? 1, rule.pctOfFrozenTM + step * Math.max(0, week - 1)))
 }
@@ -82,10 +84,11 @@ export function rehabRule(rehab, exerciseId, now = Date.now()) {
   if (!proto || rehab?.active !== true) return null
   const base = proto.loadRules?.[rehab.phase ?? 1]?.[exerciseId] ?? null
   const red = rehab.loadReductions?.[exerciseId]?.factor
-  if (!base?.pctOfFrozenTM && red == null) return base
+  // K9: `pctOfFrozenTM: 0` ist eine Regel (nur Körpergewicht), nicht „keine Regel“
+  if (base?.pctOfFrozenTM == null && red == null) return base
   const rule = { ...(base ?? {}) }
   let factor = rule.factor ?? 1
-  if (base?.pctOfFrozenTM) {
+  if (base?.pctOfFrozenTM != null) {
     rule.pct = pctForWeek(base, rehabWeek(rehab, now))
     if (rule.pct < 1) {
       factor = rule.pct
@@ -112,6 +115,8 @@ export function effectiveRule(rehab, exercise, now = Date.now()) {
   if (!slotRule) return own
   const merged = { ...own }
   for (const f of INHERITED_RULE_FIELDS) if (slotRule[f] != null) merged[f] = slotRule[f]
+  // K3: eine eigene Rückstufung („Last −10 %“) der getauschten Übung wirkt zusätzlich zum Slot-Faktor
+  if (own?.reducedBy != null && slotRule.factor != null) merged.factor = round3(slotRule.factor * own.reducedBy)
   return merged
 }
 
@@ -351,6 +356,14 @@ export function phaseChangeState(rehab, to, now = Date.now()) {
   }
 }
 
+/**
+ * K6: alle Schreibpfade von `rehab`/`rehabCheck` laufen in einer Dexie-Transaktion über `appState`
+ * (lesen → ändern → schreiben ohne Zwischenstand; zwei Tabs/Aufrufe verlieren sich nicht gegenseitig).
+ * Innen nur Dexie-Aufrufe awaiten. Verschachtelt (z. B. applySuggestion → applyLoadReduction) ist erlaubt.
+ */
+// Dexie erkennt native async/await nur, wenn die Scope-Funktion selbst `async` ist (sonst PrematureCommitError).
+export const atomic = fn => db.transaction('rw', db.appState, async () => await fn())
+
 async function activeRehab() {
   const rehab = await getState(REHAB_KEY)
   if (rehab?.active !== true) throw new Error('Reha-Modus ist nicht aktiv')
@@ -358,7 +371,8 @@ async function activeRehab() {
 }
 
 /** Haken eines Kriteriums der aktuellen Phase setzen/entfernen (bleibt gespeichert). */
-export async function setCriterion(id, checked, rehabIn = null) {
+export const setCriterion = (id, checked, rehabIn = null) => atomic(() => setCriterionTx(id, checked, rehabIn))
+async function setCriterionTx(id, checked, rehabIn) {
   const rehab = rehabIn ?? await activeRehab()
   if (!phaseCriteria(rehab).some(c => c.id === id)) throw new Error(`Unbekanntes Kriterium: ${id}`)
   const criteria = { ...(rehab.criteria ?? {}) }
@@ -370,7 +384,8 @@ export async function setCriterion(id, checked, rehabIn = null) {
 }
 
 /** Phase wechseln. Vor: nur mit allen Haken; zurück: immer. Gleiche Phase = No-Op. */
-export async function changePhase(to, { now = Date.now() } = {}) {
+export const changePhase = (to, opts = {}) => atomic(() => changePhaseTx(to, opts))
+async function changePhaseTx(to, { now = Date.now() } = {}) {
   const rehab = await activeRehab()
   const from = rehab.phase ?? 1
   if (!PHASES.includes(to)) throw new Error('Phase muss 1, 2 oder 3 sein')
@@ -384,7 +399,8 @@ export async function changePhase(to, { now = Date.now() } = {}) {
 }
 
 /** Letzten Phasenwechsel zurücknehmen (Phase, Phasenstart, Haken, Reduktionen wie vorher). */
-export async function undoPhaseChange() {
+export const undoPhaseChange = () => atomic(undoPhaseChangeTx)
+async function undoPhaseChangeTx() {
   const rehab = await activeRehab()
   const lc = rehab.lastChange
   if (!lc) return rehab
@@ -398,33 +414,48 @@ export async function undoPhaseChange() {
 }
 
 /** Betroffene Seite ändern (E3/E9 (5)); auch im ausgeschalteten Phasenstand nicht nötig. */
-export async function setRehabSide(side) {
+export const setRehabSide = side => atomic(async () => {
   if (side !== 'right' && side !== 'left') throw new Error("Seite muss 'right' oder 'left' sein")
   const rehab = await activeRehab()
   const next = { ...rehab, side }
   await setState(REHAB_KEY, next)
   return next
-}
+})
 
 // ─── Rückstufung „Last −10 %“ (nur nach Bestätigung, siehe rehabCheck.js) ───
 
-export async function applyLoadReduction(exerciseId, now = Date.now()) {
+/** Untergrenze des kumulierten Faktors: darunter gibt es kein weiteres „Last −10 %“ mehr (lead, C-M2). */
+export const MIN_REDUCTION_FACTOR = 0.7
+
+/** Kumulierter Faktor nach einer weiteren −10 %-Stufe (0,9 → 0,81 → 0,729), 3 Stellen. */
+export const nextReductionFactor = (rehab, exerciseId) =>
+  round3((rehab?.loadReductions?.[exerciseId]?.factor ?? 1) * REDUCTION_FACTOR)
+
+/** Darf „Last −10 %“ für diese Übung noch angeboten/angewendet werden? */
+export const canReduceLoad = (rehab, exerciseId) => nextReductionFactor(rehab, exerciseId) >= MIN_REDUCTION_FACTOR
+
+export const applyLoadReduction = (exerciseId, now = Date.now()) => atomic(async () => {
   const rehab = await activeRehab()
+  // C-M2: jede Stufe wirkt (0,9 × 0,9 …), nie ein stilles No-Op; unter der Untergrenze Fehler statt falscher Zusage
+  if (!canReduceLoad(rehab, exerciseId)) throw new Error('Last ist schon bis zur Untergrenze reduziert')
   const next = {
     ...rehab,
-    loadReductions: { ...(rehab.loadReductions ?? {}), [exerciseId]: { factor: REDUCTION_FACTOR, since: now } },
+    loadReductions: {
+      ...(rehab.loadReductions ?? {}),
+      [exerciseId]: { factor: nextReductionFactor(rehab, exerciseId), since: now },
+    },
   }
   await setState(REHAB_KEY, next)
   return next
-}
+})
 
-export async function clearLoadReduction(exerciseId) {
+export const clearLoadReduction = exerciseId => atomic(async () => {
   const rehab = await activeRehab()
   const { [exerciseId]: _gone, ...rest } = rehab.loadReductions ?? {}
   const next = { ...rehab, loadReductions: rest }
   await setState(REHAB_KEY, next)
   return next
-}
+})
 
 // ─── Reha-Erhalt (E9 (4), 6.7) ─────────────────────────────────────────────
 

@@ -4,7 +4,7 @@ import { isDumbbell, dumbbellTotal, isValidWeight } from './equipment'
 import { daysSince, localDate } from './backup'
 import {
   applyRehabSlots, blockedIds, rehabInEffect, effectiveRule, rehabLogFields, rehabLogMarker,
-  inSlot, isRehabOnly,
+  inSlot, isRehabOnly, isTmFrozen,
 } from './rehab'
 
 /**
@@ -543,7 +543,8 @@ export function findDeloadSuggestions(logs, mainExercises, baselines = {}, froze
 
 async function frozenRehabIds() {
   const rehab = await getState('rehab')
-  return rehab?.active === true ? Object.keys(rehab.frozenTMs ?? {}) : []
+  // K5: nur wirklich eingefrorene IDs — freigegebene (Phase ≥ 2, Anteil 100 %) werden wieder autoreguliert
+  return rehab?.active === true ? Object.keys(rehab.frozenTMs ?? {}).filter(id => isTmFrozen(rehab, id)) : []
 }
 
 async function currentDeloadSuggestions() {

@@ -183,9 +183,9 @@ describe('Phase 3 (§4.3): returnRules', () => {
     expect(day1).not.toContain('landmine_press')
     expect(day1).not.toContain('db_floor_press')
   })
-  it('pull_ups: nur Setup-Notiz „mit Band“ (E6), keine Lastregel; Notiz nur in Phase 3', () => {
+  it('pull_ups: Setup-Notiz „mit Band“ (E6); Lastregel nur Körpergewicht (C-M1, früher: keine Regel); Notiz nur in Phase 3', () => {
     const { r } = r3(1)
-    expect(rehabRule(r, 'pull_ups', r3(1).now)).toBeNull()
+    expect(rehabRule(r, 'pull_ups', r3(1).now)).toMatchObject({ factor: 0, pct: 0 })
     expect(rehabSetupNote(r, 'pull_ups').title).toMatch(/Band/)
     expect(rehabSetupNote(reha({ phase: 2 }), 'pull_ups')).toBeNull()
     expect(rehabSetupNote(r, 'deadlift').title).toMatch(/Doppelobergriff/) // Phase-unabhängige Notiz bleibt

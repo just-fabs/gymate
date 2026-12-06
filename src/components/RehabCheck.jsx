@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/database'
 import { IconAlert } from './Icons'
 import { useRehabDay } from './RehabTodayCard'
+import { rehabInEffect } from '../logic/rehab'
 import { rehabSuggestion, morningPoll, answerMorning, applySuggestion, normalizeCheck, CHECK_KEY, recordGkPain } from '../logic/rehabCheck'
 import {
   MORNING_TITLE, MORNING_SUB, MORNING_CHOICES, TOAST_MS, bannerView, toastText, reducedWeight,
@@ -72,12 +73,14 @@ export function CheckToast({ text }) {
  * (Banner geht vor, siehe `morningPoll`). `plan` = [{ id, name, weight, exercise }] der heutigen Einheit.
  */
 export function useRehabCheck({ program, rehab, plan = [] }) {
-  const data = useLiveQuery(async () => ({
+  // K1: bei SBS/PPL und ohne aktive Reha gar nichts lesen (früh null; Abhängigkeit = Wirksamkeit)
+  const inEffect = rehabInEffect(program, rehab)
+  const data = useLiveQuery(async () => !inEffect ? null : ({
     workoutLogs: (await db.workoutLogs.toArray()).filter(l => l?.completed && l.rehab),
     rehabLogs: await db.rehabLogs.toArray(),
     check: normalizeCheck((await db.appState.get(CHECK_KEY))?.value),
     names: Object.fromEntries((await db.exercises.toArray()).map(e => [e.id, e.name])),
-  }))
+  }), [inEffect])
   const day = useRehabDay()
   const [toast, setToast] = useState(null)
   const busy = useRef(false)

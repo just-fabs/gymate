@@ -1,5 +1,8 @@
 import { db, getState, setState } from '../db/database'
-import { getProtocol, rehabInEffect, applyLoadReduction, changePhase, REHAB_KEY, REDUCTION_FACTOR } from './rehab'
+import {
+  getProtocol, rehabInEffect, applyLoadReduction, changePhase, undoPhaseChange, canReduceLoad, atomic,
+  REHAB_KEY, REDUCTION_FACTOR,
+} from './rehab'
 import { rehabDay, addDays } from './rehabDay'
 
 /**
@@ -86,15 +89,17 @@ export function rehabSuggestion({ program = 'gk', rehab, workoutLogs, rehabLogs,
   if (!trig) return null
   const phase = rehab.phase ?? 1
   const options = []
-  if (trig.exerciseId) options.push('load')
+  // C-M2: „Last −10 %“ nur, solange die Stufe wirkt (Untergrenze 0,7 des kumulierten Faktors)
+  const canLoad = !!trig.exerciseId && canReduceLoad(rehab, trig.exerciseId)
+  if (canLoad) options.push('load')
   if (phase >= 2) options.push('phase')
   return {
     ...trig,
     painLimit: getProtocol(rehab)?.painLimit ?? 3,
     phase,
     loadFactor: REDUCTION_FACTOR,
-    // Ohne Übungsbezug (Block, „schlechter am Morgen“): Hinweistext, kein Gewichts-Eingriff
-    general: !trig.exerciseId,
+    // Ohne Übungsbezug (Block, „schlechter am Morgen“) oder Last schon an der Untergrenze: Hinweistext, kein Gewichts-Eingriff
+    general: !canLoad,
     options,
   }
 }
@@ -111,7 +116,7 @@ export async function applySuggestion(suggestion, choice, { now = Date.now() } =
   if (inflight.has(suggestion.key)) return null
   inflight.add(suggestion.key)
   try {
-    return await applyOnce(suggestion, choice, now)
+    return await atomic(() => applyOnce(suggestion, choice, now)) // K6: lesen → ändern → schreiben atomar
   } finally {
     inflight.delete(suggestion.key)
   }
@@ -119,20 +124,57 @@ export async function applySuggestion(suggestion, choice, { now = Date.now() } =
 
 async function applyOnce(suggestion, choice, now) {
   if ((await loadCheck()).handled[suggestion.key]) return null
+  let undo = null
   if (choice === 'load') {
     if (!suggestion.exerciseId) throw new Error('Kein Übungsbezug für „Last −10 %“')
+    const before = (await getState(REHAB_KEY))?.loadReductions?.[suggestion.exerciseId] ?? null
     await applyLoadReduction(suggestion.exerciseId, now)
+    undo = { type: 'load', exerciseId: suggestion.exerciseId, prev: before, since: now }
   } else if (choice === 'phase') {
     const rehab = await getState(REHAB_KEY)
     if ((rehab?.phase ?? 1) < 2) throw new Error('In Phase 1 gibt es keine Phase davor')
     await changePhase((rehab.phase ?? 1) - 1, { now })
+    undo = { type: 'phase', changeAt: now }
   } else if (choice !== 'ack' && choice !== 'ignore') {
     throw new Error('Unbekannte Auswahl')
   }
   const check = await loadCheck()
-  check.handled[suggestion.key] = { choice, at: now }
+  check.handled[suggestion.key] = { choice, at: now, ...(undo ? { undo } : {}) }
   await setState(CHECK_KEY, check)
   return check
+}
+
+/** Zeitfenster für „Rückgängig“ nach „Last −10 %“ / „eine Phase zurück“ (UX Soll 5, gleich lang wie der Toast-Rest). */
+export const UNDO_WINDOW_MS = 8000
+
+/**
+ * „Rückgängig“ eines Banner-Eintrags (Schlüssel oder Vorschlag): nimmt „Last −10 %“ bzw. „eine Phase
+ * zurück“ zurück und macht den Vorschlag wieder offen. Gilt nur innerhalb von 8 s und nur, solange der
+ * Zustand noch der des Tipps ist (sonst null, nichts ändert sich). Idempotent: der zweite Aufruf, auch
+ * nach einem Doppeltipp, findet den Eintrag nicht mehr → null. Gibt { choice } zurück.
+ */
+export function undoSuggestion(keyOrSuggestion, { now = Date.now() } = {}) {
+  const key = typeof keyOrSuggestion === 'string' ? keyOrSuggestion : keyOrSuggestion?.key
+  if (!key) return Promise.resolve(null)
+  return atomic(async () => {
+    const check = await loadCheck()
+    const h = check.handled[key]
+    if (!h?.undo || now - h.at > UNDO_WINDOW_MS || now < h.at) return null
+    const rehab = await getState(REHAB_KEY)
+    if (rehab?.active !== true) return null
+    if (h.undo.type === 'load') {
+      const cur = rehab.loadReductions?.[h.undo.exerciseId]
+      if (!cur || cur.since !== h.undo.since) return null // inzwischen geändert/aufgehoben/Phase gewechselt
+      const { [h.undo.exerciseId]: _gone, ...rest } = rehab.loadReductions
+      await setState(REHAB_KEY, { ...rehab, loadReductions: h.undo.prev ? { ...rest, [h.undo.exerciseId]: h.undo.prev } : rest })
+    } else if (h.undo.type === 'phase') {
+      if (rehab.lastChange?.at !== h.undo.changeAt) return null
+      await undoPhaseChange()
+    } else return null
+    delete check.handled[key]
+    await setState(CHECK_KEY, check)
+    return { choice: h.choice }
+  })
 }
 
 // ─── Morgenabfrage (Spec 05) ───────────────────────────────────────────────
@@ -154,10 +196,12 @@ export function morningPoll({ program = 'gk', rehab, workoutLogs, rehabLogs, che
 /** Antwort besser/gleich/schlechter speichern; zweite Antwort am selben Reha-Tag wird verworfen (null). */
 export async function answerMorning(answer, { now = Date.now() } = {}) {
   if (!MORNING_ANSWERS.includes(answer)) throw new Error('Antwort muss besser, gleich oder schlechter sein')
-  const check = await loadCheck()
-  const today = rehabDay(now)
-  if (check.answers[today]) return null
-  check.answers[today] = { answer, at: now }
-  await setState(CHECK_KEY, check)
-  return check.answers[today]
+  return atomic(async () => {
+    const check = await loadCheck()
+    const today = rehabDay(now)
+    if (check.answers[today]) return null
+    check.answers[today] = { answer, at: now }
+    await setState(CHECK_KEY, check)
+    return check.answers[today]
+  })
 }

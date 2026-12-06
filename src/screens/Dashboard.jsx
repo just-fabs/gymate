@@ -10,7 +10,7 @@ import { exportBackup, backupOverdue, daysSince, localDate } from '../logic/back
 import { formatWeight } from '../logic/equipment'
 import { dayName, sessionTargets, allLoaded, currentFrequency, PROGRAM_LABELS } from '../logic/program'
 import { rehabInEffect, inSlot, pausedSlotIds, replaceLabel, getProtocol } from '../logic/rehab'
-import RehabTodayCard from '../components/RehabTodayCard'
+import RehabTodayCard, { RehabPhaseRow } from '../components/RehabTodayCard'
 import AutoFinishNotices from '../components/AutoFinishNotices'
 import { isStaleEmpty, restartEmptyLog } from '../logic/autoFinish'
 import { IconAlert, IconChevronDown, IconChevronUp, IconDownload } from '../components/Icons'
@@ -242,6 +242,7 @@ export default function Dashboard({ onNavigate }) {
           activeLog={activeLog}
           ready={planReady}
           onOpen={mode => onNavigate('rehab', { mode })}
+          onNavigate={onNavigate}
         />
 
         {/* Header */}
@@ -409,6 +410,9 @@ export default function Dashboard({ onNavigate }) {
               {startError}
             </div>
           )}
+
+          {/* Phase + Kriterien: eigene Zeile unter dem Start-Knopf (UX B3, Falz) */}
+          {planReady && rehabOn && <RehabPhaseRow rehab={rehab} onNavigate={onNavigate} />}
 
           {/* Schmerzregel als Fußzeile unter dem Start-Knopf (UX B3: hält den Knopf über dem Falz) */}
           {rehabOn && (

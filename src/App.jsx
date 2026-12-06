@@ -11,6 +11,8 @@ import { normalizeSchedule } from './logic/program'
 import MovementLoop from './components/MovementLoop'
 import { runAutoFinish, AUTO_FINISH_CHECK_MS } from './logic/autoFinish'
 import RehabPlayer from './components/RehabPlayer'
+import RehabPhase from './components/RehabPhase'
+import LoadBlockPlaceholder from './components/LoadBlockPlaceholder'
 import { getState } from './db/database'
 import { rehabInEffect } from './logic/rehab'
 import { rehabDay } from './logic/rehabStats'
@@ -152,11 +154,13 @@ export default function App() {
         {screen === 'workout'       && <Workout onNavigate={navigate} />}
         {screen === 'fortschritt'   && <Fortschritt />}
         {screen === 'einstellungen' && <Einstellungen />}
+        {screen === 'phase'         && <RehabPhase onBack={() => setScreen('dashboard')} />}
+        {screen === 'loadblock'     && <LoadBlockPlaceholder onBack={() => setScreen('dashboard')} />}
       </main>
 
       {screen === 'rehab'
         ? <RehabPlayer key={rehabMode} mode={rehabMode} onExit={() => setScreen('dashboard')} />
-        : <BottomNav active={screen} onChange={setScreen} />}
+        : <BottomNav active={screen === 'phase' || screen === 'loadblock' ? 'dashboard' : screen} onChange={setScreen} />}
     </div>
   )
 }

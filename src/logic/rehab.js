@@ -1,15 +1,21 @@
 import { db, getState, setState, EXERCISES_SEED } from '../db/database'
 import { REHAB_PROTOCOLS, DEFAULT_REHAB_PROTOCOL } from '../data/rehabProtocols'
+import { weekNumberBetween, rehabDay, addMonths } from './rehabDay'
 
 /**
  * Reha-Modus (Inkrement A) — reine Logik + Ein-/Ausschalten.
  * Zustand: appState['rehab'] = null | {
- *   active, protocol, phase, side, startedAt, phaseStartedAt, frozenTMs: {id: tm}
+ *   active, protocol, phase, side, startedAt, phaseStartedAt, frozenTMs: {id: tm},
+ *   criteria: {kriteriumId: true}        (Haken der aktuellen Phase, Inkrement C)
+ *   lastChange: {from, to, at, prev}     (letzter Phasenwechsel, für „Rückgängig“)
+ *   loadReductions: {id: {factor, since}} (bestätigte Rückstufung „Last −10 %“)
  * }
+ * appState['rehabMaintenance'] = null | { active, since, recommendedUntil }  („Reha-Erhalt“)
  * Nach dem Ausschalten bleibt der Zustand mit `active:false` stehen (Phasenstand).
  */
 
 export const REHAB_KEY = 'rehab'
+export const MAINTENANCE_KEY = 'rehabMaintenance'
 
 export function getProtocol(rehab) {
   return REHAB_PROTOCOLS[rehab?.protocol ?? DEFAULT_REHAB_PROTOCOL] ?? null
@@ -21,11 +27,15 @@ export function rehabInEffect(program, rehab) {
 }
 
 /** Gesperrte IDs der aktuellen Phase (Plan, Tausch, Nachtragen). */
-export function blockedIds(rehab) {
+export function blockedIds(rehab, now = Date.now()) {
   const proto = getProtocol(rehab)
   if (!proto || rehab?.active !== true) return new Set()
   const phase = rehab.phase ?? 1
   const ids = new Set(proto.blocked?.[phase] ?? [])
+  // Phase 3: z. B. Dips erst ab Reha-Woche 8 (Wochen ab Reha-Start)
+  for (const [id, week] of Object.entries(proto.blockedUntilWeek?.[phase] ?? {})) {
+    if (rehabTotalWeek(rehab, now) < week) ids.add(id)
+  }
   for (const [id, from] of Object.entries(proto.notBefore ?? {})) if (phase < from) ids.add(id)
   // E10 (M1): auch die in dieser Phase ERSETZTEN Original-IDs sind gesperrt (z. B. barbell_rows
   // im landmine_row-Slot) — nie Tauschkandidat, nie im Plan. `use === replaces` ist kein Ersatz.
@@ -52,11 +62,40 @@ export function isRehabOnly(exerciseId) {
   return Object.values(REHAB_PROTOCOLS).some(p => (p.rehabOnly ?? []).includes(exerciseId))
 }
 
-/** Lastregel einer Übung in der aktuellen Phase (null = keine). */
-export function rehabRule(rehab, exerciseId) {
+const round3 = x => Math.round(x * 1000) / 1000
+
+/** Anteil am eingefrorenen TM für Woche `week` ab Phasenstart (Start + Wochenschritt, gedeckelt). */
+export function pctForWeek(rule, week) {
+  const step = rule.weeklyStep ?? 0
+  return round3(Math.min(rule.maxPct ?? 1, rule.pctOfFrozenTM + step * Math.max(0, week - 1)))
+}
+
+/**
+ * Lastregel einer Übung in der aktuellen Phase (null = keine), mit aufgelösten Werten:
+ *  - `pctOfFrozenTM`-Regel: `pct` (Woche ab Phasenstart). Bei pct < 1 setzt `factor` = pct und
+ *    `frozenBaseTM` = eingefrorener TM (Arbeitsgewicht = frozenTM × pct × Intensität); bei pct ≥ 1
+ *    entfällt der Faktor → die Autoregulation darf den TM wieder ändern (6.7).
+ *  - bestätigte Rückstufung (`loadReductions`): `factor` wird mit dem Reduktionsfaktor multipliziert.
+ */
+export function rehabRule(rehab, exerciseId, now = Date.now()) {
   const proto = getProtocol(rehab)
   if (!proto || rehab?.active !== true) return null
-  return proto.loadRules?.[rehab.phase ?? 1]?.[exerciseId] ?? null
+  const base = proto.loadRules?.[rehab.phase ?? 1]?.[exerciseId] ?? null
+  const red = rehab.loadReductions?.[exerciseId]?.factor
+  if (!base?.pctOfFrozenTM && red == null) return base
+  const rule = { ...(base ?? {}) }
+  let factor = rule.factor ?? 1
+  if (base?.pctOfFrozenTM) {
+    rule.pct = pctForWeek(base, rehabWeek(rehab, now))
+    if (rule.pct < 1) {
+      factor = rule.pct
+      const frozen = rehab.frozenTMs?.[exerciseId]
+      if (frozen !== undefined) rule.frozenBaseTM = frozen
+    }
+  }
+  if (red != null) { factor *= red; rule.reducedBy = red }
+  if (factor < 1) rule.factor = round3(factor)
+  return rule
 }
 
 const INHERITED_RULE_FIELDS = ['factor', 'setGoal', 'repsPerSet', 'minRIR']
@@ -66,10 +105,10 @@ const INHERITED_RULE_FIELDS = ['factor', 'setGoal', 'repsPerSet', 'minRIR']
  * Übung als Tausch in einem Slot mit Lastregel (`e.rehabSlot` ≠ `e.id`), erbt sie Faktor,
  * Satzschema und Ziel-RIR des Slots; eigene Felder (rpe, tmCapPct …) bleiben erhalten.
  */
-export function effectiveRule(rehab, exercise) {
-  const own = rehabRule(rehab, exercise.id)
+export function effectiveRule(rehab, exercise, now = Date.now()) {
+  const own = rehabRule(rehab, exercise.id, now)
   const slotId = exercise.rehabSlot
-  const slotRule = slotId && slotId !== exercise.id ? rehabRule(rehab, slotId) : null
+  const slotRule = slotId && slotId !== exercise.id ? rehabRule(rehab, slotId, now) : null
   if (!slotRule) return own
   const merged = { ...own }
   for (const f of INHERITED_RULE_FIELDS) if (slotRule[f] != null) merged[f] = slotRule[f]
@@ -83,12 +122,25 @@ export function inSlot(exercise, slot) {
 
 /** Pflicht-Hinweis {title, detail} einer Übung oder null. */
 export function rehabSetupNote(rehab, exerciseId) {
-  return getProtocol(rehab)?.setupNotes?.[exerciseId] ?? null
+  const proto = getProtocol(rehab)
+  return proto?.phaseSetupNotes?.[rehab?.phase ?? 1]?.[exerciseId] ?? proto?.setupNotes?.[exerciseId] ?? null
 }
 
-/** Ist der TM dieser Übung im aktiven Reha-Modus eingefroren? */
-export function isTmFrozen(rehab, exerciseId) {
-  return rehab?.active === true && rehab.frozenTMs?.[exerciseId] !== undefined
+/**
+ * Ist der TM dieser Übung im aktiven Reha-Modus eingefroren? Ab Phase 2 gilt er als freigegeben
+ * (Autoregulation wieder erlaubt), sobald die Übung nicht gesperrt/ersetzt ist und keine Last-
+ * reduktion mehr hat (Anteil 100 %, 6.7). Phase 1: wie bisher alles in `frozenTMs`.
+ */
+export function isTmFrozen(rehab, exerciseId, now = Date.now()) {
+  if (rehab?.active !== true || rehab.frozenTMs?.[exerciseId] === undefined) return false
+  return !isTmReleased(rehab, exerciseId, now)
+}
+
+export function isTmReleased(rehab, exerciseId, now = Date.now()) {
+  if (rehab?.active !== true || (rehab.phase ?? 1) < 2) return false
+  if (blockedIds(rehab, now).has(exerciseId)) return false
+  const rule = rehabRule(rehab, exerciseId, now)
+  return !(rule?.factor != null && rule.factor < 1)
 }
 
 /**
@@ -103,7 +155,7 @@ export function frozenIdsFor(protocolId = DEFAULT_REHAB_PROTOCOL) {
   for (const list of Object.values(proto.blocked ?? {})) list.forEach(id => ids.add(id))
   for (const list of Object.values(proto.gkOverrides ?? {})) list.forEach(o => ids.add(o.replaces))
   for (const rules of Object.values(proto.loadRules ?? {})) {
-    for (const [id, r] of Object.entries(rules)) if (r.factor != null) ids.add(id)
+    for (const [id, r] of Object.entries(rules)) if (r.factor != null || r.pctOfFrozenTM != null) ids.add(id)
   }
   return ids
 }
@@ -113,12 +165,12 @@ export function frozenIdsFor(protocolId = DEFAULT_REHAB_PROTOCOL) {
  * Ersatz-Slots behalten die Position des Originals und tragen `rehabReplaces`.
  * Gesperrte Übungen, die kein Override trifft, fallen als Sicherheitsnetz heraus.
  */
-export function applyRehabSlots(baseSlots, allExercises, day, rehab) {
+export function applyRehabSlots(baseSlots, allExercises, day, rehab, now = Date.now()) {
   const proto = getProtocol(rehab)
   if (!proto) return baseSlots
   const phase = rehab.phase ?? 1
   const overrides = (proto.gkOverrides?.[phase] ?? []).filter(o => o.day === day)
-  const blocked = blockedIds(rehab)
+  const blocked = blockedIds(rehab, now)
   const byId = Object.fromEntries(allExercises.map(e => [e.id, e]))
   const out = []
   for (const slot of baseSlots) {
@@ -154,9 +206,9 @@ export function rehabLogMarker(program, rehab) {
  * Zusatzfelder eines Übungs-Logs im Reha-Modus. Ohne Reha: {} (Alt-Logs bleiben unverändert).
  * `e.rehabReplaces` stammt aus applyRehabSlots.
  */
-export function rehabLogFields(program, rehab, exercise) {
+export function rehabLogFields(program, rehab, exercise, now = Date.now()) {
   if (!rehabInEffect(program, rehab)) return {}
-  const rule = effectiveRule(rehab, exercise)
+  const rule = effectiveRule(rehab, exercise, now)
   const note = rehabSetupNote(rehab, exercise.id)
   const fields = {}
   if (exercise.rehabReplaces) fields.replaces = exercise.rehabReplaces
@@ -167,7 +219,8 @@ export function rehabLogFields(program, rehab, exercise) {
   if (rule?.factor != null) fields.rehabFactor = rule.factor
   // Eingefroren: TM in frozenTMs ODER Tausch in einem Slot mit Lastfaktor (sein TM darf durch
   // die reduzierte Last nicht sinken/steigen).
-  if (isTmFrozen(rehab, exercise.id) || rule?.factor != null) fields.tmFrozen = true
+  if (isTmFrozen(rehab, exercise.id, now) || rule?.factor != null) fields.tmFrozen = true
+  if (rule?.pct != null) fields.rehabPct = rule.pct
   return fields
 }
 
@@ -176,11 +229,14 @@ export function replaceLabel(rehab, exerciseId, fallback = exerciseId) {
   return getProtocol(rehab)?.replaceLabels?.[exerciseId] ?? fallback
 }
 
-/** Wochenzähler seit Phasenstart (Woche 1 = erste 7 Tage). */
+/** Wochenzähler seit Phasenstart (Woche 1 = erste 7 Reha-Tage; kalendarisch, DST-/Jahresgrenzen-fest). */
 export function rehabWeek(rehab, now = Date.now()) {
-  const start = rehab?.phaseStartedAt ?? rehab?.startedAt
-  if (!start) return 1
-  return Math.floor((now - start) / (7 * 86400000)) + 1
+  return weekNumberBetween(rehab?.phaseStartedAt ?? rehab?.startedAt, now)
+}
+
+/** Reha-Woche seit Reha-Start (für „Dips frühestens Woche 8“). */
+export function rehabTotalWeek(rehab, now = Date.now()) {
+  return weekNumberBetween(rehab?.startedAt ?? rehab?.phaseStartedAt, now)
 }
 
 /** Taucht die ID im Protokoll als Ersatz/Regel auf (→ muss in der Übungstabelle existieren)? */
@@ -226,8 +282,12 @@ export async function enableRehab({ side = 'right', protocol = DEFAULT_REHAB_PRO
     startedAt: prev?.protocol === protocol ? prev.startedAt ?? now : now,
     phaseStartedAt: prev?.protocol === protocol ? prev.phaseStartedAt ?? now : now,
     frozenTMs: snapshotFrozenTMs(exercises, protocol),
+    ...(prev?.protocol === protocol && prev.criteria ? { criteria: prev.criteria } : {}),
+    ...(prev?.protocol === protocol && prev.loadReductions ? { loadReductions: prev.loadReductions } : {}),
   }
   await setState(REHAB_KEY, state)
+  // Wieder aktive Reha ersetzt den „Reha-Erhalt“ (Phase 3 hängt den Erhaltungsblock ohnehin an)
+  await db.appState.delete(MAINTENANCE_KEY)
   return state
 }
 
@@ -239,10 +299,177 @@ export async function disableRehab() {
   const rehab = await getState(REHAB_KEY)
   if (!rehab?.active) return rehab ?? null
   for (const [id, tm] of Object.entries(rehab.frozenTMs ?? {})) {
+    // Freigegebene Übungen (≥ 100 %, wieder per Autoregulation geführt) behalten ihren neuen TM
+    if (isTmReleased(rehab, id)) continue
     const ex = await db.exercises.get(id)
     if (ex && ex.trainingMax !== tm) await db.exercises.update(id, { trainingMax: tm })
   }
   const next = { ...rehab, active: false, endedAt: Date.now() }
   await setState(REHAB_KEY, next)
   return next
+}
+
+
+// ─── Phasen, Kriterien, Seite (Inkrement C, 6.2) ─────────────────────────────
+
+export const PHASES = [1, 2, 3]
+export const REDUCTION_FACTOR = 0.9 // „Last −10 %“ (Rückstufung, 6.6)
+
+/** Kriterien der aktuellen Phase mit Haken: [{ id, text, checked }]. */
+export function phaseCriteria(rehab) {
+  const list = getProtocol(rehab)?.phaseCriteria?.[rehab?.phase ?? 1] ?? []
+  return list.map(c => ({ ...c, checked: rehab?.criteria?.[c.id] === true }))
+}
+
+/** „Weiter zur nächsten Phase“ nur mit allen Haken (Phase 3 hat kein Weiter, nur „Reha beenden“). */
+export function canAdvancePhase(rehab) {
+  if (rehab?.active !== true || (rehab.phase ?? 1) >= 3) return false
+  const list = phaseCriteria(rehab)
+  return list.length > 0 && list.every(c => c.checked)
+}
+
+export const openCriteriaCount = rehab => phaseCriteria(rehab).filter(c => !c.checked).length
+
+/** Phasenzustand nach einem Wechsel (rein): Haken zurück, Phasenstart = jetzt, Reduktionen weg, Rückgängig-Stand. */
+export function phaseChangeState(rehab, to, now = Date.now()) {
+  const { lastChange: _drop, ...rest } = rehab
+  return {
+    ...rest,
+    phase: to,
+    phaseStartedAt: now,
+    criteria: {},
+    loadReductions: {},
+    lastChange: {
+      from: rehab.phase ?? 1, to, at: now,
+      prev: {
+        phaseStartedAt: rehab.phaseStartedAt ?? rehab.startedAt ?? now,
+        criteria: rehab.criteria ?? {},
+        loadReductions: rehab.loadReductions ?? {},
+      },
+    },
+  }
+}
+
+async function activeRehab() {
+  const rehab = await getState(REHAB_KEY)
+  if (rehab?.active !== true) throw new Error('Reha-Modus ist nicht aktiv')
+  return rehab
+}
+
+/** Haken eines Kriteriums der aktuellen Phase setzen/entfernen (bleibt gespeichert). */
+export async function setCriterion(id, checked, rehabIn = null) {
+  const rehab = rehabIn ?? await activeRehab()
+  if (!phaseCriteria(rehab).some(c => c.id === id)) throw new Error(`Unbekanntes Kriterium: ${id}`)
+  const criteria = { ...(rehab.criteria ?? {}) }
+  if (checked) criteria[id] = true
+  else delete criteria[id]
+  const next = { ...rehab, criteria }
+  await setState(REHAB_KEY, next)
+  return next
+}
+
+/** Phase wechseln. Vor: nur mit allen Haken; zurück: immer. Gleiche Phase = No-Op. */
+export async function changePhase(to, { now = Date.now() } = {}) {
+  const rehab = await activeRehab()
+  const from = rehab.phase ?? 1
+  if (!PHASES.includes(to)) throw new Error('Phase muss 1, 2 oder 3 sein')
+  if (to === from) return rehab
+  if (to > from && !(to === from + 1 && canAdvancePhase(rehab))) {
+    throw new Error('Weiter nur mit allen Haken, jeweils eine Phase')
+  }
+  const next = phaseChangeState(rehab, to, now)
+  await setState(REHAB_KEY, next)
+  return next
+}
+
+/** Letzten Phasenwechsel zurücknehmen (Phase, Phasenstart, Haken, Reduktionen wie vorher). */
+export async function undoPhaseChange() {
+  const rehab = await activeRehab()
+  const lc = rehab.lastChange
+  if (!lc) return rehab
+  const { lastChange: _drop, ...rest } = rehab
+  const next = {
+    ...rest, phase: lc.from, phaseStartedAt: lc.prev.phaseStartedAt,
+    criteria: lc.prev.criteria ?? {}, loadReductions: lc.prev.loadReductions ?? {},
+  }
+  await setState(REHAB_KEY, next)
+  return next
+}
+
+/** Betroffene Seite ändern (E3/E9 (5)); auch im ausgeschalteten Phasenstand nicht nötig. */
+export async function setRehabSide(side) {
+  if (side !== 'right' && side !== 'left') throw new Error("Seite muss 'right' oder 'left' sein")
+  const rehab = await activeRehab()
+  const next = { ...rehab, side }
+  await setState(REHAB_KEY, next)
+  return next
+}
+
+// ─── Rückstufung „Last −10 %“ (nur nach Bestätigung, siehe rehabCheck.js) ───
+
+export async function applyLoadReduction(exerciseId, now = Date.now()) {
+  const rehab = await activeRehab()
+  const next = {
+    ...rehab,
+    loadReductions: { ...(rehab.loadReductions ?? {}), [exerciseId]: { factor: REDUCTION_FACTOR, since: now } },
+  }
+  await setState(REHAB_KEY, next)
+  return next
+}
+
+export async function clearLoadReduction(exerciseId) {
+  const rehab = await activeRehab()
+  const { [exerciseId]: _gone, ...rest } = rehab.loadReductions ?? {}
+  const next = { ...rehab, loadReductions: rest }
+  await setState(REHAB_KEY, next)
+  return next
+}
+
+// ─── Reha-Erhalt (E9 (4), 6.7) ─────────────────────────────────────────────
+
+/** Empfehlung „bis“: Reha-Start + 3 Monate (YYYY-MM-DD, Monatsende geklemmt). */
+export function maintenanceRecommendedUntil(rehab, protocolId = rehab?.protocol ?? DEFAULT_REHAB_PROTOCOL) {
+  const months = REHAB_PROTOCOLS[protocolId]?.maintenanceBlock?.recommendMonths ?? 3
+  const start = rehab?.startedAt ?? rehab?.phaseStartedAt
+  return start ? addMonths(rehabDay(start), months) : null
+}
+
+/** Reha beenden in Phase 3 → „Reha-Erhalt“: Reha-Modus aus (Normalplan), Erhaltungsblock läuft weiter. */
+export async function endRehabToMaintenance({ now = Date.now() } = {}) {
+  const rehab = await activeRehab()
+  if ((rehab.phase ?? 1) !== 3) throw new Error('„Reha beenden → Erhalt“ gibt es nur in Phase 3')
+  const ended = await disableRehab()
+  const state = {
+    active: true,
+    since: now,
+    recommendedUntil: maintenanceRecommendedUntil(rehab),
+  }
+  await setState(MAINTENANCE_KEY, state)
+  return { rehab: ended, maintenance: state }
+}
+
+/** Erhaltungsblock ab-/anschalten (abschaltbar, 6.7). */
+export async function setMaintenanceEnabled(enabled, { now = Date.now() } = {}) {
+  const cur = await getState(MAINTENANCE_KEY)
+  if (!cur) throw new Error('Kein Reha-Erhalt aktiv')
+  const next = { ...cur, active: !!enabled, ...(enabled ? { offAt: null } : { offAt: now }) }
+  await setState(MAINTENANCE_KEY, next)
+  return next
+}
+
+/** Reha-Erhalt-Status für die UI: 'phase3' | 'erhalt' | null. */
+export function maintenanceMode(program, rehab, maintenance) {
+  if (program !== 'gk') return null
+  if (rehab?.active === true && getProtocol(rehab) && (rehab.phase ?? 1) >= 3) return 'phase3'
+  if (maintenance?.active === true) return 'erhalt'
+  return null
+}
+
+/** Erhaltungsblock-Definition, wenn er heute vor diese GK-Einheit (Tag 1 = A, 2 = B) gehängt wird; sonst null. */
+export function maintenanceBlockFor({ program, rehab, maintenance, day }) {
+  const mode = maintenanceMode(program, rehab, maintenance)
+  if (!mode) return null
+  const def = REHAB_PROTOCOLS[rehab?.protocol ?? DEFAULT_REHAB_PROTOCOL]?.maintenanceBlock
+  if (!def || !(def.attachDays ?? []).includes(day)) return null
+  return { mode, ...def, recommendedUntil: maintenance?.recommendedUntil ?? maintenanceRecommendedUntil(rehab) }
 }

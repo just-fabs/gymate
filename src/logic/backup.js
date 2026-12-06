@@ -77,7 +77,7 @@ export async function restoreLocalBackup(data) {
     // bulkPut statt bulkAdd: bestehende Keys (currentWeek, ...) würden sonst einen
     // ConstraintError werfen und die ganze Transaktion still zurückrollen.
     // Reha-Zustand gehört zu den TMs im Snapshot: fehlt er dort, darf kein veralteter bleiben.
-    await db.appState.bulkDelete(['rehab', 'rehabPrefs', 'rehabSession'])
+    await db.appState.bulkDelete(['rehab', 'rehabPrefs', 'rehabSession', 'rehabCheck', 'rehabMaintenance'])
     await db.appState.bulkPut(withoutBackupKeys(data.state))
     await db.exercises.bulkPut(data.exercises)
     await db.workoutLogs.bulkPut(data.logs)
@@ -158,6 +158,8 @@ export async function resetProgress() {
       'rehab',
       // Reha täglich: Präferenzen (Haltezeiten, gesehene Anleitungen) und Fortsetzungs-Stand
       'rehabPrefs', 'rehabSession',
+      // Inkrement C: Morgenabfrage/Rückstufung und Reha-Erhalt
+      'rehabCheck', 'rehabMaintenance',
     ])
     await db.appState.put({ key: 'currentWeek', value: 1 })
     await db.appState.put({ key: 'currentDay', value: 1 })

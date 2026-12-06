@@ -14,7 +14,7 @@ import { getProtocol } from './rehab'
 export const DEFAULT_PREFS = { seenIntro: {}, holdSec: {}, tempoSec: null, tipsShown: 0, rotationRaisedOn: null, optionalToday: null, wakeHintShown: false }
 
 /** Tageswechsel 04:00: vor 04:00 zählt noch der Vortag (UX-Spec B8). */
-export const DAY_CHANGE_HOUR = 4
+export { DAY_CHANGE_HOUR } from './rehabDay'
 
 export function normalizePrefs(prefs) {
   return {
@@ -25,8 +25,10 @@ export function normalizePrefs(prefs) {
   }
 }
 
-/** Definition des täglichen Blocks der aktuellen Phase (Phase 2/3 bis Schritt C: wie Phase 1). */
+/** Definition des täglichen Blocks: Phase 1 und 2 gleich (E12), Phase 3 keiner. */
 export function dailyBlockDef(rehab) {
+  // Phase 3: der tägliche Kurzblock entfällt (§5.3) — der Erhaltungsblock übernimmt
+  if ((rehab?.phase ?? 1) >= 3) return null
   const proto = getProtocol(rehab)
   const blocks = proto?.dailyBlock
   if (!blocks) return null

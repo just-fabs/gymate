@@ -22,16 +22,18 @@ function workingWeight(exercise, intensity, factor = 1) {
  * den Wechsel zwischen Volumen- (5×3, leichter) und Intensitätseinheit (3×3).
  * `factor` = temporärer Gewichtsfaktor der Deload-Woche (1 = normal).
  */
-export function buildExerciseLogs(exercises, program = 'sbs', counts = {}, factor = 1, rehab = null) {
+export function buildExerciseLogs(exercises, program = 'sbs', counts = {}, factor = 1, rehab = null, now = Date.now()) {
   const inRehab = rehabInEffect(program, rehab)
   return exercises.map(e => {
     const scheme = pplScheme(counts[e.id], e, program)
     const intensity = scheme?.intensity ?? e.intensity
     // Reha-Lastregeln (Daten in rehabProtocols.js): Faktor, Satzschema, Mindest-RIR.
-    const rule = inRehab ? effectiveRule(rehab, e) : null
+    const rule = inRehab ? effectiveRule(rehab, e, now) : null
     return {
       exerciseId: e.id,
-      weight: workingWeight(e, intensity, factor * (rule?.factor ?? 1)),
+      // frozenBaseTM: Reha-Rückkehr rechnet vom eingefrorenen TM (frozenTM × pct × Intensität)
+      weight: workingWeight(rule?.frozenBaseTM != null ? { ...e, trainingMax: rule.frozenBaseTM } : e,
+        intensity, factor * (rule?.factor ?? 1)),
       repsPerSet: rule?.repsPerSet ?? e.repsPerSet,
       intensity,
       setGoal: rule?.setGoal ?? scheme?.setGoal ?? e.setGoal,
@@ -39,7 +41,7 @@ export function buildExerciseLogs(exercises, program = 'sbs', counts = {}, facto
       rirOnLastSet: null,
       lastSetRIRTarget: Math.max(e.lastSetRIRTarget ?? 0, rule?.minRIR ?? 0),
       notes: '',
-      ...rehabLogFields(program, rehab, e)
+      ...rehabLogFields(program, rehab, e, now)
     }
   })
 }
@@ -51,16 +53,16 @@ export function buildExerciseLogs(exercises, program = 'sbs', counts = {}, facto
  * (z.B. `[]`, solange useLiveQuery noch lädt) ergibt Parität 0 und damit ein
  * anderes Schema als die Einheit später wirklich bekommt (5×3 statt 3×3).
  */
-export function planExerciseLogs(exercises, program = 'sbs', logs = [], factor = 1, rehab = null) {
+export function planExerciseLogs(exercises, program = 'sbs', logs = [], factor = 1, rehab = null, now = Date.now()) {
   const counts = Object.fromEntries(
     exercises.filter(e => e.type === 'main').map(e => [e.id, countPPLIn(logs, e.id)])
   )
-  return buildExerciseLogs(exercises, program, counts, factor, rehab)
+  return buildExerciseLogs(exercises, program, counts, factor, rehab, now)
 }
 
 /** Plan-Eintrag einer einzelnen Übung (Vorschau, Fortschritt-Kachel) — dieselbe Quelle. */
-export function planEntry(exercise, program = 'sbs', logs = [], factor = 1, rehab = null) {
-  return planExerciseLogs([exercise], program, logs, factor, rehab)[0]
+export function planEntry(exercise, program = 'sbs', logs = [], factor = 1, rehab = null, now = Date.now()) {
+  return planExerciseLogs([exercise], program, logs, factor, rehab, now)[0]
 }
 
 // ─── Pausen-Deload (>14 Tage ohne Training) ──────────────────────────────────
@@ -377,7 +379,7 @@ export function getSwapCandidates(slotExercise, allExercises, rehab = null, prog
  * Im PPL-Programm zählen `pplDays`/`pplOrder` statt `dayAssignment`/`order`,
  * im Ganzkörper-Programm `gkDays`/`gkOrder`. Mit aktivem `rehab` (nur gk) gilt der Reha-Override.
  */
-export function getDaySlots(allExercises, day, program = 'sbs', rehab = null) {
+export function getDaySlots(allExercises, day, program = 'sbs', rehab = null, now = Date.now()) {
   const daysOf = e => {
     if (program === 'ppl') return e.pplDays ?? []
     if (program === 'gk') return e.gkDays ?? []
@@ -395,7 +397,7 @@ export function getDaySlots(allExercises, day, program = 'sbs', rehab = null) {
 
   // Reha-Modus (nur gk): Plan-Override über die Protokolldaten — gleiche Quelle für
   // Vorschau, Nachtrag und Log-Erstellung.
-  return rehabInEffect(program, rehab) ? applyRehabSlots(slots, allExercises, day, rehab) : slots
+  return rehabInEffect(program, rehab) ? applyRehabSlots(slots, allExercises, day, rehab, now) : slots
 }
 
 /**

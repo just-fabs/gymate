@@ -9,6 +9,7 @@ export const MORNING_TITLE = 'Schulter heute Morgen?'
 export const MORNING_SUB = 'Im Vergleich zu vor dem Training.'
 export const MORNING_CHOICES = [['better', 'Besser'], ['same', 'Gleich'], ['worse', 'Schlechter']]
 export const TOAST_MS = 6000
+export const UNDO_TOAST_MS = 8000 // Toast mit „Rückgängig“, gleich lang wie das Fenster in undoSuggestion (UNDO_WINDOW_MS)
 
 const kg = n => String(Math.round(n * 100) / 100).replace('.', ',')
 
@@ -19,7 +20,7 @@ export function reducedWeight(weight, factor = 0.9, rounding = 2.5) {
   return Math.round((weight * factor) / r) * r
 }
 
-const SOURCE_TEXT = { daily: 'im Kurzblock', load: 'im Belastungsblock', gk: 'im Training' }
+const SOURCE_TEXT = { daily: 'beim Kurzblock', load: 'beim Belastungsblock', gk: 'beim Training' }
 
 /**
  * Banner-Inhalt. `info` = { name, weight, newWeight, fmt } der betroffenen Übung (optional; ohne Gewicht entfällt die Klammer).
@@ -44,13 +45,14 @@ export function bannerView(s, info = {}) {
     text,
     primary: hasLoad ? { choice: 'load', label: 'Übernehmen' } : { choice: 'ack', label: 'Verstanden' },
     secondary: s.options.includes('phase') ? { choice: 'phase', label: 'Stattdessen: eine Phase zurück' } : null,
-    ignore: { choice: 'ignore', label: 'Ignorieren' },
+    // Allgemeines Banner (ohne Übungsbezug): nur „Verstanden“, „Ignorieren“ wäre derselbe Knopf (UX Soll 4)
+    ignore: hasLoad ? { choice: 'ignore', label: 'Ignorieren' } : null,
   }
 }
 
 /** Toast nach dem Tipp: sagt, was sich geändert hat. */
 export function toastText(s, choice, info = {}) {
-  if (choice === 'load') return `${info.name ?? s?.exerciseId}: ab der nächsten Einheit −10 %`
+  if (choice === 'load') return `${info.name ?? s?.exerciseId} ab der nächsten Einheit −10 %`
   if (choice === 'phase') {
     const to = Math.max(1, (s?.phase ?? 2) - 1)
     return `Jetzt Phase ${to} · ${PHASE_INFO[to]?.name ?? ''}`
@@ -65,4 +67,23 @@ export function reductionRows(rehab, names = {}) {
     .filter(([, v]) => v && v.factor < 1)
     .map(([id, v]) => ({ id, name: names[id] ?? id, pct: Math.round((1 - v.factor) * 100), since: v.since }))
     .sort((a, b) => (a.since ?? 0) - (b.since ?? 0))
+}
+
+/** Nur „Last −10 %“ und „eine Phase zurück“ lassen sich zurücknehmen (Toast mit „Rückgängig“, UX Soll 5). */
+export const hasUndo = choice => choice === 'load' || choice === 'phase'
+
+/** „5 von 10 · über der Grenze von 3“ (Spec 13; kein Rot, kein Alarm). */
+export const painFeedback = (value, limit = 3) =>
+  `von 10 · ${value > limit ? 'über' : 'unter'} der Grenze von ${limit}`
+
+/** Neue Schmerzzahl: die schon gewählte Übung bleibt (K8). → Argumente für recordGkPain(value, exerciseId) */
+export const painPick = (current, value) => [value, current?.exerciseId ?? null]
+/** Übung wählen/abwählen („Keine bestimmte“ = null): gilt für die aktuelle Schmerzzahl; ohne Zahl nichts zu speichern. */
+export const painPickExercise = (current, exerciseId) => (current?.value == null ? null : [current.value, exerciseId ?? null])
+
+/** Auswahl „Bei welcher Übung?“: nur Übungen der Einheit mit mindestens einem erledigten Satz. */
+export function painOptions(log, exercises) {
+  return (log?.exercises ?? [])
+    .filter(e => (e.setsCompleted ?? 0) >= 1)
+    .map(e => ({ id: e.exerciseId, name: exercises?.[e.exerciseId]?.name ?? e.exerciseId }))
 }

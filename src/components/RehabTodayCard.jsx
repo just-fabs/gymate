@@ -133,7 +133,7 @@ export function RehabWeekRow({ rehab }) {
 }
 
 /** Zeile der Karte: Titel + Unterzeile links, Wert rechts, optional Chevron. Ganze Zeile antippbar, sobald onClick gesetzt ist. */
-export function CardRow({ title, sub, onClick, children, chevron = !!onClick, testid }) {
+export function CardRow({ title, sub, onClick, children, chevron = !!onClick, testid, compact = false }) {
   const body = (
     <>
       <span className="min-w-0 flex-1 text-left">
@@ -144,7 +144,8 @@ export function CardRow({ title, sub, onClick, children, chevron = !!onClick, te
       {chevron && <span className="text-faint flex-shrink-0" aria-hidden="true"><IconChevronRight size={18} /></span>}
     </>
   )
-  const cls = 'w-full px-4 py-2.5 flex items-center gap-3 min-h-[64px] border-t first:border-t-0 border-rule'
+  // compact (Belastungsblock-Zeile, Falz): 48 px statt 56 px, weiterhin ≥ 44 px Tippfläche
+  const cls = `w-full px-4 flex items-center gap-3 border-t first:border-t-0 border-rule ${compact ? 'py-1 min-h-[48px]' : 'py-2 min-h-[56px]'}`
   return onClick
     ? <button type="button" data-testid={testid} onClick={onClick} className={`${cls} active:bg-raised`}>{body}</button>
     : <div data-testid={testid} className={cls}>{body}</div>
@@ -187,7 +188,7 @@ export default function RehabTodayCard({ program, rehab, activeLog, ready, onOpe
   const secondaryBtn = 'min-h-[48px] px-5 rounded-full bg-raised text-white text-sm font-semibold flex-shrink-0 active:scale-[.98] transition-transform'
 
   return (
-    <div className="bg-surface rounded-2xl mb-4 overflow-hidden">
+    <div className="bg-surface rounded-2xl mb-3 overflow-hidden">
       <RehabSwitch program={program} rehab={rehab} activeLog={activeLog} ready={ready} maintenance={maintenance} embedded />
       {on && (
         <div className="border-t border-rule" data-testid="reha-today">
@@ -200,7 +201,7 @@ export default function RehabTodayCard({ program, rehab, activeLog, ready, onOpe
           ) : (
             <>
               {phase < 3 && (<>
-              <div className="px-4 py-2 flex items-center gap-3 min-h-[64px]">
+              <div className="px-4 py-1 flex items-center gap-3 min-h-[56px]" data-testid="reha-short-row">
                 {info.state === 'done' && (
                   <span className="w-6 h-6 rounded-full bg-primary text-black flex items-center justify-center flex-shrink-0"><IconCheck size={14} strokeWidth={3} /></span>
                 )}
@@ -222,7 +223,7 @@ export default function RehabTodayCard({ program, rehab, activeLog, ready, onOpe
                 </button>
               </div>
               {(info.state === 'open' || info.state === 'partial') && (
-                <OptionalChips rehab={rehab} prefs={data.prefs} today={today} className="px-4 pb-2.5 -mt-0.5" />
+                <OptionalChips rehab={rehab} prefs={data.prefs} today={today} className="px-4 pb-2" />
               )}
               {phase < 2 && (
                 <div className="px-4 pb-3 pt-1 flex items-end justify-between gap-3">
@@ -233,7 +234,7 @@ export default function RehabTodayCard({ program, rehab, activeLog, ready, onOpe
               </>)}
               {info.load && (
                 <CardRow
-                  testid="reha-load-row" title="Belastungsblock" sub={info.load.sub}
+                  testid="reha-load-row" title="Belastungsblock" sub={info.load.sub} compact
                   onClick={() => onNavigate?.('loadblock')}
                 >
                   {info.load.state === 'due'

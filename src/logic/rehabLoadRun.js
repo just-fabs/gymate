@@ -1,4 +1,4 @@
-import { ECCENTRIC_ID, clampWeightKg } from './rehabLoad'
+import { ECCENTRIC_ID, clampWeightKg, withSide } from './rehabLoad'
 import { getProtocol } from './rehab'
 
 /**
@@ -95,7 +95,7 @@ export function lastEccentricKg(logs) {
 export function maintenancePlan(rehab, def) {
   const proto = getProtocol(rehab)
   if (!proto || !def?.items) return []
-  return def.items.map(it => ({ ...it, ...(proto.loadExerciseInfo?.[it.id] ?? proto.exerciseInfo?.[it.id] ?? {}) }))
+  return def.items.map(it => ({ ...it, ...withSide(proto.loadExerciseInfo?.[it.id] ?? proto.exerciseInfo?.[it.id], rehab) }))
 }
 
 /** „3 × 12–15“ bzw. „3 × 12“ */

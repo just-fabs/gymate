@@ -65,7 +65,9 @@ function GuideText({ it }) {
 
 function subLine(it, side) {
   if (it.warmup) return `${it.note ?? `${it.sets} Sätze`} · ${sideWord(side)}`
-  return `${doseLabel(it)}${it.tempo ? ` · ${it.tempo}` : it.note ? ` · ${it.note}` : ''}`
+  // „3 × 8–10 je Position · anfangs ohne Gewicht“: Notiz mit „je …“ hängt ohne Punkt an die Dosierung (UX Kann 9)
+  const note = it.tempo ?? it.note
+  return `${doseLabel(it)}${note ? `${/^je /.test(note) ? ' ' : ' · '}${note}` : ''}`
 }
 
 /**

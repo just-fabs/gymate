@@ -206,7 +206,7 @@ export const REHAB_PROTOCOLS = {
       items: [
         { id: 'rehab_band_er', sets: 3, reps: [12, 15], tempo: '2 s raus, 3 s zurück' },
         { id: 'rehab_band_ir', sets: 3, reps: [12, 15] },
-        { id: 'rehab_prone_ytw', sets: 3, reps: [8, 10], note: 'je Position Y, T, W; anfangs ohne Gewicht, später 1–2 kg' },
+        { id: 'rehab_prone_ytw', sets: 3, reps: [8, 10], note: 'je Position · anfangs ohne Gewicht' },
         { id: 'rehab_wall_pushup_plus', sets: 3, reps: [10, 12] },
         {
           id: 'rehab_eccentric_curl', sets: 3, reps: [10, 15], tempo: '3–4 s ablassen', weight: true,
@@ -318,7 +318,7 @@ export const REHAB_PROTOCOLS = {
       rehab_eccentric_curl: {
         name: 'Exzentrische Curls',
         hint: 'Kurzhantel mit beiden Händen hochcurlen, oben loslassen, nur der betroffene Arm senkt in 3–4 s ab.',
-        how: 'Kurzhantel mit beiden Händen hochcurlen, oben loslassen, nur der betroffene Arm senkt in 3–4 s ab. Ellenbogen am Körper. Start ca. 5 kg, pro Woche +1–2 kg, solange die Schmerzregel passt.',
+        how: 'Kurzhantel mit beiden Händen hochcurlen, oben loslassen, nur {seite} in 3–4 s absenken. Ellenbogen am Körper.',
         mistake: 'Zu schnell ablassen oder den Ellenbogen nach vorn schieben.',
         link: 'https://elite-performance-institute.com/exercise-library/shoulder-exercises/eccentric-bicep-curl/',
         linkLabel: 'elite-performance-institute.com',

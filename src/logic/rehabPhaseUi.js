@@ -131,7 +131,7 @@ export async function endRehab({ keepMaintenance = END_DIALOG_DEFAULT.keepMainte
 export function erhaltSummary(maintenance) {
   if (!maintenance) return null
   const until = dmLabel(maintenance.recommendedUntil)
-  if (maintenance.active === true) return `Reha-Erhalt · empfohlen bis ${until ?? '–'}`
+  if (maintenance.active === true) return 'Beendet · Erhalt läuft' // Datum steht nur in der Erhaltungsblock-Zeile (UX Soll 8)
   return 'Reha-Erhalt pausiert'
 }
 

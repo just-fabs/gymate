@@ -54,7 +54,8 @@ describe('Sperre „Weiter“ (Phase 1)', () => {
     expect(h).toMatch(/role="checkbox" aria-checked="true"/)
     expect(h).not.toMatch(/Zurück zu Phase/)
     expect(h).toContain('Seit So 22.11. · Woche 1')
-    expect(h).toContain('Seite: rechts')
+    expect(h).toContain('Betroffene Seite')
+    expect(h).toContain('rechts')
   })
   it('Phase 2: „Zurück zu Phase 1“ immer sichtbar, auch bei offenen Kriterien', () => {
     expect(html({ rehab: reha({ phase: 2 }) })).toContain('Zurück zu Phase 1')
@@ -85,7 +86,7 @@ describe('Phase 3: Reha beenden', () => {
     expect((await getState('rehab')).active).toBe(false)
     const m = await getState('rehabMaintenance')
     expect(m).toMatchObject({ active: true, recommendedUntil: '2027-02-22' })
-    expect(erhaltSummary(m)).toBe('Reha-Erhalt · empfohlen bis 22.02.')
+    expect(erhaltSummary(m)).toBe('Beendet · Erhalt läuft') // Datum nur in der Erhaltungsblock-Zeile (UX Soll 8)
   })
   it('Schalter aus im Dialog → kein Erhalt-Eintrag', async () => {
     await seed(reha({ phase: 3 }), [{ key: 'rehabMaintenance', value: { active: true, since: 1 } }])
@@ -169,7 +170,7 @@ describe('Karte „Reha heute“: Zeilen C/D/E', () => {
 
 describe('Seite', () => {
   it('Ansicht: Auswahl nur bei geöffnetem Textknopf, links wird angezeigt', () => {
-    expect(html({ rehab: reha({ side: 'left' }) })).toContain('Seite: links')
+    expect(html({ rehab: reha({ side: 'left' }) })).toMatch(/Betroffene Seite<\/span><span class="flex[^>]*><span class="text-base">links</)
     expect(html({ rehab: reha(), sideOpen: false })).not.toContain('aria-label="Betroffene Seite"')
     expect(html({ rehab: reha(), sideOpen: true })).toContain('aria-label="Betroffene Seite"')
   })

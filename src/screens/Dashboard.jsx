@@ -256,7 +256,7 @@ export default function Dashboard({ onNavigate }) {
         />
 
         {/* Header */}
-        <div className={rehabOn ? 'mb-4' : 'mb-5'}>
+        <div className={rehabOn ? 'mb-3' : 'mb-5'}>
           <h1 className="text-white num">
             {!planReady
               ? '…'
@@ -532,7 +532,7 @@ export default function Dashboard({ onNavigate }) {
           </div>
         </div>
       </div>
-      <CheckToast text={rehabCheck.toast} />
+      <CheckToast text={rehabCheck.toast} onUndo={rehabCheck.canUndo ? rehabCheck.undo : undefined} />
     </div>
   )
 }

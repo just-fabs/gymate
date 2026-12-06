@@ -143,7 +143,7 @@ describe('C4 Texte (Spec 06)', () => {
     expect(v.secondary).toBeNull()
   })
   it('Toast nennt die Änderung', () => {
-    expect(toastText(s2, 'load', { name: 'Kreuzheben' })).toBe('Kreuzheben: ab der nächsten Einheit −10 %')
+    expect(toastText(s2, 'load', { name: 'Kreuzheben' })).toBe('Kreuzheben ab der nächsten Einheit −10 %')
     expect(toastText(s2, 'phase')).toBe('Jetzt Phase 1 · Beruhigen')
     expect(toastText(s2, 'ignore')).toMatch(/ignoriert/)
     expect(renderToStaticMarkup(<CheckToast text="Jetzt Phase 1 · Beruhigen" />)).toContain('role="status"')
@@ -175,9 +175,9 @@ describe('C4 Schmerz nach GK-Einheit', () => {
   it('Raster 0–10 ohne Vorauswahl; über der Grenze Übungs-Chips', () => {
     const html = renderToStaticMarkup(<GkPainCardView value={null} options={[{ id: 'squat', name: 'Squat' }]} />)
     expect((html.match(/<button/g) ?? []).length).toBe(11)
-    expect(html).not.toContain('Welche Übung')
+    expect(html).not.toContain('Bei welcher Übung?')
     const high = renderToStaticMarkup(<GkPainCardView value={5} options={[{ id: 'squat', name: 'Squat' }]} />)
-    expect(high).toContain('Welche Übung')
+    expect(high).toContain('Bei welcher Übung?')
   })
   it('recordGkPain → Banner mit Übungsbezug', async () => {
     await db.workoutLogs.put(gkLog(8))

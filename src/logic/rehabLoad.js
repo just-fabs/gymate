@@ -21,12 +21,18 @@ export function loadBlockDef(rehab) {
   return phase >= def.fromPhase && phase < 3 ? def : null
 }
 
+/** Anleitungstexte kennen die Seite aus dem Reha-Zustand: „{seite}“ → „rechts“/„links“ (UX Soll 6). */
+export function withSide(info, rehab) {
+  const word = rehab?.side === 'left' ? 'links' : 'rechts'
+  return Object.fromEntries(Object.entries(info ?? {}).map(([k, v]) => [k, typeof v === 'string' ? v.replaceAll('{seite}', word) : v]))
+}
+
 /** Übungsliste des Belastungsblocks mit Anleitungstexten: [{ ...itemDef, name, hint, how, mistake, link, linkLabel }]. */
 export function loadBlockPlan(rehab) {
   const def = loadBlockDef(rehab)
   if (!def) return []
   const proto = getProtocol(rehab)
-  const info = id => proto.loadExerciseInfo?.[id] ?? proto.exerciseInfo?.[id] ?? {}
+  const info = id => withSide(proto.loadExerciseInfo?.[id] ?? proto.exerciseInfo?.[id], rehab)
   const warm = def.warmup ? [{ ...def.warmup, warmup: true, ...info(def.warmup.id), name: def.warmup.label }] : []
   return [...warm, ...def.items.map(it => ({ ...it, ...info(it.id) }))]
 }

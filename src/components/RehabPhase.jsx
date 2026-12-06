@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/database'
-import { IconCheck, IconChevronLeft } from './Icons'
+import { IconCheck, IconChevronLeft, IconChevronRight } from './Icons'
 import { EndRehabSheet } from './RehabSwitch'
 import { setCriterion, setRehabSide, phaseCriteria, clearLoadReduction } from '../logic/rehab'
 import { reductionRows } from '../logic/rehabCheckUi'
@@ -123,17 +123,25 @@ export function PhaseView({
           </button>
         )}
 
-        <div className="mt-2 flex flex-col items-center">
-          <button type="button" aria-expanded={sideOpen} onClick={onToggleSide} className="min-h-[48px] px-4 text-sm font-medium text-muted">
-            Seite: {rehab.side === 'left' ? 'links' : 'rechts'}
+        {/* Betroffene Seite: eigene Zeile, ganze Fläche antippbar (UX Soll 3) */}
+        <div className="bg-surface rounded-2xl mt-4 overflow-hidden" data-testid="reha-side-card">
+          <button
+            type="button" aria-expanded={sideOpen} onClick={onToggleSide} data-testid="reha-side-row"
+            className="w-full min-h-[56px] px-4 flex items-center justify-between gap-3 text-left active:bg-raised"
+          >
+            <span className="text-base text-white">Betroffene Seite</span>
+            <span className="flex items-center gap-1 text-muted flex-shrink-0">
+              <span className="text-base">{rehab.side === 'left' ? 'links' : 'rechts'}</span>
+              <IconChevronRight size={18} />
+            </span>
           </button>
           {sideOpen && (
-            <div role="group" aria-label="Betroffene Seite" className="flex gap-1 bg-surface rounded-full p-1 mb-2">
+            <div role="group" aria-label="Betroffene Seite" className="px-4 pb-3 flex gap-2">
               {[['left', 'Links'], ['right', 'Rechts']].map(([val, label]) => (
                 <button
                   key={val} type="button" aria-pressed={(rehab.side ?? 'right') === val}
                   onClick={() => onSetSide?.(val)}
-                  className={`min-h-[48px] px-6 rounded-full text-sm font-semibold ${(rehab.side ?? 'right') === val ? 'bg-white text-black' : 'text-muted'}`}
+                  className={`flex-1 min-h-[48px] rounded-full text-sm font-semibold ${(rehab.side ?? 'right') === val ? 'bg-white text-black' : 'border border-control text-muted'}`}
                 >
                   {label}
                 </button>

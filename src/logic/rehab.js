@@ -114,9 +114,12 @@ export function effectiveRule(rehab, exercise, now = Date.now()) {
   const slotRule = slotId && slotId !== exercise.id ? rehabRule(rehab, slotId, now) : null
   if (!slotRule) return own
   const merged = { ...own }
-  for (const f of INHERITED_RULE_FIELDS) if (slotRule[f] != null) merged[f] = slotRule[f]
+  // C4-S1: „nur Körpergewicht“ (Faktor 0, Klimmzüge/Dips) gilt für diese Übungen selbst — eine Ersatzübung
+  // auf dem Platz erbt den Faktor nicht und behält ihr eigenes Plangewicht
+  const bodyweightOnly = slotRule.factor === 0
+  for (const f of INHERITED_RULE_FIELDS) if (slotRule[f] != null && !(f === 'factor' && bodyweightOnly)) merged[f] = slotRule[f]
   // K3: eine eigene Rückstufung („Last −10 %“) der getauschten Übung wirkt zusätzlich zum Slot-Faktor
-  if (own?.reducedBy != null && slotRule.factor != null) merged.factor = round3(slotRule.factor * own.reducedBy)
+  if (own?.reducedBy != null && slotRule.factor != null && !bodyweightOnly) merged.factor = round3(slotRule.factor * own.reducedBy)
   // C3-M2: der geerbte Slot-Faktor darf den eigenen Faktor der Übung nie anheben (Reduktion senkt nur)
   if (own?.factor != null && merged.factor != null && merged.factor > own.factor) merged.factor = own.factor
   return merged
@@ -125,6 +128,38 @@ export function effectiveRule(rehab, exercise, now = Date.now()) {
 /** Übung als Tausch in einem Slot markieren (Reha: Lastregel des Slots gilt). */
 export function inSlot(exercise, slot) {
   return exercise.id === slot.id ? slot : { ...exercise, rehabSlot: slot.id }
+}
+
+/**
+ * C4-M1: Platz je Log-Eintrag. Neue Logs tragen `slotId`; Alt-Logs ohne Feld werden über die
+ * Plan-Zuordnung aufgelöst: Einträge, deren Übung selbst ein Platz ist, belegen ihn, die übrigen
+ * (getauschte) Einträge belegen der Reihe nach die übrigen Plätze. Ergebnis: Array (Platz oder null).
+ */
+export function resolveEntrySlots(entries, slots) {
+  const byId = Object.fromEntries(slots.map(s => [s.id, s]))
+  const out = entries.map(en => (en.slotId && byId[en.slotId]) || null)
+  const used = new Set(out.filter(Boolean).map(s => s.id))
+  entries.forEach((en, i) => {
+    if (!out[i] && !en.slotId && byId[en.exerciseId] && !used.has(en.exerciseId)) { out[i] = byId[en.exerciseId]; used.add(en.exerciseId) }
+  })
+  const free = slots.filter(s => !used.has(s.id))
+  entries.forEach((en, i) => { if (!out[i] && !en.slotId && free.length) out[i] = free.shift() })
+  return out
+}
+
+/**
+ * C4-M1: Übungen einer laufenden Einheit mit ihrem Platz ({exLog, exercise}) — dieselbe Auflösung
+ * wie der Plan vor dem Start (`inSlot`), damit Banner, Plan und „Last −10 %“ dieselbe Rechnung sehen.
+ */
+export function logEntriesInSlots(log, slots, exerciseById) {
+  const entrySlots = resolveEntrySlots(log.exercises, slots)
+  return log.exercises
+    .map((exLog, i) => {
+      const raw = exerciseById[exLog.exerciseId]
+      if (!raw) return null
+      return { exLog, exercise: entrySlots[i] ? inSlot(raw, entrySlots[i]) : raw }
+    })
+    .filter(Boolean)
 }
 
 /** Pflicht-Hinweis {title, detail} einer Übung oder null. */

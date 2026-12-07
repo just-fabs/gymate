@@ -433,7 +433,7 @@ export async function createActiveLogWithSelections(week, day, selections = {}, 
     const chosen = inSlot(resolved, slot)
     // Slot-Position statt `slot.order`: getDaySlots sortiert bereits programm-abhängig
     // (PPL nutzt pplOrder), `order` würde die PPL-Reihenfolge wieder zerwürfeln.
-    return { exercise: chosen, order: slotIndex }
+    return { exercise: chosen, order: slotIndex, slotId: slot.id }
   }).filter(Boolean)
 
   // Ohne Übungen keinen Log anlegen: ein leerer Log liesse sich nie abschliessen
@@ -448,14 +448,17 @@ export async function createActiveLogWithSelections(week, day, selections = {}, 
   const pauseDeload = await getState('pauseDeload')
   const factor = pauseDeload?.factor ?? 1
 
+  finalExercises.sort((a, b) => a.order - b.order)
   const exerciseLogs = planExerciseLogs(
-    finalExercises.sort((a, b) => a.order - b.order).map(f => f.exercise),
+    finalExercises.map(f => f.exercise),
     program,
     allLogs,
     factor,
     rehab
   )
   const rehabMarker = rehabLogMarker(program, rehab)
+  // C4-M1: Platz je Eintrag speichern (Banner/Plan bei laufender Einheit rechnen mit demselben Platz)
+  exerciseLogs.forEach((l, i) => { if (finalExercises[i].slotId !== l.exerciseId) l.slotId = finalExercises[i].slotId })
 
   const id = await db.workoutLogs.add({
     week,

@@ -9,7 +9,7 @@ import {
 import { exportBackup, backupOverdue, daysSince, localDate } from '../logic/backup'
 import { formatWeight } from '../logic/equipment'
 import { dayName, sessionTargets, allLoaded, currentFrequency, PROGRAM_LABELS } from '../logic/program'
-import { rehabInEffect, inSlot, pausedSlotIds, replaceLabel, getProtocol } from '../logic/rehab'
+import { rehabInEffect, inSlot, logEntriesInSlots, pausedSlotIds, replaceLabel, getProtocol } from '../logic/rehab'
 import RehabTodayCard, { RehabPhaseRow, RehabWeekRow } from '../components/RehabTodayCard'
 import { MorningPollView, SuggestionBannerView, CheckToast, useRehabCheck } from '../components/RehabCheck'
 import AutoFinishNotices from '../components/AutoFinishNotices'
@@ -138,21 +138,15 @@ export default function Dashboard({ onNavigate }) {
   const workoutPreview = !planReady
     ? []
     : activeLog
-    ? activeLog.exercises
-      .map(exLog => {
-        const exercise = exerciseById[exLog.exerciseId]
-        if (!exercise) return null
-        return {
-          id: exLog.exerciseId,
-          name: exercise.name,
-          exercise,
-          weight: exLog.weight,
-          repsLabel: exLog.repsLabel,
-          replaces: exLog.replaces,
-          ...sessionTargets(exLog, exercise),
-        }
-      })
-      .filter(Boolean)
+    ? logEntriesInSlots(activeLog, slots, exerciseById).map(({ exLog, exercise }) => ({
+        id: exLog.exerciseId,
+        name: exercise.name,
+        exercise,
+        weight: exLog.weight,
+        repsLabel: exLog.repsLabel,
+        replaces: exLog.replaces,
+        ...sessionTargets(exLog, exercise),
+      }))
     : slots.map(slot => {
         // Der Slot selbst trägt ggf. Reha-Felder (rehabReplaces) — Tausch-Wahl nicht
         const chosen = inSlot(selections[slot.id] === slot.id ? slot : (exerciseById[selections[slot.id]] ?? slot), slot)

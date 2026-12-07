@@ -1,7 +1,7 @@
 import { db, getState, setState } from '../db/database'
 import {
   getProtocol, rehabInEffect, applyLoadReduction, changePhase, undoPhaseChange, canReduceLoad, atomic,
-  REHAB_KEY, REDUCTION_FACTOR,
+  nextReductionFactor, REHAB_KEY, REDUCTION_FACTOR,
 } from './rehab'
 import { rehabDay, addDays } from './rehabDay'
 
@@ -76,11 +76,30 @@ export function painTriggers({ rehab, workoutLogs, rehabLogs, check }) {
 }
 
 /**
+ * C2-M1: Was ändert „Last −10 %“ am geplanten Gewicht? Eine Rechnung für Banner, Toast und Plan: dasselbe
+ * `weightOf(exercise, rehab)` (= `planEntry(...).weight`, nach Rundung) einmal mit dem heutigen Stand und einmal
+ * mit der nächsten Stufe. `changes` ist nur wahr, wenn das Plangewicht danach wirklich niedriger ist
+ * (Kurzhanteln in 5-kg-Schritten, Körpergewicht und Faktor 0 ändern sich nicht).
+ * → { weight, newWeight, changes } oder null (Übung unbekannt / kein Gewicht).
+ */
+export function loadEffect({ exercise, rehab, weightOf, now = Date.now() }) {
+  if (!exercise || typeof weightOf !== 'function') return null
+  const weight = weightOf(exercise, rehab)
+  const next = {
+    ...rehab,
+    loadReductions: { ...(rehab.loadReductions ?? {}), [exercise.id]: { factor: nextReductionFactor(rehab, exercise.id), since: now } },
+  }
+  const newWeight = weightOf(exercise, next)
+  if (!Number.isFinite(weight) || !Number.isFinite(newWeight)) return null
+  return { weight, newWeight, changes: newWeight < weight }
+}
+
+/**
  * Offener Rückstufungs-Vorschlag oder null. Nur der jüngste noch nicht bearbeitete Auslöser der letzten
- * `SUGGESTION_MAX_AGE_DAYS` Reha-Tage zählt. Optionen: Phase 1 nur `load` (Last −10 %, nur mit Übungsbezug);
+ * `SUGGESTION_MAX_AGE_DAYS` Reha-Tage zählt. Optionen: Phase 1 nur `load` (Last −10 %, nur mit Übungsbezug und echter Gewichtsänderung);
  * ab Phase 2 zusätzlich `phase` (eine Phase zurück). `ignore` ist immer möglich.
  */
-export function rehabSuggestion({ program = 'gk', rehab, workoutLogs, rehabLogs, check, now = Date.now() }) {
+export function rehabSuggestion({ program = 'gk', rehab, workoutLogs, rehabLogs, check, now = Date.now(), effectOf = null }) {
   if (!rehabInEffect(program, rehab)) return null
   const handled = normalizeCheck(check).handled
   const today = rehabDay(now)
@@ -90,7 +109,9 @@ export function rehabSuggestion({ program = 'gk', rehab, workoutLogs, rehabLogs,
   const phase = rehab.phase ?? 1
   const options = []
   // C-M2: „Last −10 %“ nur, solange die Stufe wirkt (Untergrenze 0,7 des kumulierten Faktors)
-  const canLoad = !!trig.exerciseId && canReduceLoad(rehab, trig.exerciseId)
+  // C2-M1: und nur, wenn sich das Plangewicht nach der Rundung wirklich ändert (`effectOf(exerciseId)` → loadEffect)
+  const effect = trig.exerciseId && canReduceLoad(rehab, trig.exerciseId) && effectOf ? effectOf(trig.exerciseId) : null
+  const canLoad = !!trig.exerciseId && canReduceLoad(rehab, trig.exerciseId) && (effectOf ? !!effect?.changes : true)
   if (canLoad) options.push('load')
   if (phase >= 2) options.push('phase')
   return {
@@ -98,6 +119,7 @@ export function rehabSuggestion({ program = 'gk', rehab, workoutLogs, rehabLogs,
     painLimit: getProtocol(rehab)?.painLimit ?? 3,
     phase,
     loadFactor: REDUCTION_FACTOR,
+    effect: canLoad ? effect : null,
     // Ohne Übungsbezug (Block, „schlechter am Morgen“) oder Last schon an der Untergrenze: Hinweistext, kein Gewichts-Eingriff
     general: !canLoad,
     options,

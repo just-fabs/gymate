@@ -93,7 +93,7 @@ export function PhaseView({
             {reductions.map(r => (
               <div key={r.id} className="min-h-[56px] px-4 py-2 flex items-center justify-between gap-3 border-t border-rule first:border-t-0">
                 <span className="text-[15px] text-white leading-snug">{r.name} · Last −{r.pct} %</span>
-                <button type="button" onClick={() => onClearReduction?.(r.id)} className="min-h-[48px] px-2 text-sm font-medium text-white underline underline-offset-4">Aufheben</button>
+                <button type="button" onClick={() => onClearReduction?.(r.id)} className="min-h-[48px] px-5 rounded-full border border-control text-white text-sm font-semibold flex-shrink-0 active:scale-[.98] transition-transform" data-testid="reha-reduction-clear">Aufheben</button>
               </div>
             ))}
           </div>

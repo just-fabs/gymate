@@ -4,10 +4,10 @@ import { db } from '../db/database'
 import { IconAlert, IconCheck } from './Icons'
 import { useRehabDay } from './RehabTodayCard'
 import { rehabInEffect } from '../logic/rehab'
-import { rehabSuggestion, morningPoll, answerMorning, applySuggestion, undoSuggestion, normalizeCheck, CHECK_KEY, recordGkPain } from '../logic/rehabCheck'
+import { rehabSuggestion, loadEffect, morningPoll, answerMorning, applySuggestion, undoSuggestion, normalizeCheck, CHECK_KEY, recordGkPain } from '../logic/rehabCheck'
 import {
-  MORNING_TITLE, MORNING_SUB, MORNING_CHOICES, TOAST_MS, UNDO_TOAST_MS, bannerView, toastText, reducedWeight, hasUndo,
-  painFeedback, painOptions, painPick, painPickExercise,
+  MORNING_TITLE, MORNING_SUB, MORNING_CHOICES, TOAST_MS, UNDO_TOAST_MS, bannerView, toastText, bannerInfo, hasUndo,
+  painFeedback, PAIN_FOLLOWUP, painOptions, painPick, painPickExercise,
 } from '../logic/rehabCheckUi'
 
 /** Morgenabfrage (UX 05): drei Tasten, keine Vorauswahl. Ein Tipp speichert, die Karte verschwindet. */
@@ -79,14 +79,14 @@ export function CheckToast({ text, onUndo }) {
  * Zustand für Startseite: offener Vorschlag (Banner) ODER fällige Morgenabfrage — nie beides
  * (Banner geht vor, siehe `morningPoll`). `plan` = [{ id, name, weight, exercise }] der heutigen Einheit.
  */
-export function useRehabCheck({ program, rehab, plan = [] }) {
+export function useRehabCheck({ program, rehab, plan = [], weightOf = null, pending = false }) {
   // K1: bei SBS/PPL und ohne aktive Reha gar nichts lesen (früh null; Abhängigkeit = Wirksamkeit)
   const inEffect = rehabInEffect(program, rehab)
   const data = useLiveQuery(async () => !inEffect ? null : ({
     workoutLogs: (await db.workoutLogs.toArray()).filter(l => l?.completed && l.rehab),
     rehabLogs: await db.rehabLogs.toArray(),
     check: normalizeCheck((await db.appState.get(CHECK_KEY))?.value),
-    names: Object.fromEntries((await db.exercises.toArray()).map(e => [e.id, e.name])),
+    exercises: Object.fromEntries((await db.exercises.toArray()).map(e => [e.id, e])),
   }), [inEffect])
   const day = useRehabDay()
   const [toast, setToast] = useState(null) // { text, undoKey }
@@ -95,19 +95,17 @@ export function useRehabCheck({ program, rehab, plan = [] }) {
   useEffect(() => () => clearTimeout(timer.current), [])
 
   const now = useMemo(() => Date.now(), [data, day]) // eslint-disable-line react-hooks/exhaustive-deps
-  const ctx = data ? { program, rehab, workoutLogs: data.workoutLogs, rehabLogs: data.rehabLogs, check: data.check, now } : null
+  // C2-M1: Gewicht vor/nach „Last −10 %“ über dieselbe Planrechnung wie die Vorschau (`weightOf` = planEntry)
+  const effectOf = weightOf ? id => loadEffect({
+    exercise: plan.find(p => p.id === id)?.exercise ?? data?.exercises[id], rehab, weightOf, now,
+  }) : null
+  // Plan noch nicht geladen: kein Banner (sonst erst allgemein, dann mit Gewicht)
+  const ctx = data && !pending ? { program, rehab, workoutLogs: data.workoutLogs, rehabLogs: data.rehabLogs, check: data.check, now, effectOf } : null
   const suggestion = ctx ? rehabSuggestion(ctx) : null
   const poll = ctx ? morningPoll(ctx) : { due: false, reason: 'loading' }
 
-  const entry = suggestion?.exerciseId ? plan.find(p => p.id === suggestion.exerciseId) : null
-  const info = {
-    name: data?.names[suggestion?.exerciseId] ?? entry?.name,
-    ...(entry?.weight > 0 ? {
-      weight: entry.weight,
-      newWeight: reducedWeight(entry.weight, suggestion.loadFactor, entry.exercise?.rounding),
-      fmt: w => entry.fmt(w),
-    } : {}),
-  }
+  const ex = suggestion?.exerciseId ? (plan.find(p => p.id === suggestion.exerciseId)?.exercise ?? data?.exercises[suggestion.exerciseId]) : null
+  const info = bannerInfo(suggestion, ex)
   const view = suggestion ? bannerView(suggestion, info) : null
 
   function show(text, undoKey = null) {
@@ -173,6 +171,7 @@ export function GkPainCardView({ value, limit = 3, options = [], exerciseId = nu
           <span className="text-sm text-muted">{painFeedback(value, limit)}</span>
         </p>
       )}
+      {high && <p className="text-sm text-muted mt-1" data-testid="reha-gk-pain-followup">{PAIN_FOLLOWUP}</p>}
       {high && options.length > 0 && (
         <div className="mt-4" role="group" aria-label="Bei welcher Übung?">
           <p className="text-sm font-medium text-white">Bei welcher Übung?</p>

@@ -150,6 +150,7 @@ export default function LoadBlockView({
         >
           Block abschließen{open > 0 ? ` · noch ${open} offen` : ''}
         </button>
+        <p className="mt-2 text-center text-xs text-faint" data-testid="reha-load-finish-hint">Der Schmerzwert kommt am Ende.</p>
       </div>
     </div>
   )

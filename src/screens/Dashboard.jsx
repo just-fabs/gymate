@@ -174,9 +174,10 @@ export default function Dashboard({ onNavigate }) {
   const rehabCheck = useRehabCheck({
     program,
     rehab,
-    plan: workoutPreview.map(e => ({
-      id: e.id, name: e.name, weight: e.weight, exercise: e.exercise, fmt: w => formatWeight(e.exercise, w),
-    })),
+    plan: workoutPreview.map(e => ({ id: e.id, name: e.name, exercise: e.exercise })),
+    // dieselbe Rechnung wie die Vorschau oben (planEntry): „Last −10 %“ nur bei echter Gewichtsänderung
+    weightOf: (exercise, r) => planEntry(exercise, program, recentLogs, deloadFactor, r).weight,
+    pending: !planReady,
   })
 
   async function handleConfirmDeload() {

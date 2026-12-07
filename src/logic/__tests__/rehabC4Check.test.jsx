@@ -9,7 +9,7 @@ import {
   rehabSuggestion, morningPoll, answerMorning, applySuggestion, loadCheck, recordGkPain,
 } from '../rehabCheck'
 import { clearLoadReduction, rehabLogFields } from '../rehab'
-import { bannerView, toastText, reducedWeight, reductionRows } from '../rehabCheckUi'
+import { bannerView, toastText, reductionRows } from '../rehabCheckUi'
 import { MorningPollView, SuggestionBannerView, CheckToast, GkPainCardView } from '../../components/RehabCheck'
 import { PhaseView } from '../../components/RehabPhase'
 
@@ -148,10 +148,6 @@ describe('C4 Texte (Spec 06)', () => {
     expect(toastText(s2, 'ignore')).toMatch(/ignoriert/)
     expect(renderToStaticMarkup(<CheckToast text="Jetzt Phase 1 · Beruhigen" />)).toContain('role="status"')
     expect(renderToStaticMarkup(<CheckToast text={null} />)).toBe('')
-  })
-  it('reducedWeight rundet auf die Rundung der Übung', () => {
-    expect(reducedWeight(97.5, 0.9, 2.5)).toBe(87.5)
-    expect(reducedWeight(0, 0.9)).toBeNull()
   })
 })
 

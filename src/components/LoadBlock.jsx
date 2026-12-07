@@ -161,7 +161,8 @@ function LoadBlockScreen({ rehab, logs, onBack }) {
 
         <button type="button" onClick={onBack} className="h-16 min-h-[64px] rounded-full bg-white text-black text-base font-semibold active:scale-[.98] transition-transform">Fertig</button>
         <div className="flex justify-between">
-          <button type="button" onClick={() => { setChanging(true); setError(null); setStage('pain') }} className="min-h-[48px] text-sm font-medium text-muted">Schmerzwert ändern</button>
+          {/* R2-5: nur ein Bedienelement zum Ändern — erst die Pille „Ändern · n s“, danach der Textknopf */}
+          {undoLeft > 0 ? <span /> : <button type="button" onClick={() => { setChanging(true); setError(null); setStage('pain') }} className="min-h-[48px] text-sm font-medium text-muted">Schmerzwert ändern</button>}
           <button type="button" onClick={() => setSheet('warn')} className="min-h-[48px] text-sm font-medium text-muted">Warnzeichen kennen</button>
         </div>
       </div>

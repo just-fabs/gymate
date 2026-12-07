@@ -96,15 +96,15 @@ export function useRehabCheck({ program, rehab, plan = [], weightOf = null, pend
 
   const now = useMemo(() => Date.now(), [data, day]) // eslint-disable-line react-hooks/exhaustive-deps
   // C2-M1: Gewicht vor/nach „Last −10 %“ über dieselbe Planrechnung wie die Vorschau (`weightOf` = planEntry)
-  const effectOf = weightOf ? id => loadEffect({
-    exercise: plan.find(p => p.id === id)?.exercise ?? data?.exercises[id], rehab, weightOf, now,
-  }) : null
+  // C3-M1: `p.id` ist der PLATZ, die Schmerz-/Vorschlags-ID die ÜBUNG → über `p.exercise.id` suchen (getauschte Übungen tragen `rehabSlot`)
+  const exerciseOf = id => plan.find(p => p.exercise?.id === id)?.exercise ?? data?.exercises[id]
+  const effectOf = weightOf ? id => loadEffect({ exercise: exerciseOf(id), rehab, weightOf, now }) : null
   // Plan noch nicht geladen: kein Banner (sonst erst allgemein, dann mit Gewicht)
   const ctx = data && !pending ? { program, rehab, workoutLogs: data.workoutLogs, rehabLogs: data.rehabLogs, check: data.check, now, effectOf } : null
   const suggestion = ctx ? rehabSuggestion(ctx) : null
   const poll = ctx ? morningPoll(ctx) : { due: false, reason: 'loading' }
 
-  const ex = suggestion?.exerciseId ? (plan.find(p => p.id === suggestion.exerciseId)?.exercise ?? data?.exercises[suggestion.exerciseId]) : null
+  const ex = suggestion?.exerciseId ? exerciseOf(suggestion.exerciseId) : null
   const info = bannerInfo(suggestion, ex)
   const view = suggestion ? bannerView(suggestion, info) : null
 

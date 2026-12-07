@@ -117,6 +117,8 @@ export function effectiveRule(rehab, exercise, now = Date.now()) {
   for (const f of INHERITED_RULE_FIELDS) if (slotRule[f] != null) merged[f] = slotRule[f]
   // K3: eine eigene Rückstufung („Last −10 %“) der getauschten Übung wirkt zusätzlich zum Slot-Faktor
   if (own?.reducedBy != null && slotRule.factor != null) merged.factor = round3(slotRule.factor * own.reducedBy)
+  // C3-M2: der geerbte Slot-Faktor darf den eigenen Faktor der Übung nie anheben (Reduktion senkt nur)
+  if (own?.factor != null && merged.factor != null && merged.factor > own.factor) merged.factor = own.factor
   return merged
 }
 

@@ -2,8 +2,9 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/database'
 import RehabSwitch from './RehabSwitch'
-import { IconCheck } from './Icons'
-import { rehabInEffect } from '../logic/rehab'
+import { IconCheck, IconChevronRight } from './Icons'
+import { rehabInEffect, setMaintenanceEnabled, MAINTENANCE_KEY } from '../logic/rehab'
+import { loadRow, maintenanceRow, phaseRow } from '../logic/rehabPhaseUi'
 import { buildPlan, durationLabel, optionalChoices, normalizePrefs } from '../logic/rehabBlock'
 import { rehabDay, weekDots, series, showZeroSeries, todayLog } from '../logic/rehabStats'
 import { cardState, savePrefs, SESSION_KEY } from '../logic/rehabStore'
@@ -28,6 +29,7 @@ export function useRehabDaily() {
     logs: await db.rehabLogs.toArray(),
     prefs: normalizePrefs((await db.appState.get('rehabPrefs'))?.value),
     session: (await db.appState.get(SESSION_KEY))?.value ?? null,
+    maintenance: (await db.appState.get(MAINTENANCE_KEY))?.value ?? null,
   }))
 }
 
@@ -96,11 +98,67 @@ export function OptionalChips({ rehab, prefs, today, className = '' }) {
  * Karte „Reha heute“ ganz oben auf der Startseite (UX B3): Schalter-Zeile (E1), Kurzblock-Zeile,
  * Wochenpunkte + Serie. Ohne aktiven Reha-Modus nur die Schalter-Zeile (wie Schritt A).
  */
-export default function RehabTodayCard({ program, rehab, activeLog, ready, onOpen }) {
+/**
+ * Phasen-Zeile „Phase 2 · Aufbauen / Kriterien für Phase 3 / 1 von 2 ›“ (UX B3: unter dem Start-Knopf,
+ * damit „Training starten“ über dem Falz bleibt). Führt auf den Phasen-Screen.
+ */
+export function RehabPhaseRow({ rehab, onNavigate }) {
+  const row = phaseRow(rehab)
+  return (
+    <div className="bg-surface rounded-2xl mt-3 overflow-hidden">
+      <CardRow testid="reha-phase-row" title={row.title} sub={row.sub} onClick={() => onNavigate?.('phase')}>
+        {row.counter && (
+          <span className={`text-sm num flex-shrink-0 ${row.hot ? 'text-primary font-medium' : 'text-muted'}`}>{row.counter}</span>
+        )}
+      </CardRow>
+    </div>
+  )
+}
+
+/**
+ * Wochenpunkte + Serie ab Phase 2 unter dem Start-Knopf statt in der Karte (C3, Falz: Phase 2 hat
+ * eine Übung und die Belastungsblock-Zeile mehr, „Training starten“ läge sonst bei 808 px).
+ */
+export function RehabWeekRow({ rehab }) {
+  const data = useRehabDaily()
+  const today = useRehabDay()
+  if (!data) return null
+  const startDay = rehab?.startedAt ? rehabDay(rehab.startedAt) : null
+  return (
+    <div className="px-1 mt-3 flex items-end justify-between gap-3" data-testid="reha-week-row">
+      <WeekDots dots={weekDots(data.logs, today, startDay)} />
+      <SeriesBlock count={series(data.logs, today)} showZero={showZeroSeries(data.logs, today)} />
+    </div>
+  )
+}
+
+/** Zeile der Karte: Titel + Unterzeile links, Wert rechts, optional Chevron. Ganze Zeile antippbar, sobald onClick gesetzt ist. */
+export function CardRow({ title, sub, onClick, children, chevron = !!onClick, testid, compact = false }) {
+  const body = (
+    <>
+      <span className="min-w-0 flex-1 text-left">
+        <span className="block text-base font-medium text-white leading-tight">{title}</span>
+        {sub && <span className="block text-xs text-faint mt-0.5">{sub}</span>}
+      </span>
+      {children}
+      {chevron && <span className="text-faint flex-shrink-0" aria-hidden="true"><IconChevronRight size={18} /></span>}
+    </>
+  )
+  // compact (Belastungsblock-Zeile, Falz): 48 px statt 56 px, weiterhin ≥ 44 px Tippfläche
+  const cls = `w-full px-4 flex items-center gap-3 border-t first:border-t-0 border-rule ${compact ? 'py-1 min-h-[48px]' : 'py-2 min-h-[56px]'}`
+  return onClick
+    ? <button type="button" data-testid={testid} onClick={onClick} className={`${cls} active:bg-raised`}>{body}</button>
+    : <div data-testid={testid} className={cls}>{body}</div>
+}
+
+export default function RehabTodayCard({ program, rehab, activeLog, ready, onOpen, onNavigate }) {
   const data = useRehabDaily()
   const today = useRehabDay()
   const on = ready && rehabInEffect(program, rehab)
   const loading = on && data === undefined
+  const maintenance = data?.maintenance ?? null
+  const erhalt = ready && !on && program === 'gk' && maintenance != null
+  const phase = rehab?.phase ?? 1
 
   const info = useMemo(() => {
     if (!on || !data) return null
@@ -114,22 +172,24 @@ export default function RehabTodayCard({ program, rehab, activeLog, ready, onOpe
     }
     return {
       plan, state, log, resume,
+      load: loadRow(rehab, data.logs, Date.now()),
+      maint: phase >= 3 ? maintenanceRow(rehab, data.maintenance) : null,
       dots: weekDots(data.logs, today, startDay),
       count: series(data.logs, today),
       showZero: showZeroSeries(data.logs, today),
     }
-  }, [on, data, rehab, today])
+  }, [on, data, rehab, today, phase])
 
   function open(mode) {
     primeAudio() // Nutzergeste: entsperrt den AudioContext für Töne im Player
     onOpen(mode)
   }
 
-  const secondaryBtn = 'h-11 px-5 rounded-full bg-raised text-white text-sm font-semibold flex-shrink-0 active:scale-[.98] transition-transform'
+  const secondaryBtn = 'min-h-[48px] px-5 rounded-full bg-raised text-white text-sm font-semibold flex-shrink-0 active:scale-[.98] transition-transform'
 
   return (
-    <div className="bg-surface rounded-2xl mb-4 overflow-hidden">
-      <RehabSwitch program={program} rehab={rehab} activeLog={activeLog} ready={ready} embedded />
+    <div className="bg-surface rounded-2xl mb-3 overflow-hidden">
+      <RehabSwitch program={program} rehab={rehab} activeLog={activeLog} ready={ready} maintenance={maintenance} embedded />
       {on && (
         <div className="border-t border-rule" data-testid="reha-today">
           {loading || !info ? (
@@ -140,7 +200,8 @@ export default function RehabTodayCard({ program, rehab, activeLog, ready, onOpe
             </div>
           ) : (
             <>
-              <div className="px-4 py-2.5 flex items-center gap-3 min-h-[64px]">
+              {phase < 3 && (<>
+              <div className="px-4 py-1 flex items-center gap-3 min-h-[56px]" data-testid="reha-short-row">
                 {info.state === 'done' && (
                   <span className="w-6 h-6 rounded-full bg-primary text-black flex items-center justify-center flex-shrink-0"><IconCheck size={14} strokeWidth={3} /></span>
                 )}
@@ -162,14 +223,51 @@ export default function RehabTodayCard({ program, rehab, activeLog, ready, onOpe
                 </button>
               </div>
               {(info.state === 'open' || info.state === 'partial') && (
-                <OptionalChips rehab={rehab} prefs={data.prefs} today={today} className="px-4 pb-2.5 -mt-0.5" />
+                <OptionalChips rehab={rehab} prefs={data.prefs} today={today} className="px-4 pb-2" />
               )}
-              <div className="px-4 pb-3 pt-1 flex items-end justify-between gap-3">
-                <WeekDots dots={info.dots} />
-                <SeriesBlock count={info.count} showZero={info.showZero} />
-              </div>
+              {phase < 2 && (
+                <div className="px-4 pb-3 pt-1 flex items-end justify-between gap-3">
+                  <WeekDots dots={info.dots} />
+                  <SeriesBlock count={info.count} showZero={info.showZero} />
+                </div>
+              )}
+              </>)}
+              {info.load && (
+                <CardRow
+                  testid="reha-load-row" title="Belastungsblock" sub={info.load.sub} compact
+                  onClick={() => onNavigate?.('loadblock')}
+                >
+                  {info.load.state === 'due'
+                    ? <span className="text-sm font-semibold text-white flex-shrink-0">jetzt fällig</span>
+                    : (
+                      <span className="text-right leading-tight flex-shrink-0">
+                        <span className="block text-xs text-faint">fällig ab</span>
+                        <span className="block text-sm text-muted num">{info.load.dueLabel}</span>
+                      </span>
+                    )}
+                </CardRow>
+              )}
+              {info.maint && <CardRow testid="reha-maint-row" title="Erhaltungsblock" sub={info.maint.sub} chevron={false} />}
             </>
           )}
+        </div>
+      )}
+      {erhalt && (
+        <div className="border-t border-rule" data-testid="reha-erhalt">
+          <CardRow
+            testid="reha-maint-row" title="Erhaltungsblock" chevron={false}
+            sub={maintenance.active === true
+              ? `läuft vor dem Training mit${maintenance.recommendedUntil ? ` · empfohlen bis ${maintenance.recommendedUntil.slice(8, 10)}.${maintenance.recommendedUntil.slice(5, 7)}.` : ''}`
+              : 'aus'}
+          >
+            <button
+              type="button" aria-pressed={maintenance.active === true}
+              onClick={() => setMaintenanceEnabled(maintenance.active !== true).catch(err => console.error('Reha-Erhalt:', err))}
+              className={secondaryBtn}
+            >
+              {maintenance.active === true ? 'Abschalten' : 'Einschalten'}
+            </button>
+          </CardRow>
         </div>
       )}
     </div>

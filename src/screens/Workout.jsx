@@ -4,8 +4,9 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import ExerciseView from '../components/ExerciseView'
 import PauseTimerCard from '../components/PauseTimerCard'
 import CardioWarmup from '../components/CardioWarmup'
+import MaintenanceBlock from '../components/MaintenanceBlock'
 import WorkoutSummary from '../components/WorkoutSummary'
-import { replaceLabel } from '../logic/rehab'
+import { replaceLabel, maintenanceBlockFor, MAINTENANCE_KEY } from '../logic/rehab'
 import { completeWorkout, skipWorkout, forceCompleteWorkout, findActiveLog, closeTiming } from '../logic/autoregulation'
 import { lastSessionDurationMs } from '../logic/stats'
 import { calcWarmupSets } from '../logic/warmup'
@@ -176,6 +177,18 @@ export default function Workout({ onNavigate }) {
   async function markCardioDone() {
     if (!logId) return
     await db.appState.put({ key: 'cardioByLog', value: { ...(cardioByLog ?? {}), [logId]: true } })
+  }
+  // Erhaltungsblock (Phase 3 / Reha-Erhalt): vor der ersten Übung von GK A und B, Ausgang je Einheit gemerkt
+  const maint = useLiveQuery(async () => ({
+    rehab: (await db.appState.get('rehab'))?.value ?? null,
+    state: (await db.appState.get(MAINTENANCE_KEY))?.value ?? null,
+    byLog: (await db.appState.get('maintenanceByLog'))?.value ?? {},
+    logs: await db.rehabLogs.toArray(),
+  }), [refreshTick])
+  const maintDef = log && maint ? maintenanceBlockFor({ program: log.program ?? 'sbs', rehab: maint.rehab, maintenance: maint.state, day: log.day }) : null
+  async function markMaintenanceDone(kind) {
+    if (!logId) return
+    await db.appState.put({ key: 'maintenanceByLog', value: { ...(maint?.byLog ?? {}), [logId]: kind } })
   }
   const exercises = useLiveQuery(async () => {
     const all = await db.exercises.toArray()
@@ -709,6 +722,14 @@ export default function Workout({ onNavigate }) {
               {log.rehab && <> · Reha · Phase {log.rehab.phase}</>}
             </p>
 
+            {curIdx === 0 && maintDef && (
+              <div className="mt-3">
+                <MaintenanceBlock
+                  key={logId} rehab={maint.rehab} def={maintDef} logs={maint.logs}
+                  initial={maint.byLog[logId] ?? 'open'} onFinish={markMaintenanceDone}
+                />
+              </div>
+            )}
             {curIdx === 0 && <div className="mt-3"><CardioWarmup initialDone={cardioDone} onDone={markCardioDone} /></div>}
 
             {curLog && exercises[curLog.exerciseId] && (

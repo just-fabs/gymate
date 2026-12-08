@@ -328,10 +328,10 @@ export function ReadyView({ plan, durationText, seriesCount, phase, chips, wakeM
 
 // ─── Schmerz und Ergebnis ──────────────────────────────────────────────────
 
-export function PainView({ title, summary, error, onPick, onWarn, current = null, heading = 'Wie stark war der Schmerz?' }) {
+export function PainView({ title, summary, error, onPick, onWarn, current = null, heading = 'Wie stark war der Schmerz?', label = 'Kurzblock' }) {
   return (
     <div className="h-full flex flex-col px-4 pt-4 pb-4 gap-3 overflow-y-auto safe-bottom">
-      <div className="text-center text-sm text-muted font-medium pt-1">Kurzblock</div>
+      <div className="text-center text-sm text-muted font-medium pt-1">{label}</div>
       <div>
         <h1 className="text-white">{title}</h1>
         <div className="text-sm text-muted mt-0.5 num">{summary}</div>

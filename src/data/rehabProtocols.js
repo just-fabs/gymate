@@ -16,9 +16,33 @@
  * - rehabOnly         IDs, die nur im Reha-Plan existieren — im Normalplan nie Tauschoption (E10/K6)
  * - setupNotes         Pflicht-Hinweis oben auf der Übungskarte (nicht einklappbar)
  *
- * Phase 2/3: Platzhalter. Prozent-Rückkehr, Belastungsblock, Erhaltungsblock und
- * `dailyBlock`/`loadBlock` kommen mit Inkrement B/C.
+ * Inkrement C (Phase 2/3):
+ * - Prozent-Rückkehr: Lastregel mit `pctOfFrozenTM` (Start-Anteil), `weeklyStep` (+x je Woche ab
+ *   Phasenstart), `maxPct` (Deckel, Standard 1). Arbeitsgewicht = frozenTM × pct × intensity.
+ *   Erst bei pct ≥ 1 darf die Autoregulation den TM wieder ändern (6.7).
+ *                        `pctOfFrozenTM: 0` = nur Körpergewicht (Faktor 0); `freeFromWeek` = ab dieser Phasenwoche frei
+ * - returnRules          Phase-3-Regeln (= loadRules[3])
+ * - blockedUntilWeek     Phase 3: ID erst ab dieser REHA-Woche (gezählt ab Reha-Start, §4.3)
+ * - phaseSetupNotes      Hinweise nur in einer Phase (zusätzlich zu setupNotes)
+ * - phaseCriteria        Wechselkriterien je Phase (Haken, 6.2)
+ * - loadBlock / maintenanceBlock   Belastungsblock (5.2) / Erhaltungsblock (5.3)
  */
+// Phase 3 (§4.3): Wiedereinstieg in Prozent, danach 100 % der eingefrorenen TMs (E5).
+const RETURN_RULES = {
+  // „in 1–2 Schritten“: Woche 1 90 %, Woche 2 100 %
+  bench_press: { pctOfFrozenTM: 0.9, weeklyStep: 0.1, minRIR: 2 },
+  incline_db_press: { pctOfFrozenTM: 0.9, weeklyStep: 0.1, minRIR: 2 },
+  bizep_curls: { pctOfFrozenTM: 0.5, weeklyStep: 0.1, minRIR: 2 },
+  // Spec nennt nur den Einstieg (60 %); Wochenschritt +10 % ist Annahme, damit „≥ 100 %“ erreichbar bleibt
+  db_ohp: { pctOfFrozenTM: 0.6, weeklyStep: 0.1, minRIR: 2 },
+  // §4.3 (C-M1): Klimmzüge/Dips nur mit Körpergewicht, TM eingefroren (Lastfaktor 0 → Zusatzgewicht 0).
+  // Klimmzüge: Zusatzgewicht frühestens nach 2 schmerzfreien Wochen → ab Phasenwoche 3 frei (`freeFromWeek`).
+  // Dips (zuletzt, frühestens Reha-Woche 8, `blockedUntilWeek`): bleiben Körpergewicht bis zur manuellen
+  // Freigabe bzw. zum Ende der Reha (kein Wochenschritt, keine automatische Freigabe).
+  pull_ups: { pctOfFrozenTM: 0, freeFromWeek: 3, minRIR: 2 },
+  dips: { pctOfFrozenTM: 0, minRIR: 2 },
+}
+
 export const REHAB_PROTOCOLS = {
   biceps_lhb: {
     label: 'Bizepssehne (lange Sehne)',
@@ -33,8 +57,11 @@ export const REHAB_PROTOCOLS = {
         'pulldowns', 'hammer_curls',
       ],
       2: ['dips', 'pull_ups', 'bizep_curls', 'db_ohp', 'push_press', 'oh_triceps_extension', 'hanging_leg_raise'],
-      3: [], // Phase 3 über returnRules statt Sperre (Inkrement C)
+      3: [], // Phase 3 über returnRules statt Sperre
     },
+
+    // Phase 3: Dips frühestens in Reha-Woche 8 (Wochen ab Reha-Start, nicht ab Phasenstart)
+    blockedUntilWeek: { 3: { dips: 8 } },
 
     rehabOnly: ['db_floor_press', 'straight_arm_pulldown', 'landmine_row', 'landmine_press'],
 
@@ -52,8 +79,16 @@ export const REHAB_PROTOCOLS = {
         { day: 2, order: 5, replaces: 'dips', use: null },
         { day: 2, order: 6, replaces: 'pulldowns', use: null },
       ],
-      2: [], // TODO Inkrement C: bench/incline −30 % vom eingefrorenen TM, landmine_press, barbell_rows −20 %
-      3: [], // TODO Inkrement C: returnRules
+      // Phase 2 (§4.2): bench/incline bleiben im Slot (use = replaces), Last per loadRules
+      2: [
+        { day: 1, order: 3, replaces: 'pull_ups', use: 'pulldowns' },
+        { day: 1, order: 5, replaces: 'db_ohp', use: 'landmine_press' },
+        { day: 1, order: 7, replaces: 'bizep_curls', use: 'trizeps_pushdowns' },
+        { day: 2, order: 3, replaces: 'barbell_rows', use: 'barbell_rows' },
+        { day: 2, order: 5, replaces: 'dips', use: null },
+      ],
+      // Phase 3: kein Override — Originalplan, Last über returnRules
+      3: [],
     },
 
     loadRules: {
@@ -70,8 +105,48 @@ export const REHAB_PROTOCOLS = {
         face_pulls: { factor: 0.7, minRIR: 3 },
         seitheben: { factor: 0.7, setGoal: 2, repsPerSet: 15 },
       },
-      2: {}, // TODO Inkrement C
-      3: {}, // TODO Inkrement C
+      2: {
+        // −30 % vom eingefrorenen TM, +5 % je Woche ab Phasenstart (0,70 → 0,75 → 0,80 …)
+        bench_press: { pctOfFrozenTM: 0.7, weeklyStep: 0.05, minRIR: 3, rpe: 6 },
+        incline_db_press: { pctOfFrozenTM: 0.7, weeklyStep: 0.05, minRIR: 3, rpe: 6 },
+        // −20 %, kein Wochenschritt (Phase 3: normal)
+        barbell_rows: { pctOfFrozenTM: 0.8, minRIR: 3, rpe: 6 },
+        pulldowns: { minRIR: 3, rpe: 6, tmCapPct: 0.01 },
+        landmine_press: { minRIR: 3, rpe: 6, repsLabel: '8–10 je Seite', tmCapPct: 0.01 },
+        deadlift: { minRIR: 2 },
+        rdl: { minRIR: 2 },
+        // face_pulls / seitheben: normal (keine Regel)
+        trizeps_pushdowns: { setGoal: 3, repsPerSet: 12, minRIR: 2 },
+      },
+      3: RETURN_RULES,
+    },
+    returnRules: RETURN_RULES,
+
+    // Wechselkriterien (Spec 15/16). Phase 3 hat keine „Weiter“-Stufe → „Reha beenden“.
+    phaseCriteria: {
+      1: [
+        { id: 'p1_daily_pain', text: 'Alltag ist kaum noch schmerzhaft (höchstens 2 von 10)' },
+        { id: 'p1_iso_pain_free', text: 'Isometrisches Bizeps-Halten geht schmerzfrei' },
+      ],
+      2: [
+        { id: 'p2_ecc_curl', text: 'Exzentrische Curls mit etwa 8–10 kg gehen schmerzfrei' },
+        { id: 'p2_no_reaction', text: 'Bankdrücken und Pull-down machen am nächsten Tag keine Nachreaktion' },
+      ],
+      3: [],
+    },
+
+    // Phase-abhängige Hinweise oben auf der Übungskarte
+    phaseSetupNotes: {
+      3: {
+        pull_ups: {
+          title: 'Erst mit Band, dann ohne',
+          detail: 'Neutraler Griff oder Obergriff mit Band. Zusatzgewicht frühestens nach 2 schmerzfreien Wochen.',
+        },
+        dips: {
+          title: 'Verkürzter Bewegungsweg',
+          detail: 'Nur mit Körpergewicht, nur so tief, wie es schmerzfrei geht. Zusatzgewicht erst bei schmerzfreien 3 × 10.',
+        },
+      },
     },
 
     setupNotes: {
@@ -119,6 +194,39 @@ export const REHAB_PROTOCOLS = {
             when: 'Bei Steifigkeit im oberen Rücken' },
         ],
       },
+    },
+
+    // ─── Belastungsblock (Phase ≥ 2, §5.2): jeden 2. Tag, fällig ab letzte Durchführung + 48 h ───
+    // E12: der tägliche Kurzblock bleibt an Belastungstagen unverändert (keine „nur Bizeps-Halten“-Regel).
+    // Reihenfolge fest. `weight: true` = Gewichtsfeld (einzige Übung im Reha-Bereich).
+    loadBlock: {
+      fromPhase: 2,
+      intervalHours: 48,
+      warmup: { id: 'rehab_iso_biceps', label: 'Aufwärmen: Bizeps-Halten', sets: 2, holdS: 40, note: '2–3 Sätze' },
+      items: [
+        { id: 'rehab_band_er', sets: 3, reps: [12, 15], tempo: '2 s raus, 3 s zurück' },
+        { id: 'rehab_band_ir', sets: 3, reps: [12, 15] },
+        { id: 'rehab_prone_ytw', sets: 3, reps: [8, 10], note: 'je Position · anfangs ohne Gewicht' },
+        { id: 'rehab_wall_pushup_plus', sets: 3, reps: [10, 12] },
+        {
+          id: 'rehab_eccentric_curl', sets: 3, reps: [10, 15], tempo: '3–4 s ablassen', weight: true,
+          startKg: 5, stepKg: 1, painLimitStepDays: 7,
+        },
+        { id: 'hammer_curls', sets: 2, reps: [12, 12], note: 'leicht, Neutralgriff, ohne Schwung' },
+      ],
+    },
+
+    // ─── Erhaltungsblock (Phase 3 und danach mind. 3 Monate, 2×/Woche im Aufwärmen, §5.3) ───
+    // Hängt vor GK A und B (Tag 1 und 2), solange Phase 3 läuft oder „Reha-Erhalt“ nicht abgeschaltet ist.
+    maintenanceBlock: {
+      fromPhase: 3,
+      recommendMonths: 3,
+      attachDays: [1, 2],
+      items: [
+        { id: 'rehab_band_er', sets: 2, reps: [15, 15] },
+        { id: 'rehab_eccentric_curl', sets: 2, reps: [12, 12], weight: true },
+        { id: 'rehab_prone_ytw', sets: 2, reps: [10, 10] },
+      ],
     },
 
     // Texte je Übung: `hint` = ein Satz, immer sichtbar; `how`/`mistake` = erstes Mal + Anleitungs-Sheet
@@ -170,6 +278,58 @@ export const REHAB_PROTOCOLS = {
         mistake: 'Das Becken mitdrehen statt die Brustwirbelsäule.',
         link: 'https://www.southtees.nhs.uk/resources/threading-the-needle/',
         linkLabel: 'southtees.nhs.uk',
+      },
+    },
+
+    // Anleitungen des Belastungsblocks (§5.2) — Belastungsblock-Übungen haben `name`, `hint`, `how`, `mistake`, `link`
+    loadExerciseInfo: {
+      rehab_band_er: {
+        name: 'Theraband-Außenrotation',
+        hint: 'Band auf Ellenbogenhöhe, seitlich stehen, Handtuch zwischen Ellenbogen und Rippen. Unterarm nach außen drehen.',
+        how: 'Band auf Ellenbogenhöhe fixieren, seitlich stehen; die Hand weiter weg vom Anker hält das Band. Handtuch zwischen Ellenbogen und Rippen, Unterarm 2 s nach außen drehen, 3 s zurück.',
+        mistake: 'Mit dem Oberkörper mitdrehen.',
+        link: 'https://physioonclick.co.uk/exercises/shoulder-external-rotation-band',
+        linkLabel: 'physioonclick.co.uk',
+      },
+      rehab_band_ir: {
+        name: 'Theraband-Innenrotation',
+        hint: 'Wie die Außenrotation, aber die Hand näher am Anker zieht zum Bauch.',
+        how: 'Band auf Ellenbogenhöhe, Handtuch zwischen Ellenbogen und Rippen. Die Hand näher am Anker zieht das Band zum Bauch, langsam zurück.',
+        mistake: 'Mit dem Oberkörper mitdrehen.',
+        link: 'https://physioonclick.co.uk/exercises/shoulder-internal-rotation-band',
+        linkLabel: 'physioonclick.co.uk',
+      },
+      rehab_prone_ytw: {
+        name: 'Y/T/W-Heben in Bauchlage',
+        hint: 'Bauchlage auf der Schrägbank, Daumen oben. Y schräg nach vorn oben, T seitlich, W mit gebeugten Ellenbogen.',
+        how: 'Bauchlage auf der Schrägbank, Daumen oben. Y: schräg nach vorn oben. T: seitlich. W: Ellenbogen gebeugt, Schulterblätter nach hinten unten. Anfangs ohne Gewicht, später 1–2 kg.',
+        mistake: 'Schwung und Hohlkreuz. Bei Stechen vorne den Bewegungsweg verkleinern.',
+        link: 'https://myofascialpain.com/en/learn/exercises/prone-y-t-w-raises/',
+        linkLabel: 'myofascialpain.com',
+      },
+      rehab_wall_pushup_plus: {
+        name: 'Wand-Liegestütz Plus',
+        hint: 'Wand-Liegestütz, oben die Hände zusätzlich wegdrücken, sodass die Schulterblätter auseinandergleiten.',
+        how: 'Wand-Liegestütz; oben die Hände zusätzlich weiter wegdrücken, sodass die Schulterblätter auseinandergleiten. Steigerung: Hände auf dem Gymnastikball an der Wand, später am Boden.',
+        mistake: 'Den Plus-Teil weglassen (nur normaler Liegestütz).',
+        link: 'https://www.cuh.nhs.uk/patient-information/scapular-stabilisation-exercises/',
+        linkLabel: 'cuh.nhs.uk (Übung 3)',
+      },
+      rehab_eccentric_curl: {
+        name: 'Exzentrische Curls',
+        hint: 'Kurzhantel mit beiden Händen hochcurlen, oben loslassen, nur der betroffene Arm senkt in 3–4 s ab.',
+        how: 'Kurzhantel mit beiden Händen hochcurlen, oben loslassen, nur {seite} in 3–4 s absenken. Ellenbogen am Körper.',
+        mistake: 'Zu schnell ablassen oder den Ellenbogen nach vorn schieben.',
+        link: 'https://elite-performance-institute.com/exercise-library/shoulder-exercises/eccentric-bicep-curl/',
+        linkLabel: 'elite-performance-institute.com',
+      },
+      hammer_curls: {
+        name: 'Hammer-Curls leicht',
+        hint: 'Neutraler Griff, langsam, ohne Schwung.',
+        how: 'Neutraler Griff (Daumen oben), Ellenbogen am Körper, langsam hoch und runter. Leichtes Gewicht, kein Schwung.',
+        mistake: 'Mit dem Oberkörper Schwung holen.',
+        link: null,
+        linkLabel: null,
       },
     },
 

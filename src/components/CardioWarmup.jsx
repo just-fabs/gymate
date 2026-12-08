@@ -78,7 +78,7 @@ export default function CardioWarmup({ initialDone = false, onDone }) {
         </div>
         <button
           onClick={skip}
-          className="text-faint hover:text-muted text-xs px-2 py-1 rounded-lg bg-raised active:scale-95 transition-all"
+          className="min-h-[48px] text-faint hover:text-muted text-xs px-3 rounded-lg bg-raised active:scale-95 transition-all"
         >
           Überspringen
         </button>

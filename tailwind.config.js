@@ -13,6 +13,7 @@ export default {
         active: '#2c2a28',
         rule: '#1f1d1c',
         control: '#4a4744',
+        ring: '#7a7773',
         muted: '#b4b4b4',
         faint: '#949494',
         positive: '#3fc07a',

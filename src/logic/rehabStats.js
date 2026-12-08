@@ -4,25 +4,8 @@
  * stimmt alles ohne Nachpflege). Kein DB-Zugriff; Reha-Logs fließen nirgends in TM, e1RM,
  * Tonnage oder Fortschritts-Charts (die lesen nur `workoutLogs`).
  */
-import { DAY_CHANGE_HOUR } from './rehabBlock'
-
-const pad = n => String(n).padStart(2, '0')
-const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-
-/** Reha-Tag eines Zeitpunkts: vor 04:00 gilt noch der Vortag. */
-export function rehabDay(ts = Date.now()) {
-  // Auf der Wanduhr rechnen, nicht „4 Stunden Realzeit abziehen“: an den Zeitumstellungs-Sonntagen
-  // (28.03.2027, 31.10.2027 …) wäre der Wechsel sonst um 05:00 bzw. 03:00 (E13-2, B2/S1).
-  const d = new Date(ts)
-  if (d.getHours() < DAY_CHANGE_HOUR) d.setDate(d.getDate() - 1)
-  return ymd(d)
-}
-
-/** YYYY-MM-DD ± n Tage (rein kalendarisch, mittags gerechnet → keine Zeitumstellungs-Falle). */
-export function addDays(day, n) {
-  const [y, m, d] = day.split('-').map(Number)
-  return ymd(new Date(y, m - 1, d + n, 12))
-}
+import { rehabDay, addDays } from './rehabDay'
+export { rehabDay, addDays }
 
 /** Montag=0 … Sonntag=6 */
 export function weekdayIndex(day) {

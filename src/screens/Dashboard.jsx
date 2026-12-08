@@ -9,8 +9,9 @@ import {
 import { exportBackup, backupOverdue, daysSince, localDate } from '../logic/backup'
 import { formatWeight } from '../logic/equipment'
 import { dayName, sessionTargets, allLoaded, currentFrequency, PROGRAM_LABELS } from '../logic/program'
-import { rehabInEffect, inSlot, pausedSlotIds, replaceLabel, getProtocol } from '../logic/rehab'
-import RehabTodayCard from '../components/RehabTodayCard'
+import { rehabInEffect, inSlot, logEntriesInSlots, pausedSlotIds, replaceLabel, getProtocol } from '../logic/rehab'
+import RehabTodayCard, { RehabPhaseRow, RehabWeekRow } from '../components/RehabTodayCard'
+import { MorningPollView, SuggestionBannerView, CheckToast, useRehabCheck } from '../components/RehabCheck'
 import AutoFinishNotices from '../components/AutoFinishNotices'
 import { isStaleEmpty, restartEmptyLog } from '../logic/autoFinish'
 import { IconAlert, IconChevronDown, IconChevronUp, IconDownload } from '../components/Icons'
@@ -137,21 +138,15 @@ export default function Dashboard({ onNavigate }) {
   const workoutPreview = !planReady
     ? []
     : activeLog
-    ? activeLog.exercises
-      .map(exLog => {
-        const exercise = exerciseById[exLog.exerciseId]
-        if (!exercise) return null
-        return {
-          id: exLog.exerciseId,
-          name: exercise.name,
-          exercise,
-          weight: exLog.weight,
-          repsLabel: exLog.repsLabel,
-          replaces: exLog.replaces,
-          ...sessionTargets(exLog, exercise),
-        }
-      })
-      .filter(Boolean)
+    ? logEntriesInSlots(activeLog, slots, exerciseById).map(({ exLog, exercise }) => ({
+        id: exLog.exerciseId,
+        name: exercise.name,
+        exercise,
+        weight: exLog.weight,
+        repsLabel: exLog.repsLabel,
+        replaces: exLog.replaces,
+        ...sessionTargets(exLog, exercise),
+      }))
     : slots.map(slot => {
         // Der Slot selbst trägt ggf. Reha-Felder (rehabReplaces) — Tausch-Wahl nicht
         const chosen = inSlot(selections[slot.id] === slot.id ? slot : (exerciseById[selections[slot.id]] ?? slot), slot)
@@ -168,6 +163,16 @@ export default function Dashboard({ onNavigate }) {
           setGoal: preview.setGoal,
         }
       })
+
+  // Reha: Rückstufungs-Banner (geht vor) ODER Morgenabfrage — nie beides (rehabCheck.morningPoll)
+  const rehabCheck = useRehabCheck({
+    program,
+    rehab,
+    plan: workoutPreview.map(e => ({ id: e.id, name: e.name, exercise: e.exercise })),
+    // dieselbe Rechnung wie die Vorschau oben (planEntry): „Last −10 %“ nur bei echter Gewichtsänderung
+    weightOf: (exercise, r) => planEntry(exercise, program, recentLogs, deloadFactor, r).weight,
+    pending: !planReady,
+  })
 
   async function handleConfirmDeload() {
     const ids = deloadSuggestions.map(s => s.exerciseId)
@@ -242,10 +247,11 @@ export default function Dashboard({ onNavigate }) {
           activeLog={activeLog}
           ready={planReady}
           onOpen={mode => onNavigate('rehab', { mode })}
+          onNavigate={onNavigate}
         />
 
         {/* Header */}
-        <div className={rehabOn ? 'mb-4' : 'mb-5'}>
+        <div className={rehabOn ? 'mb-3' : 'mb-5'}>
           <h1 className="text-white num">
             {!planReady
               ? '…'
@@ -259,6 +265,12 @@ export default function Dashboard({ onNavigate }) {
               : <>{PROGRAM_LABELS[program]}{lastDateLabel ? ` · Letztes Training ${lastDateLabel}` : ''}</>}
           </p>
         </div>
+
+        {/* Reha: Rückstufungs-Banner oder Morgenabfrage (UX 05/06, nie zusammen) */}
+        {rehabCheck.showBanner && (
+          <SuggestionBannerView view={rehabCheck.view} onChoose={rehabCheck.choose} />
+        )}
+        {rehabCheck.showPoll && <MorningPollView onAnswer={rehabCheck.answer} />}
 
         {/* Auto-Ende: Info nach automatischem Abschluss / Hinweis auf leere Alt-Einheit */}
         {planReady && <AutoFinishNotices activeLog={activeLog} onResume={handleStartWorkout} />}
@@ -410,8 +422,14 @@ export default function Dashboard({ onNavigate }) {
             </div>
           )}
 
+          {/* Wochenpunkte + Serie ab Phase 2 unter dem Start-Knopf (Falz, C3) */}
+          {planReady && rehabOn && (rehab.phase ?? 1) >= 2 && (rehab.phase ?? 1) < 3 && <RehabWeekRow rehab={rehab} />}
+
+          {/* Phase + Kriterien: eigene Zeile unter dem Start-Knopf (UX B3, Falz) */}
+          {planReady && rehabOn && <RehabPhaseRow rehab={rehab} onNavigate={onNavigate} />}
+
           {/* Schmerzregel als Fußzeile unter dem Start-Knopf (UX B3: hält den Knopf über dem Falz) */}
-          {rehabOn && (
+          {rehabOn && !rehabCheck.showBanner && !rehabCheck.showPoll && (
             <p className="text-[13px] text-muted mt-3 leading-snug">
               Schmerzregel: beim Üben höchstens{' '}
               <span className="text-white font-medium">{getProtocol(rehab).painLimit} von 10</span>,
@@ -509,6 +527,7 @@ export default function Dashboard({ onNavigate }) {
           </div>
         </div>
       </div>
+      <CheckToast text={rehabCheck.toast} onUndo={rehabCheck.canUndo ? rehabCheck.undo : undefined} />
     </div>
   )
 }

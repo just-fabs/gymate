@@ -50,6 +50,7 @@ export const getLogs = () => db.rehabLogs.toArray()
  * (zählt nicht für Serie). Gibt die Log-ID zurück.
  */
 export function saveRun(run) {
+  if (run.block != null && !['daily', 'load', 'maintenance'].includes(run.block)) throw new Error('Unbekannter Reha-Block')
   return serial(() => saveRunUnlocked(run))
 }
 
@@ -69,9 +70,10 @@ async function saveRunUnlocked(run) {
   // Kein erledigter Satz → nichts speichern (E13-13, O2)
   if (totalDoneSets(run.items) === 0) return null
   const logs = await getLogs()
-  const same = logs.filter(l => l.date === run.date && l.block === 'daily' && !l.extra)
+  const block = run.block ?? 'daily'
+  const same = logs.filter(l => l.date === run.date && l.block === block && !l.extra)
   const doneEntry = same.find(l => l.status === 'done')
-  const record = { block: 'daily', painDuring: null, ...run }
+  const record = { block, painDuring: null, ...run }
   if (doneEntry) return db.rehabLogs.add({ ...record, extra: true })
   const partial = same[0]
   if (partial) {

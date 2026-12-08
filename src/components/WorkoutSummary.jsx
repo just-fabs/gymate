@@ -11,6 +11,7 @@ import { buildPlan, durationLabel } from '../logic/rehabBlock'
 import { cardState } from '../logic/rehabStore'
 import { primeAudio } from '../logic/pause'
 import { useRehabDaily, useRehabDay } from './RehabTodayCard'
+import { GkPainCard } from './RehabCheck'
 
 function round1(v) { return Math.round(v * 10) / 10 }
 
@@ -143,6 +144,9 @@ export default function WorkoutSummary({ logId, onDone, onStartRehab }) {
             </p>
           )}
         </div>
+
+        {/* Reha: Schmerz beim Training (Spec 17) — speist Rückstufungs-Banner und Morgenabfrage */}
+        {log.rehab && <GkPainCard log={log} exercises={exercises} />}
 
         {attachRehab && (
           <div className="card" data-testid="reha-attach">

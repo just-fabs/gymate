@@ -1,5 +1,6 @@
 import Dexie from 'dexie'
 import { DEFAULT_PLATE_COUNTS } from '../logic/plateCalculator'
+import { REHAB_KEY, THERAPIES_KEY, migrateLegacyRehab } from '../logic/rehabState'
 
 export const db = new Dexie('SBSLinearProgression')
 
@@ -659,7 +660,23 @@ export function initDB() {
   return _initPromise
 }
 
+/**
+ * Reha-Zustand: der alte Einzelzustand `rehab` wird verlustfrei zu `rehabTherapies` (siehe rehabState.js).
+ * Läuft bei jedem Start und ist idempotent; eine schon vorhandene neue Karte gewinnt (der alte Schlüssel
+ * ist dann ein Rest, z. B. aus einem Restore, und wird verworfen).
+ */
+export async function migrateRehabState() {
+  const legacy = await db.appState.get(REHAB_KEY)
+  if (!legacy) return false
+  if (!(await db.appState.get(THERAPIES_KEY))) {
+    await db.appState.put({ key: THERAPIES_KEY, value: migrateLegacyRehab(legacy.value) })
+  }
+  await db.appState.delete(REHAB_KEY)
+  return true
+}
+
 async function _initDBImpl() {
+  try { await migrateRehabState() } catch (err) { console.warn('Reha-Migration fehlgeschlagen', err) }
   const count = await db.exercises.count()
   if (count === 0) {
     await db.exercises.bulkAdd(EXERCISES_SEED)

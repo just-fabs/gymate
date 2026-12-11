@@ -14,7 +14,7 @@ import RehabPlayer from './components/RehabPlayer'
 import RehabPhase from './components/RehabPhase'
 import LoadBlock from './components/LoadBlock'
 import { getState } from './db/database'
-import { rehabInEffect } from './logic/rehab'
+import { rehabInEffect, getRehabView } from './logic/rehab'
 import { rehabDay } from './logic/rehabStats'
 import { closeStale, resolveShortcut, getLogs, loadSession } from './logic/rehabStore'
 
@@ -44,6 +44,7 @@ function PatternDebug() {
 export default function App() {
   const [screen, setScreen] = useState('dashboard')
   const [rehabMode, setRehabMode] = useState('start') // start | ready | resume
+  const [phaseProtocol, setPhaseProtocol] = useState(null) // welche Therapie der Phasen-Screen zeigt
   const [ready, setReady] = useState(false)
   const [initError, setInitError] = useState(null)
 
@@ -68,6 +69,7 @@ export default function App() {
   // Navigation; der Reha-Player ist ein Vollbild-Screen ohne untere Nav (Modus als Argument)
   function navigate(next, arg) {
     if (next === 'rehab') setRehabMode(arg?.mode ?? 'start')
+    if (next === 'phase' || next === 'loadblock') setPhaseProtocol(arg?.protocol ?? null)
     setScreen(next)
   }
 
@@ -90,7 +92,7 @@ export default function App() {
     ;(async () => {
       await closeStale()
       const target = resolveShortcut({
-        program: (await getState('program')) ?? 'sbs', rehab: (await getState('rehab')) ?? null,
+        program: (await getState('program')) ?? 'sbs', rehab: (await getRehabView()) ?? null,
         logs: await getLogs(), session: await loadSession(), today: rehabDay(),
       })
       if (target !== 'dashboard') navigate('rehab', { mode: target })
@@ -154,8 +156,8 @@ export default function App() {
         {screen === 'workout'       && <Workout onNavigate={navigate} />}
         {screen === 'fortschritt'   && <Fortschritt />}
         {screen === 'einstellungen' && <Einstellungen />}
-        {screen === 'phase'         && <RehabPhase onBack={() => setScreen('dashboard')} />}
-        {screen === 'loadblock'     && <LoadBlock onBack={() => setScreen('dashboard')} />}
+        {screen === 'phase'         && <RehabPhase protocol={phaseProtocol} onBack={() => setScreen('dashboard')} />}
+        {screen === 'loadblock'     && <LoadBlock protocol={phaseProtocol} onBack={() => setScreen('dashboard')} />}
       </main>
 
       {screen === 'rehab'

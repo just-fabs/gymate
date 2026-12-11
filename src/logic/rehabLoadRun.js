@@ -49,17 +49,18 @@ export function weightHint(sug) {
  * Log-Eintrag aus dem Zustand. `null`, wenn kein einziger Satz erledigt ist (nichts speichern, die
  * Fälligkeit bleibt unverändert). Gewicht nur an den Exzentrischen Curls und nur mit erledigtem Satz.
  */
-export function buildLoadRun({ items, weightKg, block = 'load', date, phase = 2, side = 'right', startedAt, now }) {
+export function buildLoadRun({ items, weightKg, block = 'load', date, phase = 2, side = 'right', startedAt, now, protocol = null, weightIds = [] }) {
   if (!anyDone(items)) return null
   const rows = items.map(it => ({
     id: it.id,
     status: isDone(it) ? 'done' : it.doneSets > 0 ? 'partial' : 'skipped',
     plannedSets: it.sets,
     doneSets: it.doneSets,
-    ...(it.id === ECCENTRIC_ID && it.doneSets > 0 && Number.isFinite(weightKg) ? { weightKg } : {}),
+    ...((it.id === ECCENTRIC_ID || weightIds.includes(it.id)) && it.doneSets > 0 && Number.isFinite(weightKg) ? { weightKg } : {}),
   }))
   return {
     block, date, phase, side,
+    ...(protocol ? { protocol } : {}),
     status: items.every(isDone) ? 'done' : 'partial',
     startedAt: startedAt ?? now,
     finishedAt: now,

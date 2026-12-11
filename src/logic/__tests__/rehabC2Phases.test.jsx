@@ -5,7 +5,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { vi } from 'vitest'
 import { db, getState } from '../../db/database'
 import { resetFakeDb } from './fakeDb'
-import { changePhase, setCriterion, undoPhaseChange } from '../rehab'
+import { changePhase, setCriterion, undoPhaseChange, getRehabView } from '../rehab'
 import {
   phaseActions, phaseHeader, undoToast, UNDO_MS, switchPhase, undoSwitch, endDialogInfo, endRehab,
   END_DIALOG_DEFAULT, loadRow, maintenanceRow, phaseRow, shortDate, dateTimeLabel, erhaltSummary,
@@ -46,7 +46,7 @@ describe('Sperre „Weiter“ (Phase 1)', () => {
   it('Klick auf gesperrten Knopf ruft nichts auf (Logik: changePhase wirft)', async () => {
     await seed(reha())
     await expect(switchPhase(2)).rejects.toThrow()
-    expect((await getState('rehab')).phase).toBe(1)
+    expect((await getRehabView()).phase).toBe(1)
   })
   it('Kriterien sind Haken-Zeilen mit aria-checked, Phase 1 ohne Zurück', () => {
     const h = html({ rehab: reha({ criteria: { p1_daily_pain: true } }) })
@@ -83,7 +83,7 @@ describe('Phase 3: Reha beenden', () => {
   it('Bestätigen mit Standard → Reha aus, Status Reha-Erhalt aktiv', async () => {
     await seed(reha({ phase: 3 }))
     await endRehab({ keepMaintenance: END_DIALOG_DEFAULT.keepMaintenance, now: at(2026, 12, 6) })
-    expect((await getState('rehab')).active).toBe(false)
+    expect((await getRehabView()).active).toBe(false)
     const m = await getState('rehabMaintenance')
     expect(m).toMatchObject({ active: true, recommendedUntil: '2027-02-22' })
     expect(erhaltSummary(m)).toBe('Beendet · Erhalt läuft') // Datum nur in der Erhaltungsblock-Zeile (UX Soll 8)
@@ -91,13 +91,13 @@ describe('Phase 3: Reha beenden', () => {
   it('Schalter aus im Dialog → kein Erhalt-Eintrag', async () => {
     await seed(reha({ phase: 3 }), [{ key: 'rehabMaintenance', value: { active: true, since: 1 } }])
     await endRehab({ keepMaintenance: false })
-    expect((await getState('rehab')).active).toBe(false)
+    expect((await getRehabView()).active).toBe(false)
     expect(await getState('rehabMaintenance')).toBeUndefined()
   })
   it('endRehab außerhalb Phase 3 wirft und ändert nichts', async () => {
     await seed(reha({ phase: 2 }))
     await expect(endRehab({})).rejects.toThrow()
-    expect((await getState('rehab')).active).toBe(true)
+    expect((await getRehabView()).active).toBe(true)
   })
 })
 
@@ -121,9 +121,9 @@ describe('Rückgängig-Toast', () => {
     const start = at(2026, 11, 22)
     await seed(reha({ phaseStartedAt: start, criteria: { p1_daily_pain: true, p1_iso_pain_free: true } }))
     await changePhase(2, { now: at(2026, 12, 6) })
-    expect((await getState('rehab')).phase).toBe(2)
+    expect((await getRehabView()).phase).toBe(2)
     await undoSwitch()
-    const r = await getState('rehab')
+    const r = await getRehabView()
     expect(r.phase).toBe(1)
     expect(r.phaseStartedAt).toBe(start)
     expect(r.criteria).toEqual({ p1_daily_pain: true, p1_iso_pain_free: true })

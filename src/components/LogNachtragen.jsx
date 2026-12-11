@@ -5,7 +5,7 @@ import { planExerciseLogs, getDaySlots } from '../logic/autoregulation'
 import { dayName, prefillKey } from '../logic/program'
 import { isDumbbell } from '../logic/equipment'
 import { localDate } from '../logic/backup'
-import { rehabLogMarker } from '../logic/rehab'
+import { rehabLogMarker, getRehabView } from '../logic/rehab'
 import { IconX, IconCheck } from './Icons'
 
 const today = () => localDate()
@@ -42,7 +42,7 @@ export default function LogNachtragen({ onClose }) {
       setWeek((await getState('currentWeek')) ?? 1)
       setDay((await getState('currentDay')) ?? 1)
       setProgram((await getState('program')) ?? 'sbs')
-      setRehab((await getState('rehab')) ?? null)
+      setRehab((await getRehabView()) ?? null)
       setFrequency((await getState('frequency')) ?? 3)
       setLoaded(true)
     }

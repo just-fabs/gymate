@@ -10,7 +10,7 @@ import { IconCheck, IconAlert, IconDownload, IconUpload, IconLock } from '../com
 import ProgramSwitch from '../components/ProgramSwitch'
 import { primeAudio, beep } from '../logic/pause'
 import { allowedFrequencies, normalizeSchedule } from '../logic/program'
-import { isTmFrozen } from '../logic/rehab'
+import { isTmFrozen, getRehabView } from '../logic/rehab'
 import { isValidWeight } from '../logic/equipment'
 import { DEFAULT_PAUSE_DURATIONS } from '../db/database'
 import { version as APP_VERSION } from '../../package.json'
@@ -142,7 +142,7 @@ export default function Einstellungen() {
   })
   // Aktiver Reha-Modus sperrt den Programmwechsel: Reha gilt nur im Ganzkörperplan —
   // erst auf der Startseite ausschalten (statt still den Plan zu wechseln).
-  const rehabState = useLiveQuery(async () => (await db.appState.get('rehab'))?.value ?? null)
+  const rehabState = useLiveQuery(async () => (await getRehabView()) ?? null)
   const rehabActive = rehabState?.active === true
   // Nur Frequenzen mit belegten Tagen — Tag 4–6 ohne Übungen wäre eine Sackgasse
   const frequencyOptions = exercises ? allowedFrequencies(exercises, program) : [3]

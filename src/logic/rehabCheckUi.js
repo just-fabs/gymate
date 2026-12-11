@@ -1,4 +1,5 @@
 import { PHASE_INFO } from './rehabPhaseUi'
+import { shortOf, bodyPartOf } from './rehabTherapyUi'
 import { formatWeight } from './equipment'
 
 /**
@@ -7,6 +8,7 @@ import { formatWeight } from './equipment'
  */
 
 export const MORNING_TITLE = 'Schulter heute Morgen?'
+export const morningTitle = part => `${part} heute Morgen?`
 export const MORNING_SUB = 'Im Vergleich zu vor dem Training.'
 export const MORNING_CHOICES = [['better', 'Besser'], ['same', 'Gleich'], ['worse', 'Schlechter']]
 export const TOAST_MS = 6000
@@ -22,8 +24,32 @@ const SOURCE_TEXT = { daily: 'beim Kurzblock', load: 'beim Belastungsblock', gk:
  * Banner-Inhalt. `info` = { name, weight, newWeight, fmt } der betroffenen Übung (optional; ohne Gewicht entfällt die Klammer).
  * → { title, text, primary: {choice,label}, secondary: {choice,label}|null, ignore: {choice,label} }
  */
+/** Banner nennt die Therapie, sobald es nicht (allein) die Bizepssehne ist (UX 9). */
+export const isNamed = s => !!s && (s.multi === true || (s.protocol != null && s.protocol !== 'biceps_lhb'))
+
+const NAMED_SOURCE = { daily: 'beim Kurzblock', load: 'beim Belastungsblock', gk: 'beim Training' }
+
+function namedBannerView(s, info = {}) {
+  const short = shortOf(s.protocol)
+  const src = s.source === 'gk' && info.name ? `beim Training (${info.name})` : NAMED_SOURCE[s.source]
+  const head = s.source === 'morning' ? 'Heute Morgen schlechter.' : `Schmerz ${s.pain} von 10 ${src ?? 'beim Üben'}, erlaubt sind ${s.painLimit}.`
+  if ((s.phase ?? 1) >= 2) {
+    return {
+      title: `${short}: eine Phase zurück?`,
+      text: `${head} Vorschlag: 2–3 Tage zurück in Phase ${s.phase - 1}.`,
+      primary: { choice: 'phase', label: 'Übernehmen' }, secondary: null, ignore: { choice: 'ignore', label: 'Ignorieren' },
+    }
+  }
+  return {
+    title: `${short}: heute kleiner machen`,
+    text: `${head} Übungen kleiner machen oder auslassen. Wird es nicht besser, sieh dir die Warnzeichen an.`,
+    primary: { choice: 'ack', label: 'Verstanden' }, secondary: null, ignore: { choice: 'warn', label: 'Warnzeichen' },
+  }
+}
+
 export function bannerView(s, info = {}) {
   if (!s) return null
+  if (isNamed(s)) return namedBannerView(s, info)
   const name = info.name ?? s.exerciseId
   let text
   if (s.source === 'morning') {
@@ -53,6 +79,8 @@ export const bannerInfo = (s, exercise) => ({
 
 /** Toast nach dem Tipp: sagt, was sich geändert hat. */
 export function toastText(s, choice, info = {}) {
+  if (isNamed(s) && choice === 'phase') return `${shortOf(s.protocol)} jetzt Phase ${Math.max(1, (s?.phase ?? 2) - 1)}`
+  if (isNamed(s) && choice === 'ack') return 'Notiert. Heute kleiner machen.'
   if (choice === 'load') return `${info.name ?? s?.exerciseId} ab der nächsten Einheit −10 %${weightNote(info)}`
   if (choice === 'phase') {
     const to = Math.max(1, (s?.phase ?? 2) - 1)

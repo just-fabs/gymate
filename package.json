@@ -1,7 +1,7 @@
 {
   "name": "gymate",
   "private": true,
-  "version": "1.11.0",
+  "version": "1.12.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,8 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "version": "node scripts/sync-sw-version.mjs && git add public/sw.js",
-    "deploy": "netlify deploy --dir dist --prod --site ef5fd305-1070-4338-be84-de1c59181a07",
-    "release": "npm test && npm version minor -m \"release v%s\" && npm run build && npm run deploy"
+    "release": "npm test && npm version minor -m \"release v%s\" && npm run build"
   },
   "dependencies": {
     "chart.js": "^4.4.0",

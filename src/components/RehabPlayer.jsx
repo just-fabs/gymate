@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { getState } from '../db/database'
-import { rehabInEffect, getProtocol } from '../logic/rehab'
+import { rehabInEffect, getProtocol, getRehabView, statesOf } from '../logic/rehab'
+import { planForRehab, isMultiRehab, stateForProtocol, buildCombinedPlan, lastPainByTherapy } from '../logic/rehabCombine'
+import { dailyBlockDef } from '../logic/rehabBlock'
+import { painGroups, groupHead, labelOf as therapyLabel, shortOf, warnSections, warnItems } from '../logic/rehabTherapyUi'
 import { buildPlan, durationLabel, exerciseInfo, normalizePrefs, coreComplete, approxMinutes, shouldShowWakeHint } from '../logic/rehabBlock'
 import {
   createPlayer, tick, view, pause, resume, skip, skipExercise, back, start, extend, tapRep, setHold, setTempo,
@@ -9,14 +12,14 @@ import {
 } from '../logic/rehabPlayer'
 import { rehabDay, weekDots, series, showZeroSeries, rotationSuggestion } from '../logic/rehabStats'
 import {
-  loadPrefs, loadSession, saveRun, setPain, saveSession, clearSession, saveHold, savePrefs, markIntroSeen,
+  loadPrefs, loadSession, saveRun, setPain, setPainByPart, getLogs, saveSession, clearSession, saveHold, savePrefs, markIntroSeen,
 } from '../logic/rehabStore'
 import { primeAudio, audioReady } from '../logic/pause'
 import { cue, vibrate } from '../logic/rehabCues'
 import { createWakeLock } from '../logic/wakeLock'
-import { RunView, ReadyView, PainView, ResultView } from './RehabPlayerViews'
+import { RunView, ReadyView, PainView, PainMultiView, ResultView } from './RehabPlayerViews'
 import { EndSheet, GuideSheet, WarnSheet } from './RehabSheets'
-import { OptionalChips, useRehabDaily } from './RehabTodayCard'
+import { OptionalChips, ExtraChips, useRehabDaily } from './RehabTodayCard'
 
 const TEMPO_STEPS = [3, 4, 5, 6, 0] // 0 = „Selbst zählen“
 const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -48,6 +51,7 @@ export default function RehabPlayer({ mode, onExit }) {
   const [flash, setFlash] = useState(false)
   const [msg, setMsg] = useState(false)
   const [painError, setPainError] = useState(null)
+  const [painValues, setPainValues] = useState({}) // zwei Therapien: Wert je Körperstelle
   const [undoLeft, setUndoLeft] = useState(0)
   const [declined, setDeclined] = useState(false)
   const [changing, setChanging] = useState(false)
@@ -73,13 +77,13 @@ export default function RehabPlayer({ mode, onExit }) {
   useEffect(() => {
     let alive = true
     ;(async () => {
-      const [program, rehabState, prefs, session, sound] = await Promise.all([
-        getState('program'), getState('rehab'), loadPrefs(), loadSession(), getState('pauseSoundEnabled'),
+      const [program, rehabState, prefs, session, sound, logs] = await Promise.all([
+        getState('program'), getRehabView(), loadPrefs(), loadSession(), getState('pauseSoundEnabled'), getLogs(),
       ])
       if (!alive) return
       if (!rehabInEffect(program ?? 'sbs', rehabState)) { onExit(); return }
       const today = rehabDay()
-      const b = { rehab: rehabState, prefs, session: session?.date === today ? session : null, soundOn: sound ?? true }
+      const b = { rehab: rehabState, prefs, logs, session: session?.date === today ? session : null, soundOn: sound ?? true }
       setBoot(b)
       wake.current = createWakeLock()
       // Hinweis „Bildschirm hält nicht von selbst an“ nur ein einziges Mal (E13-11, A4)
@@ -96,6 +100,8 @@ export default function RehabPlayer({ mode, onExit }) {
   }, [])
 
   const optionalOf = (prefs, today) => (prefs.optionalToday?.day === today ? prefs.optionalToday.id : null)
+  const extraKeysOf = (prefs, today) => (prefs.extraToday?.day === today ? (prefs.extraToday.keys ?? []) : [])
+  const multiCtx = (logs, prefs, today) => ({ pain: lastPainByTherapy(logs), logs, extraKeys: extraKeysOf(prefs, today) })
 
   function commit(next, events = [], t = Date.now()) {
     psRef.current = next
@@ -126,10 +132,11 @@ export default function RehabPlayer({ mode, onExit }) {
 
   function beginRun(b, optionalId) {
     const t = Date.now()
-    const plan = buildPlan(b.rehab, b.prefs, optionalId)
+    const ctx = multiCtx(b.logs ?? daily?.logs ?? [], b.prefs, rehabDay(t))
+    const plan = planForRehab(b.rehab, b.prefs, optionalId, ctx)
     const s = createPlayer(plan, t)
     dayRef.current = rehabDay(t)
-    specRef.current = planSpecOf(s, b.rehab, optionalId)
+    specRef.current = planSpecOf(s, b.rehab, optionalId, { pain: ctx.pain, extraKeys: ctx.extraKeys })
     tipsRef.current = (b.prefs.tipsShown ?? 0) < 3
     savePrefs({ tipsShown: (b.prefs.tipsShown ?? 0) + 1 }).catch(() => {})
     setStage('run')
@@ -255,7 +262,12 @@ export default function RehabPlayer({ mode, onExit }) {
     const fin = state.finished ? state : finishNow(state, t)
     psRef.current = fin
     wake.current?.release()
-    const run = runToSave(fin, { date: dayRef.current, phase: boot?.rehab?.phase ?? 1, side: boot?.rehab?.side ?? 'right', now: t })
+    const first = statesOf(boot?.rehab).filter(r => r?.active === true)[0] ?? boot?.rehab
+    const run = runToSave(fin, {
+      date: dayRef.current, phase: first?.phase ?? 1, side: first?.side ?? 'right', now: t,
+      protocol: first?.protocol ?? null,
+      therapies: isMultiRehab(boot?.rehab) ? statesOf(boot.rehab).filter(r => r?.active === true).map(r => r.protocol) : null,
+    })
     setSheet(null)
     if (!run) {
       // Kein einziger Satz erledigt: nichts speichern, kein „teilweise“-Ring (E13-13)
@@ -285,6 +297,23 @@ export default function RehabPlayer({ mode, onExit }) {
     } catch (err) {
       console.error(err)
       setPainError('Konnte nicht gespeichert werden. Tippe die Zahl noch einmal.')
+    }
+  }
+
+  async function onSubmitPainMulti() {
+    const groups = painGroups(statesOf(boot.rehab).filter(r => r?.active === true))
+    if (groups.some(g => painValues[g.key] == null)) return
+    setPainError(null)
+    try {
+      try { await savingRef.current } catch { /* unten erneut versucht */ }
+      if (logIdRef.current == null) { logIdRef.current = await saveRun(runRef.current); await clearSession() }
+      await setPainByPart(logIdRef.current, groups, painValues)
+      setChanging(false)
+      setUndoLeft(5)
+      setStage('result')
+    } catch (err) {
+      console.error(err)
+      setPainError('Konnte nicht gespeichert werden. Tippe „Fertig“ noch einmal.')
     }
   }
 
@@ -319,13 +348,21 @@ export default function RehabPlayer({ mode, onExit }) {
   if (stage === 'ready') {
     const prefs = daily?.prefs ?? boot.prefs
     const today = rehabDay()
-    const plan = buildPlan(rehab, prefs, optionalOf(prefs, today))
+    const multi = isMultiRehab(rehab)
+    const actives = statesOf(rehab).filter(r => r?.active === true)
+    const combined = multi ? buildCombinedPlan({ rehab: actives, prefs, ...multiCtx(daily?.logs ?? boot.logs ?? [], prefs, today) }) : null
+    const plan = multi ? combined.plan : buildPlan(rehab, prefs, optionalOf(prefs, today))
+    const asideList = multi ? combined.aside.map(a => ({ ...a, group: shortOf(a.protocol) })) : (dailyBlockDef(rehab)?.aside ?? [])
+    const extraNotes = actives.filter(r => getProtocol(r)?.painRuleExtra).map(r => ({ protocol: r.protocol, text: getProtocol(r).painRuleExtra }))
     return shell(
       <ReadyView
         plan={plan} phase={rehab.phase ?? 1} durationText={durationLabel(plan)}
+        combined={combined} aside={asideList} extraNotes={extraNotes}
+        therapyNames={{ head: g => groupHead(g) }}
+        extras={multi && combined.optional.length > 0 ? <ExtraChips combined={combined} prefs={prefs} today={today} /> : null}
         seriesCount={daily ? series(daily.logs, today) : 0}
         wakeMissing={wakeHint} wakeSupported={!!wake.current?.supported}
-        chips={<OptionalChips rehab={rehab} prefs={prefs} today={today} />}
+        chips={multi ? null : <OptionalChips rehab={rehab} prefs={prefs} today={today} />}
         onGo={() => { primeAudio(); beginRun({ ...boot, prefs }, optionalOf(prefs, today)) }}
         onSoundTest={() => { primeAudio(); setTimeout(() => cue('go', { sound: soundOn }), 60); vibrate(80) }}
         onClose={onExit}
@@ -338,13 +375,16 @@ export default function RehabPlayer({ mode, onExit }) {
     if (v.phase === 'done') return shell(<div className="h-full flex items-center justify-center text-faint text-sm">Speichere…</div>)
     const shownEx = v.phase === 'paused' ? ps.plan[v.resumeExIdx] : v.ex // pausiert: die Übung, an der „Weiter“ fortsetzt
     const key = shownEx.key
-    const info = exerciseInfo(rehab, key) ?? { hint: '', how: '', mistake: '', link: '#', linkLabel: '', name: shownEx.name }
+    const infoState = stateForProtocol(rehab, shownEx.protocol)
+    const info0 = exerciseInfo(infoState, key)
+    const info = info0 ? { ...info0, attention: getProtocol(infoState)?.painRuleExtra ?? null } : { hint: '', how: '', mistake: '', link: '#', linkLabel: '', name: shownEx.name }
     const rem = remainingS(ps, now)
     const doneEx = summarize(ps).filter(i => i.status === 'done').length
     return shell(
       <>
         <RunView
-          rehab={rehab} plan={ps.plan} state={ps} v={v} info={info}
+          rehab={stateForProtocol(rehab, shownEx.protocol)} plan={ps.plan} state={ps} v={v} info={info}
+          groupLabel={isMultiRehab(rehab) ? therapyLabel(shownEx.protocol) : null}
           nextText={nextLabel(ps, v)}
           remainingMin={rem <= 0 ? 'gleich fertig' : `noch ca. ${approxMinutes(rem)} Min`}
           flash={flash} msg={msg} reduced={reducedMotion()} soundOff={soundOn && !audioReady()}
@@ -378,6 +418,22 @@ export default function RehabPlayer({ mode, onExit }) {
   const summary = `${doneCount} von ${items.length} Übungen · ${minutes} Min`
   const complete = coreComplete(items)
 
+  const multi = isMultiRehab(rehab)
+  const warnProps = () => ({ items: warnItems(statesOf(rehab).filter(r => r?.active === true)), sections: multi ? warnSections(statesOf(rehab).filter(r => r?.active === true)) : null })
+
+  if (stage === 'pain' && multi) {
+    return shell(
+      <>
+        <PainMultiView
+          groups={painGroups(statesOf(rehab).filter(r => r?.active === true))} values={painValues}
+          onChange={(k, v) => setPainValues(p => ({ ...p, [k]: v }))}
+          onDone={onSubmitPainMulti} onWarn={() => setSheet('warn')} error={painError} painLimit={painLimit}
+        />
+        {sheet === 'warn' && <WarnSheet {...warnProps()} onClose={() => setSheet(null)} />}
+      </>
+    )
+  }
+
   if (stage === 'pain') {
     return shell(
       <>
@@ -387,7 +443,7 @@ export default function RehabPlayer({ mode, onExit }) {
           summary={summary} error={painError} current={changing ? (daily?.logs.find(l => l.id === logIdRef.current)?.painDuring ?? null) : null}
           onPick={onPickPain} onWarn={() => setSheet('warn')}
         />
-        {sheet === 'warn' && <WarnSheet items={proto?.warnings ?? []} onClose={() => setSheet(null)} />}
+        {sheet === 'warn' && <WarnSheet {...warnProps()} onClose={() => setSheet(null)} />}
       </>
     )
   }
@@ -397,7 +453,7 @@ export default function RehabPlayer({ mode, onExit }) {
   const logs = daily?.logs ?? []
   const log = logs.find(l => l.id === logIdRef.current) ?? { ...run, painDuring: null }
   const prefs = daily?.prefs ?? boot.prefs
-  const rotHold = buildPlan(rehab, prefs).find(e => e.key === 'rehab_iso_er_ir.er')?.holdS
+  const rotHold = multi ? null : buildPlan(rehab, prefs).find(e => e.key === 'rehab_iso_er_ir.er')?.holdS
   const suggestion = !declined && run?.status === 'done' && !log.extra && rotHold != null
     ? rotationSuggestion(logs, rotHold, { painLimit, raisedOn: prefs.rotationRaisedOn })
     : null
@@ -414,7 +470,7 @@ export default function RehabPlayer({ mode, onExit }) {
         onApplySuggestion={() => saveHold('rehab_iso_er_ir', suggestion.to, rehabDay()).catch(console.error)}
         onDeclineSuggestion={() => setDeclined(true)}
       />
-      {sheet === 'warn' && <WarnSheet items={proto?.warnings ?? []} onClose={() => setSheet(null)} />}
+      {sheet === 'warn' && <WarnSheet {...warnProps()} onClose={() => setSheet(null)} />}
     </>
   )
 }

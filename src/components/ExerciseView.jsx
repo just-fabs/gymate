@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react'
+import { shortOf } from '../logic/rehabTherapyUi'
 import { db } from '../db/database'
 import { calcPlatesPerSide, nextAchievableWeight, platesToList } from '../logic/plateCalculator'
 import { previewTMChange, tmAfterWeightEdit } from '../logic/autoregulation'
@@ -255,6 +256,17 @@ export default function ExerciseView({
           </div>
         </div>
       )}
+
+      {/* Reha-Regel je Therapie (UX 7, RT-29): ein Hinweis je Regel, die strengere zuerst */}
+      {(exerciseLog.rehabWhy ?? []).filter(w => (w.note || w.short) && (w.protocol !== 'biceps_lhb' || !rehabNote)).map(w => (
+        <div key={`${w.protocol}:${w.short ?? ''}`} className="mt-3 px-4 py-3 rounded-2xl bg-raised flex gap-3 items-start" role="note" data-testid="reha-rule-note">
+          <span className="text-white flex-shrink-0 mt-0.5"><IconHand size={18} /></span>
+          <div>
+            <div className="text-sm font-semibold text-white leading-snug">Reha-Regel · {shortOf(w.protocol)}</div>
+            <div className="text-[13px] text-muted leading-snug mt-1">{w.note ?? w.short}</div>
+          </div>
+        </div>
+      ))}
 
       {/* Bestätigte Rückstufung „Last −10 %“ (gilt bis zum Phasenwechsel oder bis Fabian sie aufhebt) */}
       {exerciseLog.rehabReducedBy != null && (

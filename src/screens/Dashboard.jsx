@@ -9,12 +9,17 @@ import {
 import { exportBackup, backupOverdue, daysSince, localDate } from '../logic/backup'
 import { formatWeight } from '../logic/equipment'
 import { dayName, sessionTargets, allLoaded, currentFrequency, PROGRAM_LABELS } from '../logic/program'
-import { rehabInEffect, inSlot, logEntriesInSlots, pausedSlotIds, replaceLabel, getProtocol } from '../logic/rehab'
-import RehabTodayCard, { RehabPhaseRow, RehabWeekRow } from '../components/RehabTodayCard'
+import { rehabInEffect, inSlot, logEntriesInSlots, pausedSlotIds, replaceLabel, getProtocol, getRehabView, statesOf } from '../logic/rehab'
+import { WarnSheet } from '../components/RehabSheets'
+import { morningTitle } from '../logic/rehabCheckUi'
+import { warnItems, warnSections, bodyPartOf, lockedForDay, lockedLine, ruleLine, adjustedSheet, weekSubline } from '../logic/rehabTherapyUi'
+import RehabTodayCard, { RehabPhaseRows, RehabWeekRow } from '../components/RehabTodayCard'
+import { dailyBlockDef } from '../logic/rehabBlock'
+import RehabAdjustedSheet from '../components/RehabAdjustedSheet'
 import { MorningPollView, SuggestionBannerView, CheckToast, useRehabCheck } from '../components/RehabCheck'
 import AutoFinishNotices from '../components/AutoFinishNotices'
 import { isStaleEmpty, restartEmptyLog } from '../logic/autoFinish'
-import { IconAlert, IconChevronDown, IconChevronUp, IconDownload } from '../components/Icons'
+import { IconAlert, IconChevronDown, IconChevronUp, IconChevronRight, IconDownload, IconLock } from '../components/Icons'
 
 const MUSCLE_GROUP_LABELS = {
   triceps: 'Trizeps',
@@ -58,7 +63,7 @@ export default function Dashboard({ onNavigate }) {
   // Kein Lade-Notfallwert: solange `program` undefined ist, steht der Plan nicht (planReady)
   const program = useLiveQuery(async () => (await db.appState.get('program'))?.value ?? 'sbs')
   // Reha-Zustand: null = nie eingeschaltet (geladen), undefined = lädt noch (→ planReady)
-  const rehab = useLiveQuery(async () => (await db.appState.get('rehab'))?.value ?? null)
+  const rehab = useLiveQuery(async () => (await getRehabView()) ?? null)
   const deloadSuggestions = useLiveQuery(async () => {
     const entry = await db.appState.get('deloadSuggestions')
     return entry?.value ?? []
@@ -93,6 +98,8 @@ export default function Dashboard({ onNavigate }) {
     [allExercises, day, program, rehab]
   )
   const rehabOn = rehabInEffect(program, rehab)
+  const rehabActives = useMemo(() => (rehabOn ? statesOf(rehab).filter(r => r?.active === true) : []), [rehabOn, rehab])
+  const [showAdjusted, setShowAdjusted] = useState(false)
   const exerciseById = useMemo(
     () => Object.fromEntries((allExercises ?? []).map(e => [e.id, e])),
     [allExercises]
@@ -230,8 +237,11 @@ export default function Dashboard({ onNavigate }) {
   }
 
   const lastDateLabel = formatLastDate(recentLogs?.[0]?.date)
-  const rehabSince = rehabOn && rehab.startedAt ? formatLastDate(localDate(new Date(rehab.startedAt))) : null
-  const rehabPaused = rehabOn ? pausedSlotIds(rehab, day).map(id => exerciseById[id]?.name ?? id) : []
+  // Gesperrte Übungen des Tages (Basisplan ohne Reha, die jetzt fehlen und nicht ersetzt sind) + ersatzlos pausierte
+  const baseSlots = allExercises && program && day ? getDaySlots(allExercises, day, program, null) : []
+  const lockedSlots = rehabOn ? lockedForDay(baseSlots, slots, rehab, Date.now(), pausedSlotIds(rehab, day)) : []
+  const lockedInfo = lockedLine(lockedSlots.map(s => s.name))
+  const exerciseNames = Object.fromEntries((allExercises ?? []).map(e => [e.id, e.name]))
 
   const swappableSlots = slots.filter(
     slot => allExercises && getSwapCandidates(slot, allExercises, rehab, program).length > 1
@@ -256,21 +266,22 @@ export default function Dashboard({ onNavigate }) {
             {!planReady
               ? '…'
               : rehabOn
-                ? `Reha · Phase ${rehab.phase ?? 1} · ${dayName(day, activeLog?.program ?? program)}`
+                ? `Reha · ${dayName(day, activeLog?.program ?? program)}`
                 : `Woche ${week} · ${dayName(day, activeLog?.program ?? program)}`}
           </h1>
           <p className="text-muted text-sm mt-1">
             {rehabOn
-              ? `Woche ${week}${rehabSince ? ` · seit ${rehabSince}` : ''}`
+              ? weekSubline(week, rehabActives)
               : <>{PROGRAM_LABELS[program]}{lastDateLabel ? ` · Letztes Training ${lastDateLabel}` : ''}</>}
           </p>
         </div>
 
         {/* Reha: Rückstufungs-Banner oder Morgenabfrage (UX 05/06, nie zusammen) */}
         {rehabCheck.showBanner && (
-          <SuggestionBannerView view={rehabCheck.view} onChoose={rehabCheck.choose} />
+          <SuggestionBannerView view={rehabCheck.view} onChoose={rehabCheck.choose} phaseLocked={rehabCheck.phaseLocked} />
         )}
-        {rehabCheck.showPoll && <MorningPollView onAnswer={rehabCheck.answer} />}
+        {rehabCheck.showPoll && <MorningPollView onAnswer={rehabCheck.answer} title={rehabCheck.morningTitleText ?? (rehabActives.length === 1 && rehabActives[0].protocol !== 'biceps_lhb' ? morningTitle(bodyPartOf(rehabActives[0].protocol)) : undefined)} step={rehabCheck.morningStep} />}
+        {rehabCheck.warnOpen && <WarnSheet items={warnItems(rehabActives)} sections={warnSections(rehabActives)} onClose={rehabCheck.closeWarn} />}
 
         {/* Auto-Ende: Info nach automatischem Abschluss / Hinweis auf leere Alt-Einheit */}
         {planReady && <AutoFinishNotices activeLog={activeLog} onResume={handleStartWorkout} />}
@@ -291,13 +302,13 @@ export default function Dashboard({ onNavigate }) {
                 </div>
                 <div className="flex gap-2">
                   <button
-                    className="flex-1 h-10 rounded-full bg-white text-black text-sm font-semibold active:scale-[.98] transition-transform"
+                    className="flex-1 h-[44px] rounded-full bg-white text-black text-sm font-semibold active:scale-[.98] transition-transform"
                     onClick={handleStartPauseDeload}
                   >
                     Deload-Woche starten
                   </button>
                   <button
-                    className="h-10 px-4 rounded-full text-muted text-sm font-medium active:scale-[.98] transition-transform"
+                    className="h-[44px] px-4 rounded-full text-muted text-sm font-medium active:scale-[.98] transition-transform"
                     onClick={handleDeclinePauseDeload}
                   >
                     Nein danke
@@ -332,13 +343,13 @@ export default function Dashboard({ onNavigate }) {
                 </div>
                 <div className="flex gap-2">
                   <button
-                    className="flex-1 h-10 rounded-full bg-white text-black text-sm font-semibold active:scale-[.98] transition-transform"
+                    className="flex-1 h-[44px] rounded-full bg-white text-black text-sm font-semibold active:scale-[.98] transition-transform"
                     onClick={handleConfirmDeload}
                   >
                     Deload durchführen (−10%)
                   </button>
                   <button
-                    className="h-10 px-4 rounded-full text-muted text-sm font-medium active:scale-[.98] transition-transform"
+                    className="h-[44px] px-4 rounded-full text-muted text-sm font-medium active:scale-[.98] transition-transform"
                     onClick={handleIgnoreDeload}
                   >
                     Ignorieren
@@ -362,7 +373,7 @@ export default function Dashboard({ onNavigate }) {
               </div>
               <button
                 onClick={() => exportBackup()}
-                className="h-9 px-4 rounded-full bg-white text-black text-xs font-semibold active:scale-[.98] transition-transform flex-shrink-0"
+                className="h-[44px] px-4 rounded-full bg-white text-black text-xs font-semibold active:scale-[.98] transition-transform flex-shrink-0"
               >
                 Jetzt sichern
               </button>
@@ -388,6 +399,10 @@ export default function Dashboard({ onNavigate }) {
                     <div className="text-xs text-faint mt-0.5 num">
                       {e.setGoal} Sätze × {e.repsLabel ?? e.repsPerSet} Wdh
                       {e.replaces && <> · ersetzt {replaceLabel(rehab, e.replaces, exerciseById[e.replaces]?.name)}</>}
+                      {rehabOn && (() => {
+                        const r = ruleLine(rehab, e.exercise)
+                        return r ? <span className="text-muted">{r.rule ? ` · ${r.rule}` : ''} · {r.therapy}</span> : null
+                      })()}
                     </div>
                   </div>
                   <span className={`text-base font-medium num whitespace-nowrap ${e.exercise?.type === 'main' ? 'text-primary' : 'text-white'}`}>
@@ -395,10 +410,15 @@ export default function Dashboard({ onNavigate }) {
                   </span>
                 </div>
               ))}
-              {rehabPaused.length > 0 && (
-                <div className="border-t border-rule py-3 text-xs text-faint">
-                  Pausiert in Phase {rehab.phase ?? 1}: {rehabPaused.join(', ')}
-                </div>
+              {lockedInfo && (
+                <button
+                  type="button" onClick={() => setShowAdjusted(true)} data-testid="reha-locked-row"
+                  className="w-full border-t border-rule min-h-[48px] py-2 flex items-center gap-2 text-left active:bg-raised"
+                >
+                  <span className="text-muted flex-shrink-0"><IconLock size={16} /></span>
+                  <span className="min-w-0 flex-1 text-xs text-faint leading-snug"><span className="text-white font-medium">{lockedInfo.count} gesperrt:</span> {lockedInfo.text}</span>
+                  <span className="text-faint flex-shrink-0" aria-hidden="true"><IconChevronRight size={18} /></span>
+                </button>
               )}
             </div>
           )}
@@ -423,10 +443,10 @@ export default function Dashboard({ onNavigate }) {
           )}
 
           {/* Wochenpunkte + Serie ab Phase 2 unter dem Start-Knopf (Falz, C3) */}
-          {planReady && rehabOn && (rehab.phase ?? 1) >= 2 && (rehab.phase ?? 1) < 3 && <RehabWeekRow rehab={rehab} />}
+          {planReady && rehabOn && rehabActives.some(r => (r.phase ?? 1) >= 2) && rehabActives.some(r => dailyBlockDef(r)) && <RehabWeekRow rehab={rehabActives[0]} />}
 
           {/* Phase + Kriterien: eigene Zeile unter dem Start-Knopf (UX B3, Falz) */}
-          {planReady && rehabOn && <RehabPhaseRow rehab={rehab} onNavigate={onNavigate} />}
+          {planReady && rehabOn && <RehabPhaseRows states={rehabActives} onNavigate={onNavigate} />}
 
           {/* Schmerzregel als Fußzeile unter dem Start-Knopf (UX B3: hält den Knopf über dem Falz) */}
           {rehabOn && !rehabCheck.showBanner && !rehabCheck.showPoll && (
@@ -442,7 +462,7 @@ export default function Dashboard({ onNavigate }) {
             {planReady && !activeLog && swappableSlots.length > 0 ? (
               <button
                 onClick={() => setShowCustomize(p => !p)}
-                className="h-11 flex items-center gap-1.5 text-sm font-medium text-white"
+                className="h-[44px] flex items-center gap-1.5 text-sm font-medium text-white"
               >
                 Übungen anpassen
                 {showCustomize ? <IconChevronUp size={14} /> : <IconChevronDown size={14} />}
@@ -450,7 +470,7 @@ export default function Dashboard({ onNavigate }) {
             ) : <span />}
             {!activeLog && !pauseDeload && !showPauseDeloadPrompt && (
               <button
-                className="h-11 text-sm font-medium text-muted"
+                className="h-[44px] text-sm font-medium text-muted"
                 onClick={handleStartManualDeload}
               >
                 Nach Pause: −25 %
@@ -527,6 +547,12 @@ export default function Dashboard({ onNavigate }) {
           </div>
         </div>
       </div>
+      {showAdjusted && rehabOn && (
+        <RehabAdjustedSheet
+          view={adjustedSheet({ rehab, entries: workoutPreview, lockedSlots, exerciseNames, dayText: dayName(day, program) })}
+          onClose={() => setShowAdjusted(false)}
+        />
+      )}
       <CheckToast text={rehabCheck.toast} onUndo={rehabCheck.canUndo ? rehabCheck.undo : undefined} />
     </div>
   )

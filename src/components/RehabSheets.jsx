@@ -45,31 +45,46 @@ export function GuideSheet({ info, onClose }) {
       <div className="space-y-3">
         <div className="bg-surface rounded-2xl px-4 py-3">
           <div className="text-sm font-semibold text-white mb-1">So geht’s</div>
-          <p className="text-[14px] text-muted leading-snug">{info.how}</p>
+          <p className="text-[14px] text-muted leading-snug">{info.how ?? info.hint}</p>
         </div>
-        <div className="bg-surface rounded-2xl px-4 py-3">
-          <div className="text-sm font-semibold text-white mb-1">Typischer Fehler</div>
-          <p className="text-[14px] text-muted leading-snug">{info.mistake}</p>
-        </div>
+        {info.mistake && (
+          <div className="bg-surface rounded-2xl px-4 py-3">
+            <div className="text-sm font-semibold text-white mb-1">Typischer Fehler</div>
+            <p className="text-[14px] text-muted leading-snug">{info.mistake}</p>
+          </div>
+        )}
+        {info.attention && (
+          <div className="bg-surface rounded-2xl px-4 py-3">
+            <div className="text-sm font-semibold text-white mb-1">Achtung</div>
+            <p className="text-[14px] text-muted leading-snug">{info.attention}</p>
+          </div>
+        )}
       </div>
-      <a href={info.link} target="_blank" rel="noopener noreferrer" onClick={openLink}
-        className="btn-secondary !h-12 mt-4 w-full flex items-center justify-center !text-sm">Anleitung im Browser öffnen</a>
+      {info.link && info.link !== '#' && (
+        <a href={info.link} target="_blank" rel="noopener noreferrer" onClick={openLink}
+          className="btn-secondary !h-12 mt-4 w-full flex items-center justify-center !text-sm">Anleitung im Browser öffnen</a>
+      )}
       {offline && <p className="text-[13px] text-muted mt-2 text-center" role="status">Keine Verbindung. Der Text zur Übung steht oben.</p>}
       <button ref={ref} type="button" className="btn-primary mt-3" onClick={onClose}>Weiter</button>
     </Sheet>
   )
 }
 
-export function WarnSheet({ items, onClose }) {
+export function WarnSheet({ items = [], sections = null, onClose }) {
   const ref = useRef(null)
   useEffect(() => { ref.current?.focus() }, [])
   return (
     <Sheet label="Warnzeichen" onClose={onClose}>
       <h2 className="text-xl font-semibold text-white flex items-center gap-2"><IconAlert size={20} /> Warnzeichen kennen</h2>
       <p className="text-sm text-muted mt-1 mb-4">Das sind keine Diagnose. Bei diesen Zeichen nicht weiter üben, sondern ärztlich klären lassen.</p>
-      <ul className="space-y-3">
-        {items.map(t => <li key={t} className="bg-surface rounded-2xl px-4 py-3 text-[14px] text-white leading-snug">{t}</li>)}
-      </ul>
+      {(sections ?? [{ title: null, items }]).map(sec => (
+        <section key={sec.title ?? 'all'} className="mt-3" aria-label={sec.title ?? undefined}>
+          {sec.title && <h3 className="text-sm font-semibold text-white mb-2">{sec.title}</h3>}
+          <ul className="space-y-3">
+            {sec.items.map(t => <li key={t} className="bg-surface rounded-2xl px-4 py-3 text-[14px] text-white leading-snug">{t}</li>)}
+          </ul>
+        </section>
+      ))}
       <button ref={ref} type="button" className="btn-primary mt-5" onClick={onClose}>Verstanden</button>
     </Sheet>
   )

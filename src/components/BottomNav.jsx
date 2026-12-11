@@ -16,7 +16,7 @@ export default function BottomNav({ active, onChange }) {
         <button
           key={id}
           onClick={() => onChange(id)}
-          className={`flex flex-col items-center gap-1 px-2 py-1 rounded-xl transition-all
+          className={`flex flex-col items-center justify-center gap-1 px-2 min-h-[48px] min-w-[48px] rounded-xl transition-all
             ${active === id
               ? 'text-white'
               : 'text-[#bbbbbb] active:text-white'

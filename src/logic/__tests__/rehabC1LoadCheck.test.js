@@ -9,7 +9,7 @@ import {
 import {
   rehabSuggestion, morningPoll, answerMorning, applySuggestion, recordGkPain, loadCheck, painTriggers,
 } from '../rehabCheck'
-import { rehabRule } from '../rehab'
+import { rehabRule, getRehabView } from '../rehab'
 import { resetFakeDb } from './fakeDb'
 
 vi.mock('../../db/database', async importOriginal => (await import('./fakeDb')).mockDatabase(importOriginal))
@@ -232,8 +232,8 @@ describe('Rückstufungs-Vorschlag und Vorrang des Banners', () => {
     expect(s).not.toBeNull()
     expect(JSON.stringify(await db.appState.toArray())).toBe(before)
     expect(JSON.stringify(await db.exercises.toArray())).toBe(tmBefore)
-    expect((await getState('rehab')).loadReductions).toBeUndefined()
-    expect((await getState('rehab')).phase).toBe(2)
+    expect((await getRehabView()).loadReductions).toBeUndefined()
+    expect((await getRehabView()).phase).toBe(2)
   })
 
   it('recordGkPain speichert Wert + Übung am Log, prüft 0–10; daraus entsteht der Auslöser', async () => {
@@ -248,7 +248,7 @@ describe('Rückstufungs-Vorschlag und Vorrang des Banners', () => {
   it('Übernehmen „Last −10 %“: Faktor 0,9 auf der Übung ab der nächsten Einheit, TM bleibt', async () => {
     const s = rehabSuggestion(base({ workoutLogs: [gkPainWorse(5)] }))
     await applySuggestion(s, 'load', { now: MORNING })
-    const rehab = await getState('rehab')
+    const rehab = await getRehabView()
     expect(rehab.loadReductions.deadlift).toMatchObject({ factor: 0.9 })
     expect(rehabRule(rehab, 'deadlift')).toMatchObject({ factor: 0.9 })
     expect(rehab.phase).toBe(2)
@@ -257,7 +257,7 @@ describe('Rückstufungs-Vorschlag und Vorrang des Banners', () => {
   it('Übernehmen „eine Phase zurück“ (ab Phase 2): Phase −1, Haken zurück, Reduktionen weg', async () => {
     const s = rehabSuggestion(base({ workoutLogs: [gkPainWorse(5)] }))
     await applySuggestion(s, 'phase', { now: MORNING })
-    const rehab = await getState('rehab')
+    const rehab = await getRehabView()
     expect(rehab).toMatchObject({ phase: 1, criteria: {}, phaseStartedAt: MORNING })
     expect(rehab.lastChange).toMatchObject({ from: 2, to: 1 }) // Rückgängig möglich
   })
@@ -265,12 +265,12 @@ describe('Rückstufungs-Vorschlag und Vorrang des Banners', () => {
     await db.appState.put({ key: 'rehab', value: reha({ phase: 1 }) })
     await expect(applySuggestion({ key: 'k', exerciseId: 'deadlift' }, 'phase')).rejects.toThrow()
     await expect(applySuggestion({ key: 'k', exerciseId: null }, 'load')).rejects.toThrow()
-    expect((await getState('rehab')).phase).toBe(1)
+    expect((await getRehabView()).phase).toBe(1)
   })
   it('„Ignorieren“ ändert nur das Merkbuch; ein NEUER Auslöser meldet sich wieder', async () => {
     const s = rehabSuggestion(base({ workoutLogs: [gkPainWorse(5)] }))
     await applySuggestion(s, 'ignore')
-    expect(await getState('rehab')).toEqual(reha())
+    expect(await getRehabView()).toMatchObject(reha())
     const check = await loadCheck()
     const newer = gkLog(9, { id: 2, rehabPain: { value: 6, exerciseId: 'rdl', at: at(2026, 12, 9, 20) } })
     expect(rehabSuggestion(base({ workoutLogs: [gkPainWorse(5), newer], check, now: at(2026, 12, 10, 8) }))).toMatchObject({ exerciseId: 'rdl' })

@@ -119,10 +119,10 @@ describe('C2-S1 Zwei-Tab-Doppeltipp: äußere Transaktion von applySuggestion / 
     const sug = { key: 'gk:1:7', exerciseId: 'deadlift', options: ['load', 'phase'] }
     const results = await Promise.all([a.check.applySuggestion(sug, 'load', { now: NOW }), b.check.applySuggestion(sug, 'load', { now: NOW })])
     expect(results.filter(Boolean)).toHaveLength(1)
-    expect((await a.db.getState('rehab')).loadReductions.deadlift.factor).toBe(0.9)
+    expect(((await a.db.getState('rehabTherapies')).biceps_lhb).loadReductions.deadlift.factor).toBe(0.9)
     const undone = await Promise.all([a.check.undoSuggestion(sug.key, { now: NOW + 1000 }), b.check.undoSuggestion(sug.key, { now: NOW + 1000 })])
     expect(undone.filter(Boolean)).toHaveLength(1)
-    expect((await a.db.getState('rehab')).loadReductions ?? {}).toEqual({})
+    expect(((await a.db.getState('rehabTherapies')).biceps_lhb).loadReductions ?? {}).toEqual({})
     expect((await a.check.loadCheck()).handled).toEqual({})
   })
 
@@ -132,9 +132,9 @@ describe('C2-S1 Zwei-Tab-Doppeltipp: äußere Transaktion von applySuggestion / 
     await a.db.db.appState.put({ key: 'rehab', value: reha({ phase: 3, phaseStartedAt: start }) })
     const sug = { key: 'gk:2:7', exerciseId: 'deadlift', options: ['load', 'phase'] }
     await Promise.all([a.check.applySuggestion(sug, 'phase', { now: NOW }), b.check.applySuggestion(sug, 'phase', { now: NOW })])
-    expect(await a.db.getState('rehab')).toMatchObject({ phase: 2, phaseStartedAt: NOW })
+    expect((await a.db.getState('rehabTherapies')).biceps_lhb).toMatchObject({ phase: 2, phaseStartedAt: NOW })
     await a.check.undoSuggestion(sug.key, { now: NOW + 1000 })
-    expect(await a.db.getState('rehab')).toMatchObject({ phase: 3, phaseStartedAt: start })
+    expect((await a.db.getState('rehabTherapies')).biceps_lhb).toMatchObject({ phase: 3, phaseStartedAt: start })
   })
 
   it('changePhase ∥ changePhase aus zwei Tabs (3 → 2): gleiche Phase = No-Op, Rückgängig-Stand bleibt der erste', async () => {
@@ -142,7 +142,7 @@ describe('C2-S1 Zwei-Tab-Doppeltipp: äußere Transaktion von applySuggestion / 
     const start = at(2026, 12, 1)
     await a.db.db.appState.put({ key: 'rehab', value: reha({ phase: 3, phaseStartedAt: start }) })
     await Promise.all([a.rehab.changePhase(2, { now: NOW }), b.rehab.changePhase(2, { now: NOW + 5 })])
-    const r = await a.db.getState('rehab')
+    const r = (await a.db.getState('rehabTherapies')).biceps_lhb
     expect(r.phase).toBe(2)
     expect(r.lastChange).toMatchObject({ from: 3, to: 2, prev: { phaseStartedAt: start } })
   })
@@ -154,12 +154,12 @@ describe('C2-S1 Zwei-Tab-Doppeltipp: äußere Transaktion von applySuggestion / 
     await a.db.db.appState.put({ key: 'rehab', value: reha({ phase: 2 }) })
     let bRun = null
     a.db.db.appState.hook('reading', row => {
-      if (row?.key === 'rehab' && !bRun) bRun = b.rehab.applyLoadReduction('deadlift', NOW).catch(e => e)
+      if ((row?.key === 'rehab' || row?.key === 'rehabTherapies') && !bRun) bRun = b.rehab.applyLoadReduction('deadlift', NOW).catch(e => e)
       return row
     })
     await a.rehab.changePhase(1, { now: NOW })
     await bRun
-    const r = await a.db.getState('rehab')
+    const r = (await a.db.getState('rehabTherapies')).biceps_lhb
     expect(r.phase).toBe(1)
     expect(r.loadReductions?.deadlift?.factor).toBe(0.9)
   })
@@ -170,11 +170,11 @@ describe('C2-S1 Zwei-Tab-Doppeltipp: äußere Transaktion von applySuggestion / 
     const sug = { key: 'gk:3:7', exerciseId: 'deadlift', options: ['load', 'phase'] }
     let bRun = null
     a.db.db.appState.hook('reading', row => {
-      if (row?.key === 'rehab' && !bRun) bRun = b.rehab.applyLoadReduction('deadlift', NOW + 1).catch(e => e)
+      if ((row?.key === 'rehab' || row?.key === 'rehabTherapies') && !bRun) bRun = b.rehab.applyLoadReduction('deadlift', NOW + 1).catch(e => e)
       return row
     })
     await a.check.applySuggestion(sug, 'load', { now: NOW })
     await bRun
-    expect((await a.db.getState('rehab')).loadReductions.deadlift.factor).toBe(0.81)
+    expect(((await a.db.getState('rehabTherapies')).biceps_lhb).loadReductions.deadlift.factor).toBe(0.81)
   })
 })

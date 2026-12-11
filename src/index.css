@@ -35,7 +35,7 @@
     @apply bg-surface rounded-2xl p-4 mb-3;
   }
   .btn-primary {
-    @apply bg-white text-black font-semibold text-base h-12 px-6 rounded-full
+    @apply bg-white text-black font-semibold text-base min-h-[48px] px-6 rounded-full
            transition-transform active:scale-[.98] w-full text-center flex items-center justify-center gap-2;
   }
   .btn-secondary {

@@ -6,8 +6,7 @@ import {
 } from '../autoregulation'
 import {
   rehabRule, effectiveRule, inSlot, isTmFrozen, rehabSetupNote, snapshotFrozenTMs, blockedIds, pctForWeek,
-  applyLoadReduction, nextReductionFactor, canReduceLoad, changePhase, MIN_REDUCTION_FACTOR, disableRehab,
-} from '../rehab'
+  applyLoadReduction, nextReductionFactor, canReduceLoad, changePhase, MIN_REDUCTION_FACTOR, disableRehab, getRehabView } from '../rehab'
 import {
   rehabSuggestion, applySuggestion, undoSuggestion, loadCheck, painTriggers, UNDO_WINDOW_MS,
 } from '../rehabCheck'
@@ -133,7 +132,7 @@ describe('C-M2 zweite „Last −10 %“ derselben Übung wirkt (multipliziert, 
 
   it('Faktoren: 0,9 → 0,81 → 0,729; vierte Stufe (0,656 < 0,7) wird abgelehnt, Zustand bleibt', async () => {
     expect(MIN_REDUCTION_FACTOR).toBe(0.7)
-    const f = async () => (await getState('rehab')).loadReductions.deadlift.factor
+    const f = async () => (await getRehabView()).loadReductions.deadlift.factor
     await applyLoadReduction('deadlift', 1000)
     expect(await f()).toBe(0.9)
     await applyLoadReduction('deadlift', 2000)
@@ -142,12 +141,12 @@ describe('C-M2 zweite „Last −10 %“ derselben Übung wirkt (multipliziert, 
     expect(await f()).toBe(0.729)
     await expect(applyLoadReduction('deadlift', 4000)).rejects.toThrow(/Untergrenze/)
     expect(await f()).toBe(0.729)
-    expect((await getState('rehab')).loadReductions.deadlift.since).toBe(3000)
+    expect((await getRehabView()).loadReductions.deadlift.since).toBe(3000)
   })
 
   it('Gewicht sinkt mit jeder Stufe wirklich: TM 100 → 100 / 90 / 80 / 72,5 kg', async () => {
-    const w = [weightOf(await getState('rehab'))]
-    for (let i = 1; i <= 3; i++) { await applyLoadReduction('deadlift', i); w.push(weightOf(await getState('rehab'))) }
+    const w = [weightOf(await getRehabView())]
+    for (let i = 1; i <= 3; i++) { await applyLoadReduction('deadlift', i); w.push(weightOf(await getRehabView())) }
     expect(w).toEqual([100, 90, 80, 72.5])
   })
 
@@ -167,7 +166,7 @@ describe('C-M2 zweite „Last −10 %“ derselben Übung wirkt (multipliziert, 
     const mk = (n, day) => ({ key: `gk:${n}:1`, exerciseId: 'deadlift', options: ['load', 'phase'] })
     await applySuggestion(mk(1), 'load', { now: 1000 })
     await applySuggestion(mk(2), 'load', { now: 2000 })
-    const rehab = await getState('rehab')
+    const rehab = await getRehabView()
     expect(rehab.loadReductions.deadlift.factor).toBe(0.81)
     expect(weightOf(rehab)).toBe(80)
     expect(nextReductionFactor(rehab, 'deadlift')).toBe(0.729)
@@ -176,7 +175,7 @@ describe('C-M2 zweite „Last −10 %“ derselben Übung wirkt (multipliziert, 
   it('Phasenwechsel setzt die Reduktion (und damit die Untergrenze) zurück', async () => {
     await applyLoadReduction('deadlift', 1); await applyLoadReduction('deadlift', 2)
     await changePhase(1, { now: 3 })
-    expect(canReduceLoad(await getState('rehab'), 'deadlift')).toBe(true)
+    expect(canReduceLoad(await getRehabView(), 'deadlift')).toBe(true)
   })
 })
 
@@ -210,40 +209,40 @@ describe('Rückgängig für Banner-Aktionen (ux Soll 5): 8 s, idempotent', () =>
 
   it('„Last −10 %“ zurück: Reduktion weg, Vorschlag wieder offen', async () => {
     await applySuggestion(sug(), 'load', { now: T })
-    expect((await getState('rehab')).loadReductions.deadlift.factor).toBe(0.9)
+    expect((await getRehabView()).loadReductions.deadlift.factor).toBe(0.9)
     expect(await undoSuggestion(sug(), { now: T + 5000 })).toEqual({ choice: 'load' })
-    expect((await getState('rehab')).loadReductions).toEqual({})
+    expect((await getRehabView()).loadReductions).toEqual({})
     expect((await loadCheck()).handled).toEqual({})
   })
   it('zweite Stufe zurück → die erste (0,9) bleibt', async () => {
     await applySuggestion(sug(1), 'load', { now: T })
     await applySuggestion(sug(2), 'load', { now: T + 60_000 })
-    expect((await getState('rehab')).loadReductions.deadlift.factor).toBe(0.81)
+    expect((await getRehabView()).loadReductions.deadlift.factor).toBe(0.81)
     await undoSuggestion('gk:2:7', { now: T + 62_000 })
-    expect((await getState('rehab')).loadReductions.deadlift).toMatchObject({ factor: 0.9, since: T })
+    expect((await getRehabView()).loadReductions.deadlift).toMatchObject({ factor: 0.9, since: T })
     expect((await loadCheck()).handled['gk:1:7']).toBeTruthy()
   })
   it('„eine Phase zurück“ zurück: Phase, Phasenstart, Haken wie vorher', async () => {
     await applySuggestion(sug(), 'phase', { now: T })
-    expect((await getState('rehab')).phase).toBe(1)
+    expect((await getRehabView()).phase).toBe(1)
     expect(await undoSuggestion(sug(), { now: T + 7999 })).toEqual({ choice: 'phase' })
-    const r = await getState('rehab')
+    const r = await getRehabView()
     expect(r).toMatchObject({ phase: 2, phaseStartedAt: at(2026, 12, 1), criteria: { p2_ecc_curl: true } })
     expect(r.lastChange).toBeUndefined()
   })
   it('idempotent: zweites Rückgängig und doppelt getipptes Übernehmen ändern nichts mehr', async () => {
     expect(await applySuggestion(sug(), 'phase', { now: T })).not.toBeNull()
     expect(await applySuggestion(sug(), 'phase', { now: T + 10 })).toBeNull() // Doppeltipp: schon bearbeitet
-    expect((await getState('rehab')).phase).toBe(1)
+    expect((await getRehabView()).phase).toBe(1)
     expect(await undoSuggestion(sug(), { now: T + 1000 })).not.toBeNull()
     expect(await undoSuggestion(sug(), { now: T + 1100 })).toBeNull()
-    expect((await getState('rehab')).phase).toBe(2) // nicht 3, nicht 1
+    expect((await getRehabView()).phase).toBe(2) // nicht 3, nicht 1
   })
   it('nach 8 s nicht mehr; Ignorieren/Hinweis haben kein Rückgängig; Unbekanntes ist ein No-Op', async () => {
     await applySuggestion(sug(), 'load', { now: T })
     expect(UNDO_WINDOW_MS).toBe(8000)
     expect(await undoSuggestion(sug(), { now: T + 8001 })).toBeNull()
-    expect((await getState('rehab')).loadReductions.deadlift.factor).toBe(0.9)
+    expect((await getRehabView()).loadReductions.deadlift.factor).toBe(0.9)
     await applySuggestion(sug(2), 'ignore', { now: T })
     expect(await undoSuggestion(sug(2), { now: T + 1 })).toBeNull()
     expect(await undoSuggestion('gibt-es-nicht', { now: T })).toBeNull()
@@ -253,12 +252,12 @@ describe('Rückgängig für Banner-Aktionen (ux Soll 5): 8 s, idempotent', () =>
     await applySuggestion(sug(1), 'load', { now: T })
     await applyLoadReduction('deadlift', T + 1000) // 0,81, andere „since“
     expect(await undoSuggestion(sug(1), { now: T + 2000 })).toBeNull()
-    expect((await getState('rehab')).loadReductions.deadlift.factor).toBe(0.81)
+    expect((await getRehabView()).loadReductions.deadlift.factor).toBe(0.81)
     await seed(reha({ phase: 2 }))
     await applySuggestion(sug(3), 'phase', { now: T })
-    await db.appState.put({ key: 'rehab', value: { ...(await getState('rehab')), lastChange: { from: 1, to: 2, at: T + 5 } } })
+    await db.appState.put({ key: 'rehabTherapies', value: { biceps_lhb: { ...(await getRehabView()), lastChange: { from: 1, to: 2, at: T + 5 } } } })
     expect(await undoSuggestion(sug(3), { now: T + 100 })).toBeNull()
-    expect((await getState('rehab')).phase).toBe(1)
+    expect((await getRehabView()).phase).toBe(1)
   })
 })
 

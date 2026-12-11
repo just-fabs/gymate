@@ -6,7 +6,7 @@ import { calcWorkoutCalories } from '../logic/calories'
 import { autoBackup, localDate } from '../logic/backup'
 import { activeDurationMs } from '../logic/stats'
 import { IconTrophy, IconStar, IconTrendUp, IconFlame, IconCheck } from './Icons'
-import { rehabInEffect } from '../logic/rehab'
+import { rehabInEffect, getRehabView } from '../logic/rehab'
 import { buildPlan, durationLabel } from '../logic/rehabBlock'
 import { cardState } from '../logic/rehabStore'
 import { primeAudio } from '../logic/pause'
@@ -53,7 +53,7 @@ export default function WorkoutSummary({ logId, onDone, onStartRehab }) {
   // Reha: Karte „Kurzblock jetzt anhängen?“ (nur wenn Reha an und der Kurzblock heute noch offen ist)
   const rehabCtx = useLiveQuery(async () => ({
     program: (await db.appState.get('program'))?.value ?? 'sbs',
-    rehab: (await db.appState.get('rehab'))?.value ?? null,
+    rehab: (await getRehabView()) ?? null,
   }))
   const rehabDaily = useRehabDaily()
   const rehabToday = useRehabDay()

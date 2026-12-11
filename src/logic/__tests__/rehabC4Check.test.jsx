@@ -8,7 +8,7 @@ import { resetFakeDb } from './fakeDb'
 import {
   rehabSuggestion, morningPoll, answerMorning, applySuggestion, loadCheck, recordGkPain,
 } from '../rehabCheck'
-import { clearLoadReduction, rehabLogFields } from '../rehab'
+import { clearLoadReduction, rehabLogFields, getRehabView } from '../rehab'
 import { bannerView, toastText, reductionRows } from '../rehabCheckUi'
 import { MorningPollView, SuggestionBannerView, CheckToast, GkPainCardView } from '../../components/RehabCheck'
 import { PhaseView } from '../../components/RehabPhase'
@@ -54,13 +54,13 @@ describe('C4 Morgenabfrage', () => {
   })
 
   it('Antwort „schlechter“ erzeugt das Banner, ändert aber nichts automatisch', async () => {
-    const before = await getState('rehab')
+    const before = await getRehabView()
     await answerMorning('worse', { now: MORNING })
     const check = await loadCheck()
     const s = rehabSuggestion(base({ check }))
     expect(s).toMatchObject({ source: 'morning', general: true })
     expect(morningPoll(base({ check })).reason).toBe('answered') // nie beides
-    expect(await getState('rehab')).toEqual(before)
+    expect(await getRehabView()).toEqual(before)
     expect(check.handled).toEqual({})
   })
 
@@ -76,14 +76,14 @@ describe('C4 Morgenabfrage', () => {
 describe('C4 Banner: Wirkung erst nach Tipp, genau einmal', () => {
   it('Last −10 %: erst nach Tipp; Doppeltipp wirkt einmal', async () => {
     const s = rehabSuggestion(base({ workoutLogs: [pain(8, 5)] }))
-    expect((await getState('rehab')).loadReductions).toBeUndefined()
+    expect((await getRehabView()).loadReductions).toBeUndefined()
     const [a, b] = await Promise.all([applySuggestion(s, 'load', { now: MORNING }), applySuggestion(s, 'load', { now: MORNING + 5 })])
     expect([a, b].filter(Boolean)).toHaveLength(1)
-    const rehab = await getState('rehab')
+    const rehab = await getRehabView()
     expect(rehab.loadReductions.deadlift).toMatchObject({ factor: 0.9, since: MORNING })
     // dritter Tipp später: Vorschlag ist bearbeitet → nichts mehr
     expect(await applySuggestion(s, 'load', { now: MORNING + 9000 })).toBeNull()
-    expect((await getState('rehab')).loadReductions.deadlift.since).toBe(MORNING)
+    expect((await getRehabView()).loadReductions.deadlift.since).toBe(MORNING)
   })
 
   it('Eine Phase zurück: Doppeltipp geht nur eine Stufe (3 → 2, nicht 1)', async () => {
@@ -91,17 +91,17 @@ describe('C4 Banner: Wirkung erst nach Tipp, genau einmal', () => {
     const s = rehabSuggestion(base({ rehab: reha({ phase: 3 }), workoutLogs: [pain(8, 5)] }))
     expect(s.options).toEqual(['load', 'phase'])
     await Promise.all([applySuggestion(s, 'phase', { now: MORNING }), applySuggestion(s, 'phase', { now: MORNING })])
-    expect((await getState('rehab')).phase).toBe(2)
+    expect((await getRehabView()).phase).toBe(2)
     await applySuggestion(s, 'phase', { now: MORNING + 10_000 })
-    expect((await getState('rehab')).phase).toBe(2)
+    expect((await getRehabView()).phase).toBe(2)
   })
 
   it('Ignorieren legt den Vorschlag still: keine Änderung, Banner weg, neuer Auslöser meldet sich wieder', async () => {
-    const before = await getState('rehab')
+    const before = await getRehabView()
     const wl = [pain(8, 5)]
     const s = rehabSuggestion(base({ workoutLogs: wl }))
     await applySuggestion(s, 'ignore', { now: MORNING })
-    expect(await getState('rehab')).toEqual(before)
+    expect(await getRehabView()).toEqual(before)
     const check = await loadCheck()
     expect(rehabSuggestion(base({ workoutLogs: wl, check }))).toBeNull()
     const newer = gkLog(9, { id: 2, rehabPain: { value: 6, exerciseId: 'squat', at: at(2026, 12, 9, 20) } })
@@ -112,7 +112,7 @@ describe('C4 Banner: Wirkung erst nach Tipp, genau einmal', () => {
     const s = rehabSuggestion(base({ workoutLogs: [pain(8, 5)] }))
     await applySuggestion(s, 'load', { now: MORNING })
     await clearLoadReduction('deadlift')
-    expect((await getState('rehab')).loadReductions).toEqual({})
+    expect((await getRehabView()).loadReductions).toEqual({})
   })
 })
 
@@ -206,7 +206,7 @@ describe('C4 Verdrahtung', () => {
   })
   it('Summary speichert GK-Schmerz; Phasen-Screen hebt Reduktion auf; Training zeigt sie an', () => {
     expect(src('components/WorkoutSummary.jsx')).toMatch(/log\.rehab && <GkPainCard log=\{log\}/)
-    expect(src('components/RehabPhase.jsx')).toMatch(/onClearReduction=\{run\(id => clearLoadReduction\(id\)\)\}/)
+    expect(src('components/RehabPhase.jsx')).toMatch(/onClearReduction=\{run\(x => clearLoadReduction\(x, id\)\)\}/)
     expect(src('components/ExerciseView.jsx')).toMatch(/exerciseLog\.rehabReducedBy != null/)
   })
 })

@@ -94,6 +94,22 @@ export async function setPain(logId, value) {
   return value
 }
 
+/**
+ * Schmerzwerte je Körperstelle (zwei Therapien, RT-35): `values` = { [groupKey]: 0–10 }, `groups` = [{ key, title, protocols }].
+ * Der Wert gilt für alle Therapien der Körperstelle (`painBy[protocol]`); `painDuring` = höchster Wert (Anzeige, Alt-Code).
+ */
+export async function setPainByPart(logId, groups, values) {
+  const painBy = {}
+  const painByPart = {}
+  for (const g of groups) {
+    const v = values[g.key]
+    if (!(Number.isInteger(v) && v >= 0 && v <= 10)) throw new Error('Schmerzwert muss 0–10 sein')
+    painByPart[g.key] = v
+    for (const p of g.protocols) painBy[p] = v
+  }
+  await db.rehabLogs.update(logId, { painDuring: Math.max(...Object.values(painByPart)), painBy, painByPart })
+}
+
 // ─── Fortsetzungs-Stand ────────────────────────────────────────────────────
 
 export const loadSession = () => getState(SESSION_KEY).then(v => v ?? null)
@@ -131,7 +147,10 @@ export function cardState({ logs, session, today }) {
 export function closeStale(now = Date.now()) {
   return closeStaleSession(now, session =>
     buildRun(restoreSession(session, session.updatedAt ?? now), {
-      date: session.date, phase: session.spec?.rehab?.phase ?? 1, side: session.spec?.rehab?.side ?? 'right',
+      date: session.date, phase: session.spec?.rehab?.phase ?? session.spec?.rehab?.therapies?.[0]?.phase ?? 1,
+      side: session.spec?.rehab?.side ?? session.spec?.rehab?.therapies?.[0]?.side ?? 'right',
+      protocol: session.spec?.rehab?.protocol ?? null,
+      therapies: session.spec?.rehab?.therapies?.map(t => t.protocol) ?? null,
       now: session.updatedAt ?? now,
     }))
 }

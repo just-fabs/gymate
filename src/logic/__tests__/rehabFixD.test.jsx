@@ -108,7 +108,7 @@ describe('C3-M2 eine Reduktion senkt nur', () => {
       }
     }
     expect(bad).toEqual([])
-  })
+  }, 60_000) // RT2-K3: rechnet mehrere Sekunden (Pi unter Last > 5 s Standard)
 })
 
 describe('C3-K1 kein Banner, solange der Plan lädt', () => {

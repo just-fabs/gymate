@@ -5,9 +5,10 @@ import LoadBlockView from './LoadBlockView'
 import { PainView } from './RehabPlayerViews'
 import { WarnSheet } from './RehabSheets'
 import { IconAlert, IconCheck } from './Icons'
-import { getProtocol } from '../logic/rehab'
-import { loadBlockPlan, loadBlockDue, eccentricSuggestion, ECCENTRIC_ID, HOUR_MS } from '../logic/rehabLoad'
+import { getProtocol, readTherapies, activeStates } from '../logic/rehab'
+import { loadBlockPlan, loadBlockDef, loadBlockDue, logsOf, loadWeightSetup, ECCENTRIC_ID, HOUR_MS } from '../logic/rehabLoad'
 import { shortDate, dateTimeLabel } from '../logic/rehabPhaseUi'
+import { bodyNom } from '../logic/rehabTherapyUi'
 import { rehabDay } from '../logic/rehabDay'
 import { saveRun, setPain } from '../logic/rehabStore'
 import {
@@ -24,11 +25,12 @@ function LoadBlockScreen({ rehab, logs, onBack }) {
   const base = useMemo(() => {
     const plan = loadBlockPlan(rehab)
     const due = loadBlockDue(logs, openedAt)
-    const sug = eccentricSuggestion(logs, openedAt, { painLimit: proto?.painLimit ?? 3 })
-    const def = plan.find(p => p.id === ECCENTRIC_ID)
-    return { plan, due, sug: { ...sug, startKg: def?.startKg ?? 5 }, startKg: def?.startKg ?? 5 }
+    // Gewichtsfeld: die Übung mit `weight: true` (Bizepssehne: Exzentrische Curls; Infraspinatus: Seitlage-Außenrotation;
+    // Tennisarm: Exzentrische Handgelenkstreckung). Start und Schritt kommen aus den Daten, der Vorschlag aus ihrer Historie.
+    const w = loadWeightSetup(plan, logs, openedAt, proto?.painLimit ?? 3)
+    return { plan, due, sug: w?.suggestion ?? { suggestedKg: null, lastKg: null, startKg: 5 }, startKg: w?.startKg ?? 5, stepKg: w?.stepKg ?? 1, weightId: w?.id ?? ECCENTRIC_ID }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  const { plan, due, sug, startKg } = base
+  const { plan, due, sug, startKg, stepKg, weightId } = base
 
   const [items, setItems] = useState(() => initItems(plan))
   const [weightKg, setWeightKg] = useState(() => sug.suggestedKg)
@@ -52,8 +54,8 @@ function LoadBlockScreen({ rehab, logs, onBack }) {
   function finish() {
     if (stage !== 'list') return
     const run = buildLoadRun({
-      items, weightKg, date: rehabDay(), phase: rehab.phase ?? 2, side: rehab.side ?? 'right',
-      startedAt: startedAtRef.current, now: Date.now(),
+      items, weightKg, date: rehabDay(), phase: rehab.phase ?? 2, side: rehab.side ?? 'right', protocol: rehab.protocol,
+      startedAt: startedAtRef.current, now: Date.now(), weightIds: [weightId],
     })
     if (!run) return
     runRef.current = run
@@ -86,12 +88,12 @@ function LoadBlockScreen({ rehab, logs, onBack }) {
     return (
       <LoadBlockView
         rehab={rehab} plan={plan} items={items} header={header} early={!due.due} guideId={guideId}
-        weightKg={weightKg} suggestion={sug} startKg={startKg}
+        weightKg={weightKg} suggestion={sug} startKg={startKg} stepKg={stepKg}
         onBack={onBack}
         onGuide={id => setGuideId(g => (g === id ? null : id))}
         onToggle={id => touch(list => toggleItem(list, id))}
         onToggleSet={(id, n) => touch(list => toggleSet(list, id, n))}
-        onStep={dir => { startedAtRef.current ??= Date.now(); setWeightKg(w => stepWeight(w, dir, startKg)) }}
+        onStep={dir => { startedAtRef.current ??= Date.now(); setWeightKg(w => stepWeight(w, dir, startKg, stepKg)) }}
         onAdopt={() => setWeightKg(sug.suggestedKg)}
         onFinish={finish}
       />
@@ -148,7 +150,7 @@ function LoadBlockScreen({ rehab, logs, onBack }) {
           <div className="bg-raised rounded-2xl px-4 py-3">
             <div className="text-sm font-semibold text-white flex items-center gap-2"><IconAlert size={16} /> Gut, dass du es notiert hast.</div>
             <p className="text-[13px] text-muted mt-1 leading-snug">
-              Heute nicht weiter steigern und morgen ruhig angehen. Wenn die Schulter nach dem Training schlechter ist,
+              Heute nicht weiter steigern und morgen ruhig angehen. Wenn {bodyNom(rehab.protocol)} nach dem Training schlechter ist,
               melde das bei der Morgenabfrage. Mehr dazu unter „Warnzeichen kennen“.
             </p>
           </div>
@@ -171,11 +173,13 @@ function LoadBlockScreen({ rehab, logs, onBack }) {
   )
 }
 
-export default function LoadBlock({ onBack }) {
-  const data = useLiveQuery(async () => ({
-    rehab: (await db.appState.get('rehab'))?.value ?? null,
-    logs: await db.rehabLogs.toArray(),
-  }))
+export default function LoadBlock({ onBack, protocol = null }) {
+  const data = useLiveQuery(async () => {
+    const actives = activeStates(await readTherapies())
+    // Zwei Therapien: der Block der angetippten Zeile, sonst der erste mit Belastungsblock
+    const rehab = actives.find(r => r.protocol === protocol) ?? actives.find(r => loadBlockDef(r)) ?? actives[0] ?? null
+    return { rehab, logs: await db.rehabLogs.toArray() }
+  })
   if (!data) return <div className="screen"><div className="screen-content" aria-busy="true" /></div>
   const plan = data.rehab ? loadBlockPlan(data.rehab) : []
   if (!plan.length) {
@@ -187,5 +191,5 @@ export default function LoadBlock({ onBack }) {
       </div></div>
     )
   }
-  return <LoadBlockScreen rehab={data.rehab} logs={data.logs} onBack={onBack} />
+  return <LoadBlockScreen rehab={data.rehab} logs={logsOf(data.logs, data.rehab.protocol)} onBack={onBack} />
 }

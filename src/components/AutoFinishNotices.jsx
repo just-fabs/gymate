@@ -67,13 +67,13 @@ export default function AutoFinishNotices({ activeLog, onResume }) {
           {!confirmDiscard ? (
             <div className="flex gap-2">
               <button
-                className="flex-1 h-10 rounded-full bg-white text-black text-sm font-semibold active:scale-[.98] transition-transform"
+                className="flex-1 h-[44px] rounded-full bg-white text-black text-sm font-semibold active:scale-[.98] transition-transform"
                 onClick={onResume}
               >
                 Fortsetzen
               </button>
               <button
-                className="h-10 px-4 rounded-full text-muted text-sm font-medium active:scale-[.98] transition-transform"
+                className="h-[44px] px-4 rounded-full text-muted text-sm font-medium active:scale-[.98] transition-transform"
                 onClick={() => setConfirmDiscard(true)}
               >
                 Verwerfen
@@ -82,13 +82,13 @@ export default function AutoFinishNotices({ activeLog, onResume }) {
           ) : (
             <div className="flex gap-2">
               <button
-                className="flex-1 h-10 rounded-full bg-raised text-negative text-sm font-semibold active:scale-[.98] transition-transform"
+                className="flex-1 h-[44px] rounded-full bg-raised text-negative text-sm font-semibold active:scale-[.98] transition-transform"
                 onClick={() => db.workoutLogs.delete(activeLog.id)}
               >
                 Endgültig verwerfen
               </button>
               <button
-                className="h-10 px-4 rounded-full text-muted text-sm font-medium active:scale-[.98] transition-transform"
+                className="h-[44px] px-4 rounded-full text-muted text-sm font-medium active:scale-[.98] transition-transform"
                 onClick={() => setConfirmDiscard(false)}
               >
                 Abbrechen
@@ -109,7 +109,7 @@ export default function AutoFinishNotices({ activeLog, onResume }) {
           </div>
           <div className="flex gap-2">
             <button
-              className="h-10 px-4 rounded-full text-negative text-sm font-medium active:scale-[.98] transition-transform"
+              className="h-[44px] px-4 rounded-full text-negative text-sm font-medium active:scale-[.98] transition-transform"
               onClick={() => { if (window.confirm('Einheit endgültig verwerfen?')) discardOtherLog(log.id) }}
             >
               Verwerfen

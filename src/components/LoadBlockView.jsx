@@ -1,6 +1,5 @@
 import React from 'react'
 import { IconCheck, IconChevronLeft } from './Icons'
-import { ECCENTRIC_ID } from '../logic/rehabLoad'
 import { doseLabel, kgLabel, doneCount, openCount, anyDone, weightHint, EARLY_HINT } from '../logic/rehabLoadRun'
 
 const sideWord = side => (side === 'left' ? 'links' : 'rechts')
@@ -21,7 +20,7 @@ export function CheckCircle({ done, label, onClick, children }) {
 }
 
 /** Gewichtsfeld der Exzentrischen Curls: große Zahl (orange = Datum), − / + in 1-kg-Schritten (je 48 px). */
-export function WeightField({ kg, startKg = 5, onStep, suggestion, onAdopt, hint }) {
+export function WeightField({ kg, startKg = 5, stepKg = 1, onStep, suggestion, onAdopt, hint }) {
   const empty = !Number.isFinite(kg)
   const differs = suggestion?.suggestedKg != null && kg !== suggestion.suggestedKg
   return (
@@ -33,9 +32,9 @@ export function WeightField({ kg, startKg = 5, onStep, suggestion, onAdopt, hint
             : <><span className="text-[40px] leading-none font-semibold text-primary num">{String(kg).replace('.', ',')}</span><span className="text-base text-muted">kg</span></>}
         </div>
         <div className="flex gap-2 flex-shrink-0">
-          <button type="button" aria-label="Gewicht 1 kg weniger" onClick={() => onStep(-1)}
+          <button type="button" aria-label={`Gewicht ${kgLabel(stepKg)} weniger`} onClick={() => onStep(-1)}
             className="w-[48px] h-[48px] rounded-full border border-control text-white flex items-center justify-center active:scale-95 transition-transform"><span aria-hidden="true" className="text-2xl leading-none">−</span></button>
-          <button type="button" aria-label="Gewicht 1 kg mehr" onClick={() => onStep(1)}
+          <button type="button" aria-label={`Gewicht ${kgLabel(stepKg)} mehr`} onClick={() => onStep(1)}
             className="w-[48px] h-[48px] rounded-full border border-control text-white flex items-center justify-center active:scale-95 transition-transform"><span aria-hidden="true" className="text-2xl leading-none">+</span></button>
         </div>
       </div>
@@ -76,7 +75,7 @@ function subLine(it, side) {
  */
 export function LoadRow({ it, state, side, guideOpen, onGuide, onToggle, onToggleSet, weight }) {
   const done = state.doneSets >= state.sets
-  const wide = it.id === ECCENTRIC_ID && weight
+  const wide = !!weight
   const open = wide || guideOpen
   return (
     <li className={`px-4 py-2 border-t first:border-t-0 border-rule ${wide ? 'bg-raised' : ''}`} data-testid={`reha-load-item-${it.id}`}>
@@ -110,7 +109,7 @@ export function LoadRow({ it, state, side, guideOpen, onGuide, onToggle, onToggl
  * Screen 14 „Belastungsblock“ (reine Ansicht). Früh geöffnet (vor 48 h): nur der Hinweis oben, kein Dialog.
  */
 export default function LoadBlockView({
-  rehab, plan, items, header, early, guideId, weightKg, suggestion, startKg,
+  rehab, plan, items, header, early, guideId, weightKg, suggestion, startKg, stepKg = 1,
   onBack, onGuide, onToggle, onToggleSet, onStep, onAdopt, onFinish, saving = false,
 }) {
   const done = doneCount(items)
@@ -138,7 +137,7 @@ export default function LoadBlockView({
               key={it.id} it={it} state={stateOf(it.id)} side={side}
               guideOpen={guideId === it.id} onGuide={() => onGuide(it.id)}
               onToggle={() => onToggle(it.id)} onToggleSet={n => onToggleSet(it.id, n)}
-              weight={it.weight ? <WeightField kg={weightKg} startKg={startKg} suggestion={suggestion} onStep={onStep} onAdopt={onAdopt} /> : null}
+              weight={it.weight ? <WeightField kg={weightKg} startKg={startKg} stepKg={stepKg} suggestion={suggestion} onStep={onStep} onAdopt={onAdopt} /> : null}
             />
           ))}
         </ul>

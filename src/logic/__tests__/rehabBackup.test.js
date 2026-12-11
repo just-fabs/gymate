@@ -43,7 +43,9 @@ describe('Backup enthält Reha täglich', () => {
     await applyImport(parseBackup(json))
     expect(await db.rehabLogs.toArray()).toEqual(REHAB_LOGS)
     expect(await state('rehabPrefs')).toEqual(PREFS)
-    expect(await state('rehab')).toEqual({ active: true, phase: 1 })
+    // Der Altstand `rehab` aus dem Backup kommt als Therapie `biceps_lhb` an (Migration), der alte Schlüssel ist weg
+    expect((await state('rehabTherapies')).biceps_lhb).toMatchObject({ active: true, phase: 1, protocol: 'biceps_lhb' })
+    expect(await state('rehab')).toBeUndefined()
     expect(await db.workoutLogs.count()).toBe(1)
     expect(await state('rehabSession')).toBeUndefined()
   })
@@ -98,7 +100,7 @@ describe('Backup enthält Reha täglich', () => {
     await restoreLocalBackup(snap)
     expect(await db.rehabLogs.count()).toBe(0)
     expect(await state('rehabPrefs')).toBeUndefined()
-    expect(await state('rehab')).toBeUndefined()
+    expect(await state('rehabTherapies')).toBeUndefined()
   })
 })
 
@@ -108,6 +110,6 @@ describe('Reset', () => {
     expect(await db.rehabLogs.count()).toBe(0)
     expect(await state('rehabPrefs')).toBeUndefined()
     expect(await state('rehabSession')).toBeUndefined()
-    expect(await state('rehab')).toBeUndefined()
+    expect(await state('rehabTherapies')).toBeUndefined()
   })
 })

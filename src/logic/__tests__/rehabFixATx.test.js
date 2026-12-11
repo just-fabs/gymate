@@ -2,7 +2,7 @@
 import 'fake-indexeddb/auto'
 import { describe, it, expect, beforeEach } from 'vitest'
 import { db, getState } from '../../db/database'
-import { setCriterion, applyLoadReduction, clearLoadReduction, changePhase, setRehabSide } from '../rehab'
+import { setCriterion, applyLoadReduction, clearLoadReduction, changePhase, setRehabSide, getRehabView } from '../rehab'
 import { answerMorning, applySuggestion, undoSuggestion, loadCheck } from '../rehabCheck'
 
 const T = new Date(2026, 11, 9, 8).getTime()
@@ -31,7 +31,7 @@ describe('K6/O1 Schreibpfade rehab/rehabCheck: Transaktion, keine verlorenen Ein
   it('setCriterion ∥ applyLoadReduction: Haken UND Reduktion bleiben', async () => {
     await setup()
     await Promise.all([setCriterion('p2_ecc_curl', true), applyLoadReduction('deadlift', T)])
-    const r = await getState('rehab')
+    const r = await getRehabView()
     expect(r.criteria).toEqual({ p2_ecc_curl: true })
     expect(r.loadReductions.deadlift.factor).toBe(0.9)
   })
@@ -42,7 +42,7 @@ describe('K6/O1 Schreibpfade rehab/rehabCheck: Transaktion, keine verlorenen Ein
       setRehabSide('left'), setCriterion('p2_no_reaction', true),
       applyLoadReduction('deadlift', T), applyLoadReduction('rdl', T),
     ])
-    const r = await getState('rehab')
+    const r = await getRehabView()
     expect(r).toMatchObject({ side: 'left', criteria: { p2_no_reaction: true } })
     expect(Object.keys(r.loadReductions).sort()).toEqual(['deadlift', 'rdl'])
   })
@@ -50,13 +50,13 @@ describe('K6/O1 Schreibpfade rehab/rehabCheck: Transaktion, keine verlorenen Ein
   it('zwei parallele „Last −10 %“ derselben Übung: beide wirken (0,81), keine überschreibt die andere', async () => {
     await setup()
     await Promise.all([applyLoadReduction('deadlift', T), applyLoadReduction('deadlift', T + 1)])
-    expect((await getState('rehab')).loadReductions.deadlift.factor).toBe(0.81)
+    expect((await getRehabView()).loadReductions.deadlift.factor).toBe(0.81)
   })
 
   it('clearLoadReduction ∥ setCriterion: Aufheben und Haken bleiben', async () => {
     await setup(reha({ loadReductions: { deadlift: { factor: 0.9, since: 1 } } }))
     await Promise.all([clearLoadReduction('deadlift'), setCriterion('p2_ecc_curl', true)])
-    const r = await getState('rehab')
+    const r = await getRehabView()
     expect(r.loadReductions).toEqual({})
     expect(r.criteria).toEqual({ p2_ecc_curl: true })
   })
@@ -65,13 +65,13 @@ describe('K6/O1 Schreibpfade rehab/rehabCheck: Transaktion, keine verlorenen Ein
     await setup()
     const res = await Promise.all([applySuggestion(sug(1), 'phase', { now: T }), applySuggestion(sug(1), 'phase', { now: T })])
     expect(res.filter(Boolean)).toHaveLength(1)
-    expect((await getState('rehab')).phase).toBe(1)
+    expect((await getRehabView()).phase).toBe(1)
   })
 
   it('changePhase ∥ applySuggestion(ignore): Phasenwechsel und Eintrag bleiben', async () => {
     await setup()
     await Promise.all([changePhase(1, { now: T }), applySuggestion(sug(1), 'ignore', { now: T })])
-    expect((await getState('rehab')).phase).toBe(1)
+    expect((await getRehabView()).phase).toBe(1)
     expect((await loadCheck()).handled['gk:1:7']).toBeTruthy()
   })
 
@@ -80,7 +80,7 @@ describe('K6/O1 Schreibpfade rehab/rehabCheck: Transaktion, keine verlorenen Ein
     await applySuggestion(sug(1), 'phase', { now: T })
     const res = await Promise.all([undoSuggestion(sug(1), { now: T + 1000 }), undoSuggestion(sug(1), { now: T + 1000 })])
     expect(res.filter(Boolean)).toHaveLength(1)
-    expect((await getState('rehab')).phase).toBe(2)
+    expect((await getRehabView()).phase).toBe(2)
   })
 
   it('Fehler in der Transaktion rollt zurück (Phase 1: „Phase zurück“ wirft, nichts „bearbeitet“)', async () => {

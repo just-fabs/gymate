@@ -3,9 +3,12 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/database'
 import RehabSwitch from './RehabSwitch'
 import { IconCheck, IconChevronRight } from './Icons'
-import { rehabInEffect, setMaintenanceEnabled, MAINTENANCE_KEY } from '../logic/rehab'
-import { loadRow, maintenanceRow, phaseRow } from '../logic/rehabPhaseUi'
-import { buildPlan, durationLabel, optionalChoices, normalizePrefs } from '../logic/rehabBlock'
+import { rehabInEffect, setMaintenanceEnabled, MAINTENANCE_KEY, statesOf, phaseCriteria } from '../logic/rehab'
+import { loadRow, maintenanceRow, phaseRow, dateTimeLabel } from '../logic/rehabPhaseUi'
+import { buildPlan, durationLabel, optionalChoices, normalizePrefs, dailyBlockDef, timesPerDay } from '../logic/rehabBlock'
+import { buildCombinedPlan, lastPainByTherapy, isDailyDue, warmupBlocks } from '../logic/rehabCombine'
+import { loadBlockSchedule, nextLoadBlock } from '../logic/rehabLoad'
+import { therapyPhaseRow, shortOf } from '../logic/rehabTherapyUi'
 import { rehabDay, weekDots, series, showZeroSeries, todayLog } from '../logic/rehabStats'
 import { cardState, savePrefs, SESSION_KEY } from '../logic/rehabStore'
 import { primeAudio } from '../logic/pause'
@@ -83,13 +86,36 @@ export function OptionalChips({ rehab, prefs, today, className = '' }) {
           <button
             key={c.id} type="button" aria-pressed={on} title={c.when}
             onClick={() => savePrefs({ optionalToday: on ? null : { day: today, id: c.id } })}
-            className={`min-h-[36px] px-3 rounded-full text-[13px] font-medium border
+            className={`min-h-[44px] px-3 rounded-full text-[13px] font-medium border
               ${on ? 'bg-white text-black border-white' : 'text-muted border-control'}`}
           >
             {on ? '✓ ' : ''}{c.chip}
           </button>
         )
       })}
+    </div>
+  )
+}
+
+/** „Passt heute nicht in 15 Min · optional dazu“ (UX 08): Chips „+ <Name>“, gewählte hängen am Ende an (RT-33). */
+export function ExtraChips({ combined, prefs, today, className = '' }) {
+  const chosen = prefs.extraToday?.day === today ? (prefs.extraToday.keys ?? []) : []
+  if (!combined.optional.length) return null
+  const toggle = key => savePrefs({ extraToday: { day: today, keys: chosen.includes(key) ? chosen.filter(k => k !== key) : [...chosen, key] } })
+  return (
+    <div className={className} data-testid="reha-extra">
+      <div className="text-xs text-faint mb-1.5">{combined.cut > 0 ? 'Passt heute nicht in 15 Min · optional dazu' : 'Optional dazu'}</div>
+      <div className="flex gap-2 flex-wrap" role="group" aria-label="Optional dazu">
+        {combined.optional.map(o => {
+          const on = chosen.includes(o.key)
+          return (
+            <button key={o.key} type="button" aria-pressed={on} onClick={() => toggle(o.key)}
+              className={`min-h-[44px] px-3 rounded-full text-[13px] font-medium border ${on ? 'bg-white text-black border-white' : 'text-muted border-control'}`}>
+              {on ? '✓ ' : '+ '}{o.name}
+            </button>
+          )
+        })}
+      </div>
     </div>
   )
 }
@@ -111,6 +137,26 @@ export function RehabPhaseRow({ rehab, onNavigate }) {
           <span className={`text-sm num flex-shrink-0 ${row.hot ? 'text-primary font-medium' : 'text-muted'}`}>{row.counter}</span>
         )}
       </CardRow>
+    </div>
+  )
+}
+
+/** Eine Phasen-Zeile je aktiver Therapie unter dem Start-Knopf (RT-20): „Rücken · Phase 2 · Subakut“ / „Kriterien für Phase 3“ / „0 von 1“. */
+export function RehabPhaseRows({ states, onNavigate }) {
+  const list = (states ?? []).filter(Boolean)
+  if (!list.length) return null
+  return (
+    <div className="bg-surface rounded-2xl mt-3 overflow-hidden" data-testid="reha-phase-rows">
+      {list.map(r => {
+        const row = therapyPhaseRow(r, phaseCriteria(r))
+        return (
+          <CardRow key={r.protocol} testid="reha-phase-row" title={row.title} sub={row.sub} onClick={() => onNavigate?.('phase', { protocol: r.protocol })}>
+            {row.counter && (
+              <span className={`text-sm num flex-shrink-0 ${row.hot ? 'text-primary font-medium' : 'text-muted'}`}>{row.counter}</span>
+            )}
+          </CardRow>
+        )
+      })}
     </div>
   )
 }
@@ -158,11 +204,21 @@ export default function RehabTodayCard({ program, rehab, activeLog, ready, onOpe
   const loading = on && data === undefined
   const maintenance = data?.maintenance ?? null
   const erhalt = ready && !on && program === 'gk' && maintenance != null
-  const phase = rehab?.phase ?? 1
+  const actives = useMemo(() => statesOf(rehab).filter(r => r?.active === true), [rehab])
+  const multi = actives.length > 1
 
   const info = useMemo(() => {
     if (!on || !data) return null
-    const plan = buildPlan(rehab, data.prefs, data.prefs.optionalToday?.day === today ? data.prefs.optionalToday.id : null)
+    const now = Date.now()
+    const extraKeys = data.prefs.extraToday?.day === today ? (data.prefs.extraToday.keys ?? []) : []
+    let plan = []
+    let combined = null
+    if (multi) {
+      combined = buildCombinedPlan({ rehab: actives, prefs: data.prefs, pain: lastPainByTherapy(data.logs), logs: data.logs, extraKeys, now })
+      plan = combined.plan
+    } else if (dailyBlockDef(rehab, now) && isDailyDue(rehab, data.logs, now)) {
+      plan = buildPlan(rehab, data.prefs, data.prefs.optionalToday?.day === today ? data.prefs.optionalToday.id : null)
+    }
     const state = cardState({ logs: data.logs, session: data.session, today })
     const log = todayLog(data.logs, today)
     const startDay = rehab.startedAt ? rehabDay(rehab.startedAt) : null
@@ -170,15 +226,32 @@ export default function RehabTodayCard({ program, rehab, activeLog, ready, onOpe
     if (state === 'resume') {
       try { resume = resumeLabel(restoreSession(data.session, Date.now())) } catch { resume = 'Weiter bei Übung 1' }
     }
+    // Belastungsblock: höchstens EINE Zeile, die als Nächstes fällige; zweiter Block ≥ 24 h danach (RT-36)
+    const schedule = loadBlockSchedule(actives, data.logs, now)
+    const { next, after } = nextLoadBlock(schedule)
+    let load = null
+    if (next) {
+      const st = actives.find(r => r.protocol === next.protocol)
+      const base = loadRow(st, data.logs, now)
+      load = {
+        ...base, protocol: next.protocol,
+        state: next.due ? 'due' : 'waiting',
+        dueLabel: next.due ? null : dateTimeLabel(next.dueAt),
+        title: multi || actives.length === 1 && next.protocol !== 'biceps_lhb' ? `Belastungsblock · ${shortOf(next.protocol)}` : 'Belastungsblock',
+        after: after ? `danach ${shortOf(after.protocol)} ab ${dateTimeLabel(after.dueAt ?? now).split(',')[0].split(' ')[0]}` : null,
+      }
+    }
+    const warm = warmupBlocks(actives, data.prefs, now)
     return {
-      plan, state, log, resume,
-      load: loadRow(rehab, data.logs, Date.now()),
-      maint: phase >= 3 ? maintenanceRow(rehab, data.maintenance) : null,
+      plan, combined, state, log, resume, load, warm,
+      maint: actives.some(r => (r.phase ?? 1) >= 3 && r.protocol === 'biceps_lhb') ? maintenanceRow(actives.find(r => r.protocol === 'biceps_lhb'), data.maintenance) : null,
       dots: weekDots(data.logs, today, startDay),
       count: series(data.logs, today),
       showZero: showZeroSeries(data.logs, today),
+      times: timesPerDay(actives, now),
+      painText: log?.painByPart ? Object.values(log.painByPart) : (Number.isFinite(log?.painDuring) ? [log.painDuring] : []),
     }
-  }, [on, data, rehab, today, phase])
+  }, [on, data, rehab, today, actives, multi])
 
   function open(mode) {
     primeAudio() // Nutzergeste: entsperrt den AudioContext für Töne im Player
@@ -189,7 +262,7 @@ export default function RehabTodayCard({ program, rehab, activeLog, ready, onOpe
 
   return (
     <div className="bg-surface rounded-2xl mb-3 overflow-hidden">
-      <RehabSwitch program={program} rehab={rehab} activeLog={activeLog} ready={ready} maintenance={maintenance} embedded />
+      <RehabSwitch program={program} rehab={rehab} activeLog={activeLog} ready={ready} maintenance={maintenance} onNavigate={onNavigate} embedded />
       {on && (
         <div className="border-t border-rule" data-testid="reha-today">
           {loading || !info ? (
@@ -200,7 +273,7 @@ export default function RehabTodayCard({ program, rehab, activeLog, ready, onOpe
             </div>
           ) : (
             <>
-              {phase < 3 && (<>
+              {info.plan.length > 0 ? (<>
               <div className="px-4 py-1 flex items-center gap-3 min-h-[56px]" data-testid="reha-short-row">
                 {info.state === 'done' && (
                   <span className="w-6 h-6 rounded-full bg-primary text-black flex items-center justify-center flex-shrink-0"><IconCheck size={14} strokeWidth={3} /></span>
@@ -211,31 +284,40 @@ export default function RehabTodayCard({ program, rehab, activeLog, ready, onOpe
                   </div>
                   <div className="text-xs text-faint mt-0.5 num">
                     {info.state === 'done' && (
-                      <>{hhmm(info.log.finishedAt)}{Number.isFinite(info.log.painDuring) && <> · Schmerz <span className="text-primary font-medium">{info.log.painDuring}</span> von 10</>}</>
+                      <>{hhmm(info.log.finishedAt)}{info.painText.length > 0 && <> · Schmerz {info.painText.map((v, i) => <React.Fragment key={i}>{i > 0 && ' und '}<span className="text-primary font-medium">{v}</span></React.Fragment>)} von 10</>}{info.times >= 2 && <> · heute {info.times}×</>}</>
                     )}
                     {info.state === 'resume' && info.resume}
                     {info.state === 'partial' && `Heute teilweise · ${info.plan.length} Übungen`}
                     {info.state === 'open' && `${info.plan.length} Übungen · ${durationLabel(info.plan)}`}
+                    {info.state === 'open' && info.combined?.overCap && <span className="block" data-testid="reha-over-cap">Heute länger, Kern vor Zeitlimit</span>}
                   </div>
                 </div>
                 <button type="button" className={secondaryBtn} onClick={() => open(info.state === 'resume' ? 'resume' : 'start')}>
                   {info.state === 'done' ? 'Nochmal' : info.state === 'resume' ? 'Fortsetzen' : 'Starten'}
                 </button>
               </div>
-              {(info.state === 'open' || info.state === 'partial') && (
+              {(info.state === 'open' || info.state === 'partial') && !multi && (
                 <OptionalChips rehab={rehab} prefs={data.prefs} today={today} className="px-4 pb-2" />
               )}
-              {phase < 2 && (
+              {(info.state === 'open' || info.state === 'partial') && multi && info.combined?.optional.length > 0 && (
+                <ExtraChips combined={info.combined} prefs={data.prefs} today={today} className="px-4 pb-2" />
+              )}
+              {actives.every(r => (r.phase ?? 1) < 2) && (
                 <div className="px-4 pb-3 pt-1 flex items-end justify-between gap-3">
                   <WeekDots dots={info.dots} />
                   <SeriesBlock count={info.count} showZero={info.showZero} />
                 </div>
               )}
-              </>)}
+              </>) : (!info.maint && (
+                <div className="px-4 py-2 min-h-[56px] flex flex-col justify-center" data-testid="reha-no-block">
+                  <div className="text-base font-medium text-white leading-tight">Heute kein Kurzblock</div>
+                  <div className="text-xs text-faint mt-0.5">{info.warm.length > 0 ? 'Aufwärmen läuft vor dem Training mit' : 'Heute ist nichts fällig'}</div>
+                </div>
+              ))}
               {info.load && (
                 <CardRow
-                  testid="reha-load-row" title="Belastungsblock" sub={info.load.sub} compact
-                  onClick={() => onNavigate?.('loadblock')}
+                  testid="reha-load-row" title={info.load.title} sub={info.load.after ? `${info.load.sub} · ${info.load.after}` : info.load.sub} compact
+                  onClick={() => onNavigate?.('loadblock', { protocol: info.load.protocol })}
                 >
                   {info.load.state === 'due'
                     ? <span className="text-sm font-semibold text-white flex-shrink-0">jetzt fällig</span>

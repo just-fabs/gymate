@@ -4,7 +4,7 @@ import { isDumbbell, dumbbellTotal, isValidWeight } from './equipment'
 import { daysSince, localDate } from './backup'
 import {
   applyRehabSlots, blockedIds, rehabInEffect, effectiveRule, rehabLogFields, rehabLogMarker,
-  inSlot, isRehabOnly, isTmFrozen,
+  inSlot, isRehabOnly, isTmFrozen, getRehabView, statesOf,
 } from './rehab'
 
 /**
@@ -411,7 +411,7 @@ export async function createActiveLogWithSelections(week, day, selections = {}, 
   if (existing) return existing
 
   const allExercises = await db.exercises.toArray()
-  const rehab = (await getState('rehab')) ?? null
+  const rehab = (await getRehabView()) ?? null
   const slots = getDaySlots(allExercises, day, program, rehab)
 
   const usedIds = new Set()
@@ -545,9 +545,11 @@ export function findDeloadSuggestions(logs, mainExercises, baselines = {}, froze
 }
 
 async function frozenRehabIds() {
-  const rehab = await getState('rehab')
-  // K5: nur wirklich eingefrorene IDs — freigegebene (Phase ≥ 2, Anteil 100 %) werden wieder autoreguliert
-  return rehab?.active === true ? Object.keys(rehab.frozenTMs ?? {}).filter(id => isTmFrozen(rehab, id)) : []
+  const rehab = await getRehabView()
+  // K5: nur wirklich eingefrorene IDs — freigegebene (Phase ≥ 2, Anteil 100 %) werden wieder autoreguliert.
+  // Zwei Therapien: die IDs beider Zustände (isTmFrozen prüft jede einzeln).
+  const ids = new Set(statesOf(rehab).filter(r => r?.active === true).flatMap(r => Object.keys(r.frozenTMs ?? {})))
+  return [...ids].filter(id => isTmFrozen(rehab, id))
 }
 
 async function currentDeloadSuggestions() {

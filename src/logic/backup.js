@@ -1,4 +1,5 @@
 import { db, EXERCISES_SEED } from '../db/database'
+import { upgradeRehabRows } from './rehabState'
 
 /**
  * Backup-Buchhaltung — gehört nie in einen Snapshot (sonst enthält jeder Snapshot
@@ -77,8 +78,9 @@ export async function restoreLocalBackup(data) {
     // bulkPut statt bulkAdd: bestehende Keys (currentWeek, ...) würden sonst einen
     // ConstraintError werfen und die ganze Transaktion still zurückrollen.
     // Reha-Zustand gehört zu den TMs im Snapshot: fehlt er dort, darf kein veralteter bleiben.
-    await db.appState.bulkDelete(['rehab', 'rehabPrefs', 'rehabSession', 'rehabCheck', 'rehabMaintenance', 'maintenanceByLog'])
-    await db.appState.bulkPut(withoutBackupKeys(data.state))
+    await db.appState.bulkDelete(['rehab', 'rehabTherapies', 'rehabPrefs', 'rehabSession', 'rehabCheck', 'rehabMaintenance', 'maintenanceByLog'])
+    // Alt-Snapshots mit dem alten Einzelzustand `rehab` werden in die neue Form gehoben (kein Verlust)
+    await db.appState.bulkPut(upgradeRehabRows(withoutBackupKeys(data.state)))
     await db.exercises.bulkPut(data.exercises)
     await db.workoutLogs.bulkPut(data.logs)
     if (data.rehabLogs?.length) await db.rehabLogs.bulkPut(data.rehabLogs)
@@ -94,7 +96,7 @@ export function parseBackup(data) {
   const exercises = data?.exercises
   const logs = data?.logs
   // Alt-Exporte enthalten noch verschachtelte localBackup-Ketten — nicht zurückschreiben
-  const state = withoutBackupKeys(data?.state ?? [])
+  const state = upgradeRehabRows(withoutBackupKeys(data?.state ?? []))
   const rehabLogs = data?.rehabLogs ?? []
   if (!Array.isArray(exercises) || !Array.isArray(logs) || !Array.isArray(state) || !Array.isArray(rehabLogs)) {
     throw new Error('Ungültiges Backup-Format')
@@ -134,7 +136,7 @@ export async function applyImport({ exercises, logs, state, rehabLogs }) {
     // ConstraintError werfen und die ganze Transaktion zurückrollen.
     await db.exercises.bulkPut(exercises)
     if (logs.length) await db.workoutLogs.bulkPut(logs)
-    if (state.length) await db.appState.bulkPut(state)
+    if (state.length) await db.appState.bulkPut(upgradeRehabRows(state))
     if (rehabLogs?.length) await db.rehabLogs.bulkPut(rehabLogs)
   })
 }
@@ -155,7 +157,7 @@ export async function resetProgress() {
       // Laufende Pausen-Deload-Phase gehört zum Fortschritt — sonst −10 % auf frischen TMs
       'pauseDeload', 'pauseDeloadPromptedFor', 'cardioByLog',
       // Reha-Zustand (inkl. eingefrorener TMs) ist Fortschrittsstand: TMs gehen auf Seed zurück
-      'rehab',
+      'rehab', 'rehabTherapies',
       // Reha täglich: Präferenzen (Haltezeiten, gesehene Anleitungen) und Fortsetzungs-Stand
       'rehabPrefs', 'rehabSession',
       // Inkrement C: Morgenabfrage/Rückstufung und Reha-Erhalt

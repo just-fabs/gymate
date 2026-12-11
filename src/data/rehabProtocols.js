@@ -43,7 +43,12 @@ const RETURN_RULES = {
   dips: { pctOfFrozenTM: 0, minRIR: 2 },
 }
 
+import { lowerBack, neck, infraspinatus, tennisElbow } from './rehabTherapies'
+
+// Reihenfolge = Reihenfolge in der Auswahl (Fabian): Rücken · Nacken · Bizepssehne · Infraspinatus · Tennisarm
 export const REHAB_PROTOCOLS = {
+  lower_back: lowerBack,
+  neck,
   biceps_lhb: {
     label: 'Bizepssehne (lange Sehne)',
     shortLabel: 'Bizepssehne',
@@ -348,7 +353,19 @@ export const REHAB_PROTOCOLS = {
       barbell_rows: 'Barbell Rows',
       bizep_curls: 'SZ-Curls',
     },
+    // Gemeinsame Übungen zweier Therapien (§0.1): nur einmal anzeigen. Schlüssel = Plan-Key der Übung.
+    dedupeKeys: { 'rehab_iso_er_ir.er': 'iso_er', rehab_pendulum: 'pendulum' },
+    // Anzeige/Zustand (wie die neuen Therapien): Körperstelle der Schmerzfrage, Seitenwahl, Phasen
+    bodyPart: 'Schulter',
+    sideMode: 'lr',
+    sideDefault: 'right',
+    maxPhase: 3,
   },
+  infraspinatus,
+  tennis_elbow: tennisElbow,
 }
+
+/** Reihenfolge der fünf Therapien in der Auswahl. */
+export const THERAPY_ORDER = ['lower_back', 'neck', 'biceps_lhb', 'infraspinatus', 'tennis_elbow']
 
 export const DEFAULT_REHAB_PROTOCOL = 'biceps_lhb'

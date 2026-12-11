@@ -4,6 +4,9 @@ import {
   endRehabToMaintenance, disableRehab, maintenanceRecommendedUntil, MAINTENANCE_KEY,
 } from './rehab'
 import { loadBlockDef, loadBlockDue } from './rehabLoad'
+import { maxPhaseOf, canFinishTherapy } from './rehab'
+import { REHAB_PROTOCOLS, DEFAULT_REHAB_PROTOCOL } from '../data/rehabProtocols'
+import { shortOf } from './rehabTherapyUi'
 
 /**
  * Anzeige-Logik für Phasen-Screen (15/16), „Reha beenden“ (E9 (4)) und die Karte „Reha heute“
@@ -62,14 +65,26 @@ export function dmLabel(ymd) {
 }
 
 /** Kopf des Phasen-Screens: Titel, „Seit So 22.11. · Woche 1“. */
+/** Phasenname: Bizepssehne wie bisher (PHASE_INFO), sonst aus den Protokolldaten. */
+export function phaseNameOf(rehab, phase) {
+  const id = rehab?.protocol ?? DEFAULT_REHAB_PROTOCOL
+  return id === DEFAULT_REHAB_PROTOCOL ? (PHASE_INFO[phase]?.name ?? '') : (REHAB_PROTOCOLS[id]?.phaseLabels?.[phase] ?? '')
+}
+
 export function phaseHeader(rehab, now = Date.now()) {
   const phase = rehab?.phase ?? 1
   const since = rehab?.phaseStartedAt ?? rehab?.startedAt
   return {
     phase,
-    title: `Phase ${phase} · ${PHASE_INFO[phase]?.name ?? ''}`,
+    title: `Phase ${phase} · ${phaseNameOf(rehab, phase)}`,
     since: since ? `Seit ${shortDate(since)} · Woche ${rehabWeek(rehab, now)}` : null,
   }
+}
+
+/** Überschrift der Kriterien-Karte: in der letzten Phase gibt es keine nächste („Therapie abschließen, wenn …“, B5). */
+export function criteriaHeading(rehab) {
+  const phase = rehab?.phase ?? 1
+  return phase >= maxPhaseOf(rehab) ? 'Therapie abschließen, wenn …' : `Bereit für Phase ${phase + 1}, wenn …`
 }
 
 /**
@@ -81,7 +96,11 @@ export function phaseActions(rehab) {
   const phase = rehab?.phase ?? 1
   const open = phaseCriteria(rehab).filter(c => !c.checked).length
   const back = phase > 1 ? { to: phase - 1, label: `Zurück zu Phase ${phase - 1}` } : null
-  if (phase >= 3) {
+  if (phase >= maxPhaseOf(rehab)) {
+    if (REHAB_PROTOCOLS[rehab?.protocol]?.phase4Weeks) {
+      // „Zurück ins Training“: Therapie abschließen erst in der letzten Woche mit abgehaktem Kriterium (UX 4.4 Punkt 5)
+      return { forward: { kind: 'end', locked: !canFinishTherapy(rehab), openCount: open, label: 'Therapie abschließen' }, back }
+    }
     return { forward: { kind: 'end', locked: false, openCount: 0, label: 'Reha beenden' }, back }
   }
   const locked = !canAdvancePhase(rehab)
@@ -96,12 +115,12 @@ export function phaseActions(rehab) {
 export function undoToast(rehab, now = Date.now()) {
   const lc = rehab?.lastChange
   if (!lc || !(now - lc.at < UNDO_MS) || now < lc.at) return null
-  return { to: lc.to, text: `Jetzt Phase ${lc.to}`, remainingMs: UNDO_MS - (now - lc.at) }
+  return { to: lc.to, text: rehab.protocol && rehab.protocol !== DEFAULT_REHAB_PROTOCOL ? `${shortOf(rehab.protocol)} jetzt Phase ${lc.to}` : `Jetzt Phase ${lc.to}`, remainingMs: UNDO_MS - (now - lc.at) }
 }
 
 /** Phase wechseln (vor nur mit Haken, zurück immer — Prüfung in changePhase). */
 export const switchPhase = (to, opts) => changePhase(to, opts)
-export const undoSwitch = () => undoPhaseChange()
+export const undoSwitch = (protocol = null) => undoPhaseChange(protocol)
 
 // ─── Reha beenden → Erhalt ───────────────────────────────────────────────────
 
@@ -168,7 +187,7 @@ export function phaseRow(rehab) {
   const list = phaseCriteria(rehab)
   const checked = list.filter(c => c.checked).length
   return {
-    title: `Phase ${phase} · ${PHASE_INFO[phase]?.name ?? ''}`,
+    title: `Phase ${phase} · ${phaseNameOf(rehab, phase)}`,
     sub: PHASE_INFO[phase]?.next ?? '',
     counter: list.length ? `${checked} von ${list.length}` : null,
     hot: checked > 0,

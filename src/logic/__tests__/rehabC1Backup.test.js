@@ -14,6 +14,7 @@ const REHAB = {
   loadReductions: { deadlift: { factor: 0.9, since: 3000 } },
   lastChange: { from: 1, to: 2, at: 2000, prev: { phaseStartedAt: 1000, criteria: { a: true }, loadReductions: {} } },
 }
+const THER = { biceps_lhb: { ...REHAB, activatedAt: 1000 } }
 const CHECK = { answers: { '2026-12-09': { answer: 'worse', at: 5 } }, handled: { 'gk:1:7': { choice: 'load', at: 9 } } }
 const MAINT = { active: true, since: 4000, recommendedUntil: '2027-02-22' }
 const LOAD_LOG = {
@@ -28,7 +29,7 @@ async function seed() {
   await db.workoutLogs.put(GK_LOG)
   await db.rehabLogs.put(LOAD_LOG)
   await db.appState.bulkPut([
-    { key: 'rehab', value: REHAB }, { key: 'rehabCheck', value: CHECK }, { key: 'rehabMaintenance', value: MAINT },
+    { key: 'rehabTherapies', value: THER }, { key: 'rehabCheck', value: CHECK }, { key: 'rehabMaintenance', value: MAINT },
   ])
 }
 beforeEach(seed)
@@ -38,7 +39,7 @@ describe('Inkrement C: Backup, Auto-Snapshot, Import, Reset', () => {
     const json = JSON.parse(JSON.stringify(await collectSnapshot()))
     resetFakeDb(db)
     await applyImport(parseBackup(json))
-    expect(await state('rehab')).toEqual(REHAB)
+    expect(await state('rehabTherapies')).toEqual(THER)
     expect(await state('rehabCheck')).toEqual(CHECK)
     expect(await state('rehabMaintenance')).toEqual(MAINT)
     expect(await db.rehabLogs.toArray()).toEqual([LOAD_LOG])
@@ -48,12 +49,12 @@ describe('Inkrement C: Backup, Auto-Snapshot, Import, Reset', () => {
   it('Auto-Snapshot enthält die neuen Keys; Wiederherstellen bringt sie zurück', async () => {
     await autoBackup()
     const snap = await getLocalBackup()
-    expect(snap.state.map(s => s.key)).toEqual(expect.arrayContaining(['rehab', 'rehabCheck', 'rehabMaintenance']))
-    await db.appState.bulkDelete(['rehab', 'rehabCheck', 'rehabMaintenance'])
+    expect(snap.state.map(s => s.key)).toEqual(expect.arrayContaining(['rehabTherapies', 'rehabCheck', 'rehabMaintenance']))
+    await db.appState.bulkDelete(['rehabTherapies', 'rehabCheck', 'rehabMaintenance'])
     await restoreLocalBackup(snap)
     expect(await state('rehabCheck')).toEqual(CHECK)
     expect(await state('rehabMaintenance')).toEqual(MAINT)
-    expect((await state('rehab')).criteria).toEqual(REHAB.criteria)
+    expect((await state('rehabTherapies')).biceps_lhb.criteria).toEqual(REHAB.criteria)
   })
 
   it('Alt-Backup (Schritt B, ohne neue Felder) bleibt importierbar; keine Reste neuer Zustände', async () => {
@@ -65,7 +66,8 @@ describe('Inkrement C: Backup, Auto-Snapshot, Import, Reset', () => {
     await applyImport(parseBackup(old))
     expect(await state('rehabCheck')).toBeUndefined()
     expect(await state('rehabMaintenance')).toBeUndefined()
-    expect((await state('rehab')).criteria).toBeUndefined()
+    expect((await state('rehabTherapies')).biceps_lhb.criteria).toBeUndefined()
+    expect(await state('rehab')).toBeUndefined()
     expect(await db.rehabLogs.count()).toBe(1)
   })
 
@@ -73,12 +75,12 @@ describe('Inkrement C: Backup, Auto-Snapshot, Import, Reset', () => {
     await restoreLocalBackup({ exercises: [{ id: 'squat', name: 'S' }], logs: [], state: [{ key: 'currentWeek', value: 1 }] })
     expect(await state('rehabCheck')).toBeUndefined()
     expect(await state('rehabMaintenance')).toBeUndefined()
-    expect(await state('rehab')).toBeUndefined()
+    expect(await state('rehabTherapies')).toBeUndefined()
   })
 
   it('Reset „Fortschritt zurücksetzen“ entfernt Check, Erhalt und Reha-Zustand', async () => {
     await resetProgress()
-    for (const k of ['rehab', 'rehabCheck', 'rehabMaintenance']) expect(await state(k), k).toBeUndefined()
+    for (const k of ['rehab', 'rehabTherapies', 'rehabCheck', 'rehabMaintenance']) expect(await state(k), k).toBeUndefined()
     expect(await db.rehabLogs.count()).toBe(0)
   })
 })

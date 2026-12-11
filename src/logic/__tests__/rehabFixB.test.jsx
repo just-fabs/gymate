@@ -25,7 +25,7 @@ describe('B1 Falz: kompakte Zeilen (gemessen: scripts/reha-falz.mjs)', () => {
     expect(card).toMatch(/data-testid="reha-short-row"/)
     expect(card).toMatch(/className="px-4 py-1 flex items-center gap-3 min-h-\[56px\]" data-testid="reha-short-row"/)
     expect(card).toMatch(/compact \? 'py-1 min-h-\[48px\]' : 'py-2 min-h-\[56px\]'/)
-    expect(card).toMatch(/title="Belastungsblock" sub=\{info\.load\.sub\} compact/)
+    expect(card).toMatch(/title=\{info\.load\.title\} sub=\{.*\} compact/)
     expect(card).toMatch(/bg-surface rounded-2xl mb-3 overflow-hidden/)
     expect(src('screens/Dashboard.jsx')).toMatch(/rehabOn \? 'mb-3' : 'mb-5'/)
   })
@@ -111,7 +111,7 @@ describe('ux Soll 3: „Betroffene Seite · rechts ›“', () => {
     expect(html({ sideOpen: true })).toContain('role="group" aria-label="Betroffene Seite"')
   })
   it('Tipp auf die Zeile ruft onToggleSide (Verdrahtung)', () => {
-    expect(src('components/RehabPhase.jsx')).toMatch(/aria-expanded=\{sideOpen\} onClick=\{onToggleSide\} data-testid="reha-side-row"/)
+    expect(src('components/RehabPhase.jsx')).toMatch(/aria-expanded=\{sideOpen\} aria-disabled=\{locked\} onClick=\{\(\) => \{ if \(!locked\) onToggleSide\?\.\(\) \}\} data-testid="reha-side-row"/)
   })
 })
 
@@ -167,7 +167,7 @@ describe('ux Soll 5: Toast mit „Rückgängig“ (Logik: Fix A)', () => {
   })
   it('Verdrahtung: Hook ruft undoSuggestion und gibt canUndo/undo zurück, Dashboard reicht onUndo durch', () => {
     const comp = src('components/RehabCheck.jsx')
-    expect(comp).toMatch(/show\(toastText\(suggestion, choice, info\), hasUndo\(choice\) \? suggestion\.key : null\)/)
+    expect(comp).toMatch(/show\(toastText\(suggestion, choice, info\), hasUndo\(choice\) \? suggestion\.key : null, choice\)/)
     expect(comp).toMatch(/await undoSuggestion\(key\)/)
     expect(comp).toMatch(/canUndo: !!toast\?\.undoKey, undo,/)
     expect(comp).toMatch(/undoKey \? UNDO_TOAST_MS : TOAST_MS/)

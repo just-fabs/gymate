@@ -7,8 +7,7 @@ import {
 } from '../autoregulation'
 import {
   enableRehab, disableRehab, blockedIds, frozenIdsFor, rehabInEffect, rehabLogFields,
-  rehabSwitchState, isTmFrozen,
-} from '../rehab'
+  rehabSwitchState, isTmFrozen, getRehabView } from '../rehab'
 import { REHAB_PROTOCOLS } from '../../data/rehabProtocols'
 import { collectSnapshot, restoreLocalBackup, resetProgress } from '../backup'
 import { resetFakeDb } from './fakeDb'
@@ -380,26 +379,27 @@ describe('Backup / Import / Reset mit rehab', () => {
   it('Snapshot enthält rehab inkl. frozenTMs; Restore stellt ihn wieder her', async () => {
     const state = await enableRehab()
     const snap = await collectSnapshot()
-    const entry = snap.state.find(s => s.key === 'rehab')
-    expect(entry.value).toEqual(state)
+    const entry = snap.state.find(s => s.key === 'rehabTherapies')
+    expect(entry.value).toEqual({ biceps_lhb: state })
+    expect(snap.state.find(s => s.key === 'rehab')).toBeUndefined()
     // JSON-Roundtrip wie bei Export/Import
     const roundtrip = JSON.parse(JSON.stringify(snap))
-    await db.appState.delete('rehab')
+    await db.appState.delete('rehabTherapies')
     await restoreLocalBackup(roundtrip)
-    expect((await db.appState.get('rehab')).value).toEqual(state)
+    expect((await getRehabView())).toEqual(state)
   })
 
   it('Restore eines Snapshots ohne rehab entfernt einen veralteten Reha-Zustand', async () => {
     const snapNoRehab = await collectSnapshot()
     await enableRehab()
     await restoreLocalBackup(snapNoRehab)
-    expect(await db.appState.get('rehab')).toBeUndefined()
+    expect(await db.appState.get('rehabTherapies')).toBeUndefined()
   })
 
   it('Reset löscht den Reha-Zustand', async () => {
     await enableRehab()
     await resetProgress()
-    expect(await db.appState.get('rehab')).toBeUndefined()
+    expect(await db.appState.get('rehabTherapies')).toBeUndefined()
   })
 })
 
@@ -531,13 +531,13 @@ describe('E10 S3/S4/S5', () => {
     await db.exercises.update('bench_press', { trainingMax: 80 }) // z. B. manuelle Änderung
     const second = await enableRehab({ now: 2, side: 'left' })
     expect(second).toEqual(first)
-    expect((await db.appState.get('rehab')).value.frozenTMs.bench_press).toBe(fixture.trainingMax.bench_press)
+    expect((await getRehabView()).frozenTMs.bench_press).toBe(fixture.trainingMax.bench_press)
   })
 
   it('S4: Ausschalten auch bei program ≠ gk möglich, Schalter zeigt „an“ ohne Programm-Sperre', async () => {
     await enableRehab()
     await db.appState.put({ key: 'program', value: 'sbs' })
-    const rehab = (await db.appState.get('rehab')).value
+    const rehab = (await getRehabView())
     expect(rehabSwitchState({ ready: true, program: 'sbs', rehab, hasActiveLog: false })).toEqual({ on: true, lock: null })
     // ohne Reha bleibt das Einschalten außerhalb von gk gesperrt
     expect(rehabSwitchState({ ready: true, program: 'sbs', rehab: null, hasActiveLog: false }).lock).toBe('program')
@@ -570,7 +570,7 @@ describe('E10 S3/S4/S5', () => {
     expect(new Set(afterSecond.map(e => e.id)).size).toBe(afterSecond.length)
     for (const id of NEW_IDS) expect(afterSecond.filter(e => e.id === id), id).toHaveLength(1)
     for (const [id, t] of Object.entries(fixture.trainingMax)) expect(await tm(id), id).toBe(t)
-    expect((await db.appState.get('rehab')).value.frozenTMs).toEqual({ bench_press: 106 })
+    expect((await getRehabView()).frozenTMs).toEqual({ bench_press: 106 })
   })
 })
 
@@ -599,7 +599,7 @@ describe('E10 K6/B2/K1: gewolltes Verhalten festgenagelt', () => {
   it('B2/K7: trizeps_pushdowns bleibt normal progressierend (kein Deckel, nicht eingefroren)', async () => {
     await seedDb()
     await enableRehab()
-    expect(isTmFrozen((await db.appState.get('rehab')).value, 'trizeps_pushdowns')).toBe(false)
+    expect(isTmFrozen((await getRehabView()), 'trizeps_pushdowns')).toBe(false)
     await db.appState.put({ key: 'currentDay', value: 1 })
     const log = await createActiveLogWithSelections(18, 1, {}, 'gk')
     const e = log.exercises.find(x => x.exerciseId === 'trizeps_pushdowns')

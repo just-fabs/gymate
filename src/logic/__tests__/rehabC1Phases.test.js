@@ -6,8 +6,7 @@ import {
   blockedIds, rehabWeek, rehabTotalWeek, rehabRule, isTmFrozen, rehabLogFields, rehabSetupNote, snapshotFrozenTMs,
   phaseCriteria, canAdvancePhase, setCriterion, changePhase, undoPhaseChange, setRehabSide,
   disableRehab, endRehabToMaintenance, setMaintenanceEnabled, maintenanceBlockFor, maintenanceMode,
-  maintenanceRecommendedUntil, pctForWeek,
-} from '../rehab'
+  maintenanceRecommendedUntil, pctForWeek, getRehabView } from '../rehab'
 import { dailyBlockDef, buildPlan } from '../rehabBlock'
 import { REHAB_PROTOCOLS } from '../../data/rehabProtocols'
 import { resetFakeDb } from './fakeDb'
@@ -212,25 +211,25 @@ describe('Phasen-Kriterien und Wechsel (6.2, Spec 15/16)', () => {
   it('Haken sind speicherbar und bleiben beim Neuladen erhalten', async () => {
     const [c1] = phaseCriteria(reha({ phase: 1 }))
     await setCriterion(c1.id, true)
-    const stored = await getState('rehab')
+    const stored = await getRehabView()
     expect(phaseCriteria(stored).find(c => c.id === c1.id).checked).toBe(true)
     await setCriterion(c1.id, false)
-    expect(phaseCriteria(await getState('rehab')).every(c => !c.checked)).toBe(true)
+    expect(phaseCriteria(await getRehabView()).every(c => !c.checked)).toBe(true)
   })
 
   it('Weiter nur mit ALLEN Haken', async () => {
-    const [c1, c2] = phaseCriteria(await getState('rehab'))
+    const [c1, c2] = phaseCriteria(await getRehabView())
     await setCriterion(c1.id, true)
-    expect(canAdvancePhase(await getState('rehab'))).toBe(false)
+    expect(canAdvancePhase(await getRehabView())).toBe(false)
     await expect(changePhase(2)).rejects.toThrow()
-    expect((await getState('rehab')).phase).toBe(1)
+    expect((await getRehabView()).phase).toBe(1)
     await setCriterion(c2.id, true)
-    expect(canAdvancePhase(await getState('rehab'))).toBe(true)
+    expect(canAdvancePhase(await getRehabView())).toBe(true)
     expect((await changePhase(2, { now: 5000 })).phase).toBe(2)
   })
 
   it('Phasenwechsel setzt die Haken zurück und startet den Wochenzähler neu', async () => {
-    for (const c of phaseCriteria(await getState('rehab'))) await setCriterion(c.id, true)
+    for (const c of phaseCriteria(await getRehabView())) await setCriterion(c.id, true)
     const next = await changePhase(2, { now: at(2026, 12, 6) })
     expect(next.criteria).toEqual({})
     expect(phaseCriteria(next).every(c => !c.checked)).toBe(true)
@@ -239,15 +238,15 @@ describe('Phasen-Kriterien und Wechsel (6.2, Spec 15/16)', () => {
   })
 
   it('Zurück geht immer, auch mit offenen Haken; nicht zwei Phasen vor', async () => {
-    for (const c of phaseCriteria(await getState('rehab'))) await setCriterion(c.id, true)
+    for (const c of phaseCriteria(await getRehabView())) await setCriterion(c.id, true)
     await changePhase(2)
     expect((await changePhase(1)).phase).toBe(1)
     await expect(changePhase(3)).rejects.toThrow()
   })
 
   it('Rückgängig stellt Phase, Phasenstart und Haken des letzten Wechsels wieder her', async () => {
-    for (const c of phaseCriteria(await getState('rehab'))) await setCriterion(c.id, true)
-    const before = await getState('rehab')
+    for (const c of phaseCriteria(await getRehabView())) await setCriterion(c.id, true)
+    const before = await getRehabView()
     await changePhase(2, { now: at(2026, 12, 6) })
     const undone = await undoPhaseChange()
     expect(undone.phase).toBe(1)
@@ -260,7 +259,7 @@ describe('Phasen-Kriterien und Wechsel (6.2, Spec 15/16)', () => {
   it('Seite rechts/links änderbar, andere Werte abgelehnt', async () => {
     expect((await setRehabSide('left')).side).toBe('left')
     await expect(setRehabSide('oben')).rejects.toThrow()
-    expect((await getState('rehab')).side).toBe('left')
+    expect((await getRehabView()).side).toBe('left')
   })
 
   it('Phase 3 hat keine Weiter-Stufe', () => {
@@ -307,7 +306,7 @@ describe('Reha-Erhalt (E9 (4), 6.7)', () => {
     await endRehabToMaintenance()
     const off = await setMaintenanceEnabled(false, { now: 77 })
     expect(off).toMatchObject({ active: false, offAt: 77 })
-    expect(maintenanceBlockFor({ program: 'gk', rehab: await getState('rehab'), maintenance: off, day: 1 })).toBeNull()
+    expect(maintenanceBlockFor({ program: 'gk', rehab: await getRehabView(), maintenance: off, day: 1 })).toBeNull()
     expect((await setMaintenanceEnabled(true)).active).toBe(true)
   })
 

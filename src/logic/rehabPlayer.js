@@ -1,3 +1,4 @@
+import { buildCombinedPlan } from './rehabCombine'
 import { buildPlan, coreComplete, totalDoneSets } from './rehabBlock'
 
 /**
@@ -513,10 +514,13 @@ export function resumeLabel(state) {
 // ─── Log und Fortsetzungs-Stand (reine Aufbereitung, I/O in rehabStore.js) ──
 
 /** Feld-Set für `rehabLogs`: komplett (Kern fertig) = 'done', sonst 'partial'. */
-export function buildRun(state, { date, phase = 1, side = 'right', now }) {
+export function buildRun(state, { date, phase = 1, side = 'right', now, protocol = null, therapies = null }) {
   const items = summarize(state)
   return {
     block: 'daily', date, phase, side,
+    ...(protocol ? { protocol } : {}),
+    // zwei Therapien: Liste der Protokoll-IDs (Rhythmus „jeden 2. Tag“, Schmerz je Therapie)
+    ...(therapies ? { therapies } : {}),
     status: coreComplete(items) ? 'done' : 'partial',
     startedAt: state.startedAt,
     finishedAt: state.finishedAt ?? now,
@@ -536,7 +540,7 @@ export function runToSave(state, ctx) {
 }
 
 /** Alles, was zum Neubau des Plans nötig ist (Haltezeiten/Takt wie zuletzt, Intro-Stand wie beim Start). */
-export function planSpecOf(state, rehabSnap, optionalId) {
+export function planSpecOf(state, rehabSnap, optionalId, multi = null) {
   const holdSec = {}
   const seenIntro = {}
   let tempoSec = null
@@ -545,10 +549,20 @@ export function planSpecOf(state, rehabSnap, optionalId) {
     if (e.tempoS !== undefined) tempoSec = e.tempoS
     if (!e.intro) seenIntro[e.key] = true
   }
-  return { rehab: { protocol: rehabSnap?.protocol, phase: rehabSnap?.phase ?? 1, side: rehabSnap?.side ?? 'right', active: true }, optional: optionalId ?? null, prefs: { holdSec, seenIntro, tempoSec } }
+  const prefs = { holdSec, seenIntro, tempoSec }
+  if (rehabSnap?.therapies?.length > 1) {
+    // zwei Therapien: Zustände + Reihenfolge-Eingaben festhalten, damit der Plan nach dem Neustart gleich aufgebaut wird
+    return {
+      rehab: { active: true, protocol: rehabSnap.protocol, therapies: rehabSnap.therapies.map(t => ({ protocol: t.protocol, phase: t.phase ?? 1, side: t.side, active: true, activatedAt: t.activatedAt, phaseStartedAt: t.phaseStartedAt, startedAt: t.startedAt })) },
+      optional: null, prefs, multi: { pain: multi?.pain ?? {}, extraKeys: multi?.extraKeys ?? [] },
+    }
+  }
+  return { rehab: { protocol: rehabSnap?.protocol, phase: rehabSnap?.phase ?? 1, side: rehabSnap?.side ?? 'right', active: true }, optional: optionalId ?? null, prefs }
 }
 
-export const planFromSpec = spec => buildPlan(spec.rehab, spec.prefs, spec.optional)
+export const planFromSpec = spec => spec.rehab?.therapies
+  ? buildCombinedPlan({ rehab: spec.rehab.therapies, prefs: spec.prefs, pain: spec.multi?.pain ?? {}, extraKeys: spec.multi?.extraKeys ?? [] }).plan
+  : buildPlan(spec.rehab, spec.prefs, spec.optional)
 
 /** Datensatz für `rehabSession`. */
 export function sessionRecord(state, { date, spec, now, running = false }) {

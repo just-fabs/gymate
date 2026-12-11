@@ -6,7 +6,7 @@ import PauseTimerCard from '../components/PauseTimerCard'
 import CardioWarmup from '../components/CardioWarmup'
 import MaintenanceBlock from '../components/MaintenanceBlock'
 import WorkoutSummary from '../components/WorkoutSummary'
-import { replaceLabel, maintenanceBlockFor, MAINTENANCE_KEY } from '../logic/rehab'
+import { replaceLabel, maintenanceBlockFor, MAINTENANCE_KEY, getRehabView } from '../logic/rehab'
 import { completeWorkout, skipWorkout, forceCompleteWorkout, findActiveLog, closeTiming } from '../logic/autoregulation'
 import { lastSessionDurationMs } from '../logic/stats'
 import { calcWarmupSets } from '../logic/warmup'
@@ -180,7 +180,7 @@ export default function Workout({ onNavigate }) {
   }
   // Erhaltungsblock (Phase 3 / Reha-Erhalt): vor der ersten Übung von GK A und B, Ausgang je Einheit gemerkt
   const maint = useLiveQuery(async () => ({
-    rehab: (await db.appState.get('rehab'))?.value ?? null,
+    rehab: (await getRehabView()) ?? null,
     state: (await db.appState.get(MAINTENANCE_KEY))?.value ?? null,
     byLog: (await db.appState.get('maintenanceByLog'))?.value ?? {},
     logs: await db.rehabLogs.toArray(),

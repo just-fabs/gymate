@@ -119,7 +119,7 @@ export default function App() {
       <div className="flex items-center justify-center h-full">
         <div className="text-center">
           <div className="text-primary mb-3 animate-bounce flex justify-center"><IconBarbell size={40} /></div>
-          <div className="text-slate-400">Lade SBS Training...</div>
+          <div className="text-slate-400">Lade Gymate...</div>
         </div>
       </div>
     )

@@ -666,7 +666,7 @@ export default function Einstellungen() {
         </div>
 
         <div className="text-center text-faint text-xs py-4">
-          SBS Linear Progression · Version {APP_VERSION.replace(/\.0$/, '')} · Fabian Schmidt · 2026
+          Gymate · Version {APP_VERSION.replace(/\.0$/, '')} · Fabian Schmidt · 2026
         </div>
       </div>
     </div>

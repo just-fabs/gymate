@@ -1,6 +1,6 @@
-# SBS Linear Progression PWA
+# Gymate
 
-Trainings-Tracker basierend auf dem **Stronger By Science (SBS) Linear Progression** Programm.
+Trainings-Tracker (PWA) für das **Stronger By Science (SBS) Linear Progression** Programm sowie PPL und Ganzkörper.
 
 ## Quick Start
 
@@ -20,7 +20,7 @@ npm run build
 ## Projektstruktur
 
 ```
-sbs-pwa/
+gymate/
 ├── public/
 │   ├── manifest.json        ← PWA-Manifest
 │   ├── icon-192.png         ← App-Icon (ersetzen!)

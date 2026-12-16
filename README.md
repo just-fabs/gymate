@@ -1,81 +1,205 @@
 # Gymate
-
-Trainings-Tracker (PWA) für das **Stronger By Science (SBS) Linear Progression** Programm sowie PPL und Ganzkörper.
-
-## Quick Start
-
+ 
+Gymate ist ein Trainings-Tracker fürs Krafttraining, gebaut als Web-App (PWA) fürs Handy. Er plant jede Einheit, rechnet Arbeitsgewichte und Hantelscheiben aus und passt die Trainingsmaxima nach jedem Training automatisch an.
+ 
+Alle Daten bleiben auf dem Gerät (IndexedDB im Browser). Es gibt kein Backend und kein Konto. Nach dem ersten Laden funktioniert die App auch offline.
+ 
+## Inhalt
+ 
+- [Funktionen](#funktionen)
+- [Screenshots](#screenshots)
+- [Voraussetzungen](#voraussetzungen)
+- [Schnellstart](#schnellstart)
+- [Auf dem Handy installieren](#auf-dem-handy-installieren)
+- [Autoregulation](#autoregulation)
+- [Reha-Modus](#reha-modus)
+- [Projektstruktur](#projektstruktur)
+- [Entwicklung](#entwicklung)
+ 
+## Funktionen
+ 
+**Programme**
+ 
+- **SBS Linear Progression** (Stronger By Science), 3 bis 6 Tage pro Woche
+- **Push / Pull / Legs**
+- **Ganzkörper** mit zwei Tagen (A/B)
+ 
+Alle drei teilen sich die Übungen. Trainingsmaxima, Rekorde und Verlauf gelten deshalb programmübergreifend.
+ 
+**Im Training**
+ 
+- Arbeitsgewicht aus Trainingsmaximum × Intensität, auf die nutzbare Gewichtsstufe gerundet
+- Hantelscheibenrechner mit Grafik der Stange, passend zu den eigenen Scheiben
+- Aufwärmsätze (leere Stange, 50 %, 80 %, 90 %, 110 % des Arbeitsgewichts) mit Scheibenbelegung
+- Satz- und RIR-Erfassung, Pausentimer mit Vibration, Cardio-Aufwärmtimer
+- Übungen vor dem Start tauschen, innerhalb derselben Muskelgruppe oder Übungsfamilie. Die Auswahl merkt sich die App pro Tag.
+- Anleitung zu jeder Übung: Zielmuskeln auf einer Körpergrafik, animierte Bewegung, Ausführung, Tipps und ein YouTube-Video, das erst auf Tippen lädt
+- Einheit pausieren, überspringen oder vorzeitig abschließen
+- Einheiten nachträglich eintragen, wenn das Handy im Gym nicht dabei war
+ 
+**Nach dem Training**
+ 
+- Zusammenfassung mit neuen Trainingsmaxima, Rekorden (geschätztes 1RM), Kalorienschätzung und Fortschritt zu eigenen Zielen
+- Deload-Vorschlag, wenn ein Hauptlift dreimal in Folge zurückgestuft wurde
+- Verlauf als Kalender oder Liste, Diagramme pro Übung
+ 
+**Daten**
+ 
+- Backup als JSON-Datei exportieren und wieder einspielen
+- Hinweis, wenn das letzte Backup älter als 7 Tage ist; auf Wunsch automatisches Backup nach jeder Einheit
+ 
+## Screenshots
+ 
+### Trainingscockpit
+ 
+<img width="528" height="1202" alt="Trainingscockpit" src="https://github.com/user-attachments/assets/96842977-6ecd-43f4-b614-fa8e0b02dfa2" />
+ 
+### Einstellungen für Hantelscheibenrechner und Ersatzübungen
+ 
+<img width="587" height="1279" alt="Einstellungen" src="https://github.com/user-attachments/assets/dc60208e-6840-4140-8ed7-bf1ee22f593c" />
+ 
+### Fortschrittstracker
+ 
+<img width="606" height="1280" alt="Fortschritt" src="https://github.com/user-attachments/assets/6beebca4-aa6e-4ca6-9a1a-e98594f583bc" />
+ 
+## Voraussetzungen
+ 
+- Node.js 20.19 oder neuer bzw. 22.12 oder neuer (Vorgabe von Vite)
+- npm
+ 
+## Schnellstart
+ 
 ```bash
 # 1. Abhängigkeiten installieren
 npm install
-
+ 
 # 2. Dev-Server starten
 npm run dev
 # → http://localhost:5173
-
-# 3. Produktions-Build
+ 
+# 3. Tests ausführen
+npm test
+ 
+# 4. Produktions-Build
 npm run build
-# → dist/ Ordner → In Chrome öffnen → "Zum Startbildschirm" hinzufügen
+# → Ergebnis im Ordner dist/
 ```
-
+ 
+`npm run preview` zeigt den fertigen Build lokal an.
+ 
+## Auf dem Handy installieren
+ 
+Die App läuft als PWA. Ein Service Worker hält sie offline verfügbar.
+ 
+1. `npm run build` ausführen.
+2. Den Ordner `dist/` auf einem Webserver bereitstellen, z. B. per Netlify (Konfiguration liegt in `netlify.toml`) oder lokal mit `npx serve dist`.
+3. Die Adresse in Chrome auf dem Android-Handy öffnen.
+4. Menü (drei Punkte oben rechts) → **Zum Startbildschirm hinzufügen**.
+ 
+Nach der Installation gibt es per langem Druck auf das App-Symbol den Kurzbefehl **Reha heute**, sofern der Reha-Modus aktiv ist.
+ 
+## Autoregulation
+ 
+Nach jeder Einheit passt Gymate das Trainingsmaximum (TM) jeder Übung an, gemessen am Satzziel und am RIR (Wiederholungen in Reserve) im letzten Satz.
+ 
+**Haupt- und Variationsübungen:**
+ 
+| Situation | TM-Anpassung |
+|---|---|
+| 2 oder mehr Sätze unter Ziel | −5 % |
+| 1 Satz unter Ziel oder RIR unter Ziel | −2 % |
+| Satzziel erreicht, RIR genau auf Ziel | ±0 % |
+| RIR 1 über Ziel | +1 % |
+| RIR 2 über Ziel | +2 % |
+| RIR 3 oder mehr über Ziel | +3 % |
+ 
+**Zusatzübungen:** +2,5 kg bei RIR 2 oder mehr über Ziel, +1,25 kg bei RIR 1 über Ziel. Sie werden nie zurückgestuft.
+ 
+## Reha-Modus
+ 
+Für das Training mit Beschwerden lässt sich ein Reha-Modus zuschalten. Er läuft im Ganzkörper-Programm. Hinterlegt sind Protokolle für:
+ 
+- Unterer Rücken
+- Nackenversteifung
+- Bizepssehne (lange Sehne)
+- Infraspinatus
+- Ellenbogen (Tennisarm)
+ 
+Jedes Protokoll hat 3 bis 4 Phasen. Pro Phase legt es fest:
+ 
+- welche Übungen gesperrt oder ersetzt sind
+- mit welcher Last und welchem RIR die übrigen laufen
+- welche Kriterien für den Wechsel in die nächste Phase gelten
+ 
+Dazu kommen ein täglicher Kurzblock mit geführtem Player, Belastungs- und Erhaltungsblöcke sowie eine Schmerzabfrage (0–10). Steigt der Schmerz, schlägt die App vor, eine Stufe zurückzugehen. Ohne Bestätigung ändert sich nichts.
+ 
+Während der Reha bleiben die Trainingsmaxima eingefroren. Beim Wiedereinstieg steigt die Last schrittweise von einem Prozentsatz des eingefrorenen Werts zurück auf 100 %.
+ 
+Die Protokolle sind reine Daten in `src/data/rehabProtocols.js` und `src/data/rehabTherapies.js`. Weichen Ärztin, Arzt oder Physiotherapie davon ab, werden die Werte dort geändert. Einen Editor in der App gibt es nicht.
+ 
+> Gymate ersetzt keine ärztliche oder physiotherapeutische Behandlung. Die Protokolle sollten mit der behandelnden Fachperson abgestimmt sein.
+ 
 ## Projektstruktur
-
+ 
 ```
 gymate/
 ├── public/
-│   ├── manifest.json        ← PWA-Manifest
-│   ├── icon-192.png         ← App-Icon (ersetzen!)
-│   └── icon-512.png         ← App-Icon (ersetzen!)
+│   ├── manifest.json       ← PWA-Manifest inkl. Kurzbefehl „Reha heute“
+│   ├── sw.js               ← Service Worker (Offline-Cache)
+│   └── icon-*.png          ← App-Symbole
+├── scripts/
+│   ├── sync-sw-version.mjs ← koppelt den Cache-Namen im Service Worker an die Version
+│   └── reha-*.mjs          ← Screenshots und Layout-Messungen der Reha-Oberflächen
 ├── src/
-│   ├── components/
-│   │   ├── BottomNav.jsx    ← Navigation unten
-│   │   └── WorkoutCard.jsx  ← Übungskarte mit Stepper
-│   ├── db/
-│   │   └── database.js      ← Dexie.js Schema + Seed-Daten (Woche 6)
-│   ├── logic/
-│   │   └── autoregulation.js ← SBS Algorithmus (TM-Anpassung)
-│   ├── screens/
-│   │   ├── Dashboard.jsx    ← Home + heutige Einheit
-│   │   ├── Workout.jsx      ← Aktives Training
-│   │   ├── Verlauf.jsx      ← Trainingshistorie
-│   │   ├── Fortschritt.jsx  ← Charts + TM-Verlauf
-│   │   └── Einstellungen.jsx ← TMs, Frequenz, Backup
+│   ├── screens/            ← Start, Training, Fortschritt, Einstellungen
+│   ├── components/         ← UI-Bausteine (Stange, Pausentimer, Übungsanleitung, Reha-Ansichten …)
+│   ├── logic/              ← Fachlogik ohne UI (Autoregulation, Aufwärmen, Scheiben, 1RM, Backup, Reha)
+│   │   └── __tests__/      ← Tests (Vitest)
+│   ├── data/               ← Übungsanleitungen und Reha-Protokolle
+│   ├── db/database.js      ← Datenbankschema (Dexie.js), Startdaten und Migrationen
 │   ├── App.jsx
 │   ├── main.jsx
 │   └── index.css
-├── index.html
-├── vite.config.js
-├── tailwind.config.js
+├── netlify.toml            ← Build und Sicherheits-Header für Netlify
+├── CLAUDE.md               ← ausführliche Architekturnotizen
 └── package.json
 ```
-
-## Als PWA auf Android installieren
-
-1. `npm run build` ausführen
-2. `dist/` Ordner auf einem Webserver hosten (z.B. mit `npx serve dist`)
-3. In Chrome auf Android öffnen
-4. Menü → "Zum Startbildschirm hinzufügen"
-
-## Autoregulations-Logik
-
-| Situation | TM-Anpassung |
-|-----------|-------------|
-| 2+ Sätze unter Ziel | −5% |
-| 1 Satz unter Ziel ODER RIR unter Ziel | −2% |
-| Satzziel + RIR genau auf Ziel | ±0% |
-| RIR 1 über Ziel | +1% |
-| RIR 2 über Ziel | +2% |
-| RIR 3+ über Ziel | +3% |
-
-## Screenshots
-
-### Trainingscockpit
-
-<img width="528" height="1202" alt="image" src="https://github.com/user-attachments/assets/96842977-6ecd-43f4-b614-fa8e0b02dfa2" />
-
-### Einstellungen für Hantelscheibenrechner und Ersatzübungen
-<img width="587" height="1279" alt="image" src="https://github.com/user-attachments/assets/dc60208e-6840-4140-8ed7-bf1ee22f593c" />
-
-### Fortschrittstracker
-<img width="606" height="1280" alt="image" src="https://github.com/user-attachments/assets/6beebca4-aa6e-4ca6-9a1a-e98594f583bc" />
-
-
+ 
+Technik: React 18, Vite, Dexie.js (IndexedDB), Tailwind CSS, Chart.js, Vitest.
+ 
+## Entwicklung
+ 
+### Tests
+ 
+```bash
+npm test
+```
+ 
+Die Tests laufen mit Vitest und einer simulierten IndexedDB (`fake-indexeddb`), ohne Browser.
+ 
+### Release
+ 
+```bash
+npm run release
+```
+ 
+Das Skript:
+ 
+1. führt die Tests aus,
+2. erhöht die Minor-Version in `package.json` und legt einen Git-Commit mit Tag an,
+3. baut die App.
+ 
+Der Cache-Name im Service Worker folgt automatisch der Version. Installierte Apps laden so nach einem Deploy die neue Fassung.
+ 
+### Reha-Oberflächen prüfen
+ 
+Die Skripte in `scripts/reha-*.mjs` erzeugen Screenshots der Reha-Ansichten und prüfen, ob „Training starten“ ohne Scrollen sichtbar bleibt. Sie brauchen Node.js 22 oder neuer, einen laufenden Dev-Server und einen headless Chrome:
+ 
+```bash
+npx vite --port 4174 --strictPort
+# in einem zweiten Terminal:
+CHROME=/pfad/zu/chrome node scripts/reha-falz.mjs
+```
+ 
+Ohne `CHROME` nutzen die Skripte einen fest eingetragenen Pfad aus der eigenen Entwicklungsumgebung.
+ 

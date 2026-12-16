@@ -51,16 +51,20 @@ Alle drei teilen sich die Übungen. Trainingsmaxima, Rekorde und Verlauf gelten 
 ## Screenshots
  
 ### Trainingscockpit
- 
-<img width="528" height="1202" alt="Trainingscockpit" src="https://github.com/user-attachments/assets/96842977-6ecd-43f4-b614-fa8e0b02dfa2" />
+
+<img width="365" height="815" alt="image" src="https://github.com/user-attachments/assets/e3368978-e313-4b70-9da0-b4242449d8df" />
+
  
 ### Einstellungen für Hantelscheibenrechner und Ersatzübungen
  
-<img width="587" height="1279" alt="Einstellungen" src="https://github.com/user-attachments/assets/dc60208e-6840-4140-8ed7-bf1ee22f593c" />
+<img width="358" height="814" alt="image" src="https://github.com/user-attachments/assets/3050825a-b0fb-4d08-b155-bbbf9973bff1" />
+
+<img width="358" height="814" alt="image" src="https://github.com/user-attachments/assets/4a2433f6-1da4-4de2-b6a9-81033b1a2334" />
  
 ### Fortschrittstracker
  
-<img width="606" height="1280" alt="Fortschritt" src="https://github.com/user-attachments/assets/6beebca4-aa6e-4ca6-9a1a-e98594f583bc" />
+<img width="365" height="815" alt="image" src="https://github.com/user-attachments/assets/ebc6e1a6-fd8d-415c-ac96-bb45ef6b6ff0" />
+
  
 ## Voraussetzungen
  

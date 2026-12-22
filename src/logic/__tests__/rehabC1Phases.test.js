@@ -91,7 +91,7 @@ describe('Prozent-Rückkehr: frozenTM × pct × Intensität, +5 % je Woche ab Ph
     const e = { ...withTMs().find(x => x.id === 'incline_db_press') }
     const frozen = FROZEN.incline_db_press
     const drifted = { ...e, trainingMax: frozen * 2 } // aktueller TM weicht ab → darf nicht zählen
-    const plan = planExerciseLogs([drifted], 'gk', [], 1, r)[0] // Woche 1
+    const plan = planExerciseLogs([drifted], 'gk', [], 1, r, start)[0] // Woche 1 — festes Datum, sonst steigt der Wert mit dem Kalender
     const ref = planExerciseLogs([{ ...e, trainingMax: frozen * 0.7 }], 'gk', [], 1, null)[0]
     expect(plan.weight).toBe(ref.weight)
     expect(plan.rehabFactor).toBe(0.7)
@@ -152,11 +152,11 @@ describe('Eingefrorene TMs ändern sich nachweislich nicht (6.7)', () => {
   })
 
   it('isTmFrozen: Phase 2 bench gesperrt-frei? nein (70 %), face_pulls freigegeben, db_ohp (ersetzt) bleibt frozen', () => {
-    const r = reha()
-    expect(isTmFrozen(r, 'bench_press')).toBe(true)
-    expect(isTmFrozen(r, 'db_ohp')).toBe(true)
-    expect(isTmFrozen(r, 'face_pulls')).toBe(false)
-    expect(isTmFrozen(reha({ phase: 1 }), 'face_pulls')).toBe(true) // Phase 1 unverändert
+    const r = reha(), now = r.phaseStartedAt // Woche 1 — ab 100 % wäre bench freigegeben
+    expect(isTmFrozen(r, 'bench_press', now)).toBe(true)
+    expect(isTmFrozen(r, 'db_ohp', now)).toBe(true)
+    expect(isTmFrozen(r, 'face_pulls', now)).toBe(false)
+    expect(isTmFrozen(reha({ phase: 1 }), 'face_pulls', now)).toBe(true) // Phase 1 unverändert
   })
 })
 

@@ -11,7 +11,7 @@ import {
 /** Marke je Zustand — nie nur Farbe: Haken / Strich / leerer Ring (RT-5). */
 function Mark({ kind, locked }) {
   if (kind === 'active') {
-    return <span aria-hidden="true" className="w-6 h-6 rounded-full bg-white text-black flex items-center justify-center flex-shrink-0"><IconCheck size={14} strokeWidth={3} /></span>
+    return <span aria-hidden="true" className="w-6 h-6 rounded-full sel flex items-center justify-center flex-shrink-0"><IconCheck size={14} strokeWidth={3} /></span>
   }
   if (kind === 'paused' && !locked) {
     return <span aria-hidden="true" className="w-6 h-6 rounded-full border-2 border-muted flex items-center justify-center flex-shrink-0"><span className="w-2.5 h-0.5 bg-muted rounded" /></span>
@@ -28,12 +28,12 @@ export function TherapyList({ map, hasOpenSession, onPick, onOpenPhase, onClose 
       <h2 className="text-xl font-semibold text-white">Therapie</h2>
       <p className="text-sm text-muted mt-1 mb-4">{listLead(map)}</p>
       {hasOpenSession && (
-        <div className="flex gap-3 items-start bg-surface rounded-2xl px-4 py-3 mb-3" data-testid="reha-open-note">
+        <div className="flex gap-3 items-start bg-surface rounded-2xl px-4 py-3 mb-3 border border-edge" data-testid="reha-open-note">
           <span className="text-muted mt-0.5"><IconLock size={16} /></span>
           <p className="text-[13px] text-muted leading-snug">{OPEN_SESSION_LINE}</p>
         </div>
       )}
-      <ul role="list" className="bg-surface rounded-2xl overflow-hidden">
+      <ul role="list" className="bg-surface rounded-2xl overflow-hidden border border-edge">
         {rows.map((r, i) => {
           const blocked = r.locked != null
           return (

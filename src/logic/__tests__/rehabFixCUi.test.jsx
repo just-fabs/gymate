@@ -12,12 +12,12 @@ const at = (y, m, d, h = 10) => new Date(y, m - 1, d, h).getTime()
 const rehab = { active: true, protocol: 'biceps_lhb', phase: 2, side: 'right', startedAt: at(2026, 11, 22), phaseStartedAt: at(2026, 12, 1), frozenTMs: {} }
 
 describe('Fix C ux Runde 2', () => {
-  it('R2-1: „Aufheben“ ist eine 48-px-Pille mit Rahmen, kein Textlink', () => {
+  it('R2-1: „Aufheben“ ist eine 48-px-Knopf mit Rahmen, kein Textlink', () => {
     const html = renderToStaticMarkup(<PhaseView rehab={rehab} reductions={[{ id: 'squat', name: 'Squat', pct: 10, since: 1 }]} />)
     const btn = html.match(/<button[^>]*data-testid="reha-reduction-clear"[^>]*>Aufheben<\/button>/)?.[0]
     expect(btn).toBeTruthy()
     expect(btn).toContain('min-h-[48px]')
-    expect(btn).toContain('rounded-full')
+    expect(btn).toContain('rounded-ctl')
     expect(btn).toContain('border-control')
     expect(btn).not.toContain('underline')
   })

@@ -2,8 +2,8 @@ import React from 'react'
 
 const BASE   = { fill: '#334155', stroke: '#1E293B' }
 const SOFT   = { fill: '#3B4A63', stroke: '#1E293B' }
-const RED    = { fill: '#F87171', stroke: '#7F1D1D' }
-const AMBER  = { fill: '#FBBF24', stroke: '#92400E' }
+const PRIMARY   = { fill: '#34d399', stroke: '#064e3b' }
+const SECONDARY = { fill: '#1c7f78', stroke: '#064e3b' }
 
 /**
  * Stilisierte Anatomiefigur (Vorder- + Rückansicht).
@@ -12,8 +12,8 @@ const AMBER  = { fill: '#FBBF24', stroke: '#92400E' }
  */
 export default function AnatomyFigure({ primary = [], secondary = [] }) {
   function tone(...regions) {
-    if (regions.some(r => primary.includes(r))) return RED
-    if (regions.some(r => secondary.includes(r))) return AMBER
+    if (regions.some(r => primary.includes(r))) return PRIMARY
+    if (regions.some(r => secondary.includes(r))) return SECONDARY
     return null
   }
   const c = (soft, ...regions) => tone(...regions) ?? (soft ? SOFT : BASE)

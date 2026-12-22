@@ -23,7 +23,7 @@ function MenuItem({ icon, label, danger, onClick }) {
   return (
     <button
       onClick={onClick}
-      className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 text-sm text-left transition-colors
+      className={`w-full flex items-center gap-2.5 px-3.5 min-h-[44px] text-sm text-left transition-colors
         ${danger ? 'text-negative hover:bg-raised' : 'text-muted hover:bg-raised'}`}
     >
       {icon}{label}
@@ -588,7 +588,7 @@ export default function Workout({ onNavigate }) {
         <div className="relative">
           <button
             onClick={() => setShowMenu(m => !m)}
-            className="w-11 h-11 -mr-2 flex items-center justify-center rounded-full text-muted active:scale-95 transition-all"
+            className="w-11 h-11 -mr-2 flex items-center justify-center rounded-full text-muted transition-colors"
             title="Menü" aria-label="Mehr Optionen"
           >
             <IconDots size={18} />
@@ -596,7 +596,7 @@ export default function Workout({ onNavigate }) {
           {showMenu && (
             <>
               <div className="fixed inset-0 z-40" onClick={() => setShowMenu(false)} />
-              <div className="absolute right-0 top-11 z-50 w-56 bg-surface-2 border border-rule rounded-xl overflow-hidden">
+              <div className="absolute right-0 top-11 z-50 w-56 bg-sheet border border-control rounded-xl overflow-hidden">
                 <MenuItem
                   icon={isWorkoutPaused ? <IconPlay size={14} /> : <IconPause size={14} />}
                   label={isWorkoutPaused ? 'Fortsetzen' : 'Pausieren'}
@@ -633,16 +633,16 @@ export default function Workout({ onNavigate }) {
 
       {/* Fortschrittsleiste — jedes Segment springt zu seiner Übung */}
       {log && (
-        <div className="px-4 flex gap-1" role="tablist" aria-label="Übungen">
+        <div className="px-4 -mt-2 -mb-3 flex gap-1" role="tablist" aria-label="Übungen">
           {exList.map((e, i) => (
             <button
               key={e.exerciseId}
               onClick={() => goTo(i)}
               role="tab" aria-selected={i === curIdx}
               aria-label={`Übung ${i + 1}: ${exercises?.[e.exerciseId]?.name ?? ''}`}
-              className="flex-1 h-6 flex items-center"
+              className="flex-1 h-11 flex items-center"
             >
-              <i className={`block w-full h-1 rounded-sm ${i === curIdx || isDoneLog(e) ? 'bg-white' : 'bg-raised'}`} />
+              <i className={`block w-full h-1 rounded-sm ${i === curIdx ? 'bg-white' : isDoneLog(e) ? 'bg-primary' : 'bg-control'}`} />
             </button>
           ))}
         </div>
@@ -654,7 +654,7 @@ export default function Workout({ onNavigate }) {
           <button
             onClick={handleResumeWorkout}
             disabled={completing}
-            className="flex items-center gap-1.5 px-3 h-9 rounded-full bg-white text-black text-xs font-semibold active:scale-95 transition-all"
+            className="flex items-center gap-1.5 px-3 h-11 rounded-ctl btn-fill text-xs font-semibold transition-colors"
           >
             <IconPlay size={11} /> Fortsetzen
           </button>
@@ -663,13 +663,13 @@ export default function Workout({ onNavigate }) {
 
       {showForceConfirm && (
         <div className="mx-4 mt-2 card">
-          <p className="text-sm text-amber-300 mb-3">
+          <p className="text-sm text-warning mb-3">
             Einheit als erledigt markieren? Nicht ausgefüllte Übungen werden für die Autoregulation übersprungen.
           </p>
           <div className="flex gap-2">
-            <button className="flex-1 h-11 rounded-full border border-control text-white text-sm font-medium"
+            <button className="flex-1 h-11 rounded-ctl border border-control text-white text-sm font-medium"
               onClick={() => setShowForceConfirm(false)}>Abbrechen</button>
-            <button className="flex-1 h-11 rounded-full bg-white text-black text-sm font-semibold"
+            <button className="flex-1 h-11 rounded-ctl btn-fill text-sm font-semibold"
               onClick={handleForceComplete} disabled={completing}>
               {completing ? '...' : 'Abhaken'}
             </button>
@@ -683,9 +683,9 @@ export default function Workout({ onNavigate }) {
             Tag überspringen? Woche/Tag rückt vor – ohne TM-Anpassung.
           </p>
           <div className="flex gap-2">
-            <button className="flex-1 h-11 rounded-full border border-control text-white text-sm font-medium"
+            <button className="flex-1 h-11 rounded-ctl border border-control text-white text-sm font-medium"
               onClick={() => setShowSkipConfirm(false)}>Abbrechen</button>
-            <button className="flex-1 h-11 rounded-full bg-negative text-black text-sm font-semibold"
+            <button className="flex-1 h-11 rounded-ctl btn-danger text-sm font-semibold"
               onClick={handleSkip}>Überspringen</button>
           </div>
         </div>
@@ -697,9 +697,9 @@ export default function Workout({ onNavigate }) {
             Training endgültig verwerfen? Alle Eingaben dieser Einheit gehen verloren.
           </p>
           <div className="flex gap-2">
-            <button className="flex-1 h-11 rounded-full border border-control text-white text-sm font-medium"
+            <button className="flex-1 h-11 rounded-ctl border border-control text-white text-sm font-medium"
               onClick={() => setShowAbortConfirm(false)}>Abbrechen</button>
-            <button className="flex-1 h-11 rounded-full bg-negative text-black text-sm font-semibold"
+            <button className="flex-1 h-11 rounded-ctl btn-danger text-sm font-semibold"
               onClick={handleAbortWorkout} disabled={completing}>
               {completing ? '...' : 'Verwerfen'}
             </button>

@@ -2,26 +2,37 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --ground: #0e0d0c; --surface: #181716; --raised: #252321; --active: #2c2a28;
-  --rule: #1f1d1c; --control: #4a4744;
-  --text: #ffffff; --muted: #b4b4b4; --faint: #949494;
-  --accent: #f97316; --positive: #3fc07a; --negative: #e5566f; --grid: #2b2b2b;
-}
-
 @layer base {
-  html, body, #root {
-    height: 100%;
-    background-color: #0e0d0c;
-    color: #ffffff;
+  html, body, #root { height: 100%; }
+  html { font-size: 16px; color-scheme: dark; background-color: #05070f; }
+  body {
+    color: #f1f5f9;
     font-family: 'Inter', system-ui, sans-serif;
-    font-size: 14px;
+    font-size: 15px;
+    line-height: 1.45;
     -webkit-font-smoothing: antialiased;
     -webkit-tap-highlight-color: transparent;
   }
+  /* Hintergrund mit grünem Schimmer: eigene, feste Ebene, damit er beim Scrollen ruhig bleibt */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(620px 420px at 0% 0%, rgba(16,185,129,.17), transparent 70%),
+      radial-gradient(620px 420px at 100% 0%, rgba(20,184,166,.10), transparent 70%),
+      linear-gradient(#07121b, #05070f 640px);
+  }
   * { box-sizing: border-box; }
-  h1 { font-size: 24px; line-height: 30px; font-weight: 600; letter-spacing: -0.01em; }
+  h1 { font-size: 24px; line-height: 30px; font-weight: 600; }
   input, button, select, textarea { font-family: inherit; }
+  option { background-color: #0a111d; color: #f1f5f9; }
+  ::placeholder { color: #8b98ab; }
+  input[type='checkbox'], input[type='range'] { accent-color: #34d399; }
+  button:not(:disabled):active { filter: brightness(1.25); }
+  :focus-visible { outline: 2px solid #6ee7b7; outline-offset: 2px; }
 }
 
 @layer components {
@@ -29,39 +40,86 @@
     @apply flex flex-col h-full overflow-hidden;
   }
   .screen-content {
-    @apply flex-1 overflow-y-auto pb-20 px-4 pt-4;
+    @apply flex-1 overflow-y-auto overflow-x-hidden pb-28 px-4 pt-4 wide:pb-10 wide:px-6 wide:pt-6;
   }
   .card {
-    @apply bg-surface rounded-2xl p-4 mb-3;
+    @apply bg-surface border border-edge rounded-2xl p-4 mb-5 wide:p-5;
   }
+  .card-title {
+    @apply flex items-center gap-2 text-lg font-semibold text-white;
+  }
+  .card-title > svg { @apply text-primary; }
+
+  /* Der eine wichtigste Knopf je Ansicht: Verlauf und Leuchten */
   .btn-primary {
-    @apply bg-white text-black font-semibold text-base min-h-[48px] px-6 rounded-full
-           transition-transform active:scale-[.98] w-full text-center flex items-center justify-center gap-2;
+    @apply text-base font-semibold min-h-[48px] px-6 rounded-ctl w-full text-center
+           flex items-center justify-center gap-2;
+    color: #fff;
+    background: linear-gradient(135deg, #047857, #0f766e);
+    box-shadow: 0 0 24px rgba(16,185,129,.35);
+  }
+  .btn-primary:disabled { opacity: .55; box-shadow: none; }
+  /* Bestätigen in Sheets und Karten: grün getönt, ohne Leuchten */
+  .btn-fill {
+    color: #6ee7b7;
+    background-color: rgba(16,185,129,.14);
+    box-shadow: inset 0 0 0 1px rgba(52,211,153,.55);
   }
   .btn-secondary {
-    @apply border border-control bg-transparent text-white font-medium text-sm py-2 px-4 rounded-full
-           transition-transform active:scale-[.98];
+    @apply border border-control bg-transparent text-white font-medium text-sm min-h-[44px] py-2 px-4 rounded-ctl;
+  }
+  .btn-danger {
+    color: #fda4af;
+    background-color: rgba(251,113,133,.12);
+    box-shadow: inset 0 0 0 1px rgba(251,113,133,.5);
+  }
+  /* Gewählter Eintrag in Auswahlen */
+  .sel {
+    color: #6ee7b7;
+    background-color: rgba(16,185,129,.14);
+    box-shadow: inset 0 0 0 1px #34d399;
+  }
+  .tab-active {
+    @apply border-primary text-primary-light;
+    background-color: rgba(16,185,129,.12);
+    box-shadow: 0 0 20px rgba(16,185,129,.25);
   }
   .stepper-btn {
-    @apply w-10 h-10 rounded-full bg-raised text-xl font-medium flex items-center
-           justify-center active:scale-90 transition-transform select-none cursor-pointer;
+    @apply w-11 h-11 rounded-ctl border border-control bg-raised text-xl font-medium flex items-center
+           justify-center select-none cursor-pointer;
+  }
+  .field {
+    @apply bg-surface text-white border border-control rounded-ctl min-h-[44px] px-3 text-sm outline-none
+           focus:border-primary;
   }
   .label-sm {
     @apply text-xs text-faint mb-1;
   }
   .value-lg {
-    @apply text-2xl font-semibold text-white tabular-nums;
+    @apply text-[28px] leading-8 font-bold text-white tabular-nums;
   }
   .num { font-variant-numeric: tabular-nums; }
-  .badge-main, .badge-variation, .badge-accessory {
-    @apply bg-raised text-muted text-xs px-2 py-0.5 rounded-full font-medium;
+  .bar-track { @apply h-2 bg-raised rounded-full overflow-hidden; }
+  .bar-fill { @apply h-full rounded-full bg-primary; transition: width .4s; }
+
+  /* Etikett: Pille mit Punkt, Rahmen und zarter Tönung in Statusfarbe */
+  .pill {
+    @apply inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-0.5 rounded-full border whitespace-nowrap;
   }
+  .pill::before { content: ''; @apply w-1.5 h-1.5 rounded-full bg-current; }
+  .pill-ok   { color: #6ee7b7; border-color: rgba(52,211,153,.4);  background-color: rgba(52,211,153,.10); }
+  .pill-warn { color: #fcd34d; border-color: rgba(251,191,36,.4);  background-color: rgba(251,191,36,.10); }
+  .pill-bad  { color: #fda4af; border-color: rgba(251,113,133,.4); background-color: rgba(251,113,133,.10); }
 }
 
 /* Custom scrollbar */
-::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar { width: 4px; height: 4px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #4a4744; border-radius: 4px; }
+::-webkit-scrollbar-thumb { background: rgba(148,163,184,.35); border-radius: 4px; }
 
 /* Safe area for modern phones */
 .safe-bottom { padding-bottom: env(safe-area-inset-bottom, 0px); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}

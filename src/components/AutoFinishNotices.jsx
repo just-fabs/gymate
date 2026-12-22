@@ -49,7 +49,7 @@ export default function AutoFinishNotices({ activeLog, onResume }) {
             wurde nach {AUTO_FINISH_MINUTES} min automatisch beendet.
           </div>
           <button
-            className="h-8 px-3 -my-1 flex-shrink-0 rounded-full text-muted text-sm font-medium active:scale-[.98] transition-transform"
+            className="h-11 px-3 -my-2.5 flex-shrink-0 rounded-ctl text-muted text-sm font-medium transition-colors"
             onClick={() => db.appState.delete('autoFinishNotice')}
             aria-label="Hinweis schließen"
           >
@@ -67,13 +67,13 @@ export default function AutoFinishNotices({ activeLog, onResume }) {
           {!confirmDiscard ? (
             <div className="flex gap-2">
               <button
-                className="flex-1 h-[44px] rounded-full bg-white text-black text-sm font-semibold active:scale-[.98] transition-transform"
+                className="flex-1 h-[44px] rounded-ctl btn-fill text-sm font-semibold transition-colors"
                 onClick={onResume}
               >
                 Fortsetzen
               </button>
               <button
-                className="h-[44px] px-4 rounded-full text-muted text-sm font-medium active:scale-[.98] transition-transform"
+                className="h-[44px] px-4 rounded-ctl text-muted text-sm font-medium transition-colors"
                 onClick={() => setConfirmDiscard(true)}
               >
                 Verwerfen
@@ -82,13 +82,13 @@ export default function AutoFinishNotices({ activeLog, onResume }) {
           ) : (
             <div className="flex gap-2">
               <button
-                className="flex-1 h-[44px] rounded-full bg-raised text-negative text-sm font-semibold active:scale-[.98] transition-transform"
+                className="flex-1 h-[44px] rounded-ctl bg-raised text-negative text-sm font-semibold transition-colors"
                 onClick={() => db.workoutLogs.delete(activeLog.id)}
               >
                 Endgültig verwerfen
               </button>
               <button
-                className="h-[44px] px-4 rounded-full text-muted text-sm font-medium active:scale-[.98] transition-transform"
+                className="h-[44px] px-4 rounded-ctl text-muted text-sm font-medium transition-colors"
                 onClick={() => setConfirmDiscard(false)}
               >
                 Abbrechen
@@ -109,7 +109,7 @@ export default function AutoFinishNotices({ activeLog, onResume }) {
           </div>
           <div className="flex gap-2">
             <button
-              className="h-[44px] px-4 rounded-full text-negative text-sm font-medium active:scale-[.98] transition-transform"
+              className="h-[44px] px-4 rounded-ctl text-negative text-sm font-medium transition-colors"
               onClick={() => { if (window.confirm('Einheit endgültig verwerfen?')) discardOtherLog(log.id) }}
             >
               Verwerfen

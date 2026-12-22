@@ -66,8 +66,8 @@ export default function RehabSwitch({ program, rehab, activeLog, ready, maintena
     setSheet(solo && solo.protocol === 'biceps_lhb' && (solo.phase ?? 1) >= 3 ? 'endmaint' : 'off')
   }
 
-  const rowCls = `w-full min-h-[56px] px-4 py-1 flex items-center justify-between gap-3 ${embedded ? '' : 'mb-4 bg-surface rounded-2xl'}`
-  const switchCls = `flex-shrink-0 w-12 h-7 rounded-full p-0.5 transition-colors motion-reduce:transition-none ${on ? 'bg-white' : lock ? 'bg-active' : 'bg-control'}`
+  const rowCls = `w-full min-h-[56px] px-4 py-1 flex items-center justify-between gap-3 ${embedded ? '' : 'mb-4 bg-surface rounded-2xl border border-edge'}`
+  const switchCls = `flex-shrink-0 w-12 h-7 rounded-full p-0.5 transition-colors motion-reduce:transition-none ${on ? 'bg-positive' : lock ? 'bg-active' : 'bg-control'}`
 
   async function onStart({ id, side, phase, replace }) {
     setError(null)
@@ -125,7 +125,7 @@ export default function RehabSwitch({ program, rehab, activeLog, ready, maintena
           className={`min-w-[48px] min-h-[48px] flex items-center justify-center ${lock && lock !== 'session' ? 'cursor-not-allowed' : ''} ${hasOpenSession && on ? 'opacity-40' : ''}`}
         >
           <span aria-hidden="true" className={switchCls}>
-            <span className={`block w-6 h-6 rounded-full transition-transform motion-reduce:transition-none ${on ? 'translate-x-5 bg-black' : 'translate-x-0 bg-[#b4b4b4]'}`} />
+            <span className={`block w-6 h-6 rounded-full transition-colors motion-reduce:transition-none ${on ? 'translate-x-5 bg-ground' : 'translate-x-0 bg-muted'}`} />
           </span>
         </button>
       </div>
@@ -183,7 +183,7 @@ export function EndRehabSheet({ rehab, onClose, onConfirm, title = 'Reha beenden
       <p className="text-sm text-muted mt-1 mb-4">Dein normaler Ganzkörperplan kommt zurück. Der Phasenstand bleibt gespeichert.</p>
       <button
         type="button" role="switch" aria-checked={keep} onClick={() => setKeep(k => !k)}
-        className="w-full min-h-[64px] px-4 py-2 flex items-center justify-between gap-3 text-left bg-surface rounded-2xl"
+        className="w-full min-h-[64px] px-4 py-2 flex items-center justify-between gap-3 text-left bg-surface rounded-2xl border border-edge"
       >
         <span className="min-w-0">
           <span className="block text-base font-medium text-white leading-tight">Erhaltungsblock weiter vor dem Training</span>
@@ -191,8 +191,8 @@ export function EndRehabSheet({ rehab, onClose, onConfirm, title = 'Reha beenden
             {keep ? `Reha-Erhalt${info.untilLabel ? ` · empfohlen bis ${info.untilLabel}` : ''}` : 'Aus · kein Erhaltungsblock mehr'}
           </span>
         </span>
-        <span aria-hidden="true" className={`flex-shrink-0 w-12 h-7 rounded-full p-0.5 ${keep ? 'bg-white' : 'bg-control'}`}>
-          <span className={`block w-6 h-6 rounded-full ${keep ? 'translate-x-5 bg-black' : 'translate-x-0 bg-[#b4b4b4]'}`} />
+        <span aria-hidden="true" className={`flex-shrink-0 w-12 h-7 rounded-full p-0.5 ${keep ? 'bg-positive' : 'bg-control'}`}>
+          <span className={`block w-6 h-6 rounded-full ${keep ? 'translate-x-5 bg-ground' : 'translate-x-0 bg-muted'}`} />
         </span>
       </button>
       <button ref={safeRef} className="btn-primary mt-5" onClick={confirm} disabled={busy}>Reha beenden</button>

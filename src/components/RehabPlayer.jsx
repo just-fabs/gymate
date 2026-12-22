@@ -334,7 +334,7 @@ export default function RehabPlayer({ mode, onExit }) {
   // ─── Rendern ─────────────────────────────────────────────────────────────
   const shell = children => (
     <div className="fixed inset-0 z-[70] bg-ground text-white">
-      <div className="h-full max-w-lg mx-auto">{children}</div>
+      <div className="h-full max-w-lg mx-auto pb-3">{children}</div>
     </div>
   )
 

@@ -28,7 +28,7 @@ const TWO = [{ protocol: 'lower_back', phase: 2 }, { protocol: 'infraspinatus', 
 const ONE = [{ protocol: 'lower_back', phase: 2 }]
 const falz = async (b, key) => {
   measure[key] = await b.eval(`(() => {
-    const btn = [...document.querySelectorAll('button')].find(e => /Training (starten|fortsetzen)/.test(e.innerText))
+    const btn = [...document.querySelectorAll('button')].find(e => e.offsetParent && /Training (starten|fortsetzen)/.test(e.innerText))
     const r = btn.getBoundingClientRect()
     const row = document.querySelector('[data-testid=reha-switch-row]').getBoundingClientRect()
     return { startBottom: +r.bottom.toFixed(1), startTop: +r.top.toFixed(1), switchRowH: +row.height.toFixed(1), vh: innerHeight, scrollW: document.documentElement.scrollWidth }

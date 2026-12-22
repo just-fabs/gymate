@@ -51,7 +51,7 @@ export function WeekDots({ dots }) {
             {d.state === 'future' && <span className="w-5 h-5 rounded-full border-2 border-control" />}
             {d.state === 'missed' && <span className="w-1.5 h-1.5 rounded-full bg-control" />}
           </span>
-          <span className={`text-[11px] leading-none ${d.isToday ? 'text-white font-semibold' : 'text-faint'}`}>{d.letter}</span>
+          <span className={`text-[12px] leading-none ${d.isToday ? 'text-white font-semibold' : 'text-faint'}`}>{d.letter}</span>
         </div>
       ))}
     </div>
@@ -86,8 +86,8 @@ export function OptionalChips({ rehab, prefs, today, className = '' }) {
           <button
             key={c.id} type="button" aria-pressed={on} title={c.when}
             onClick={() => savePrefs({ optionalToday: on ? null : { day: today, id: c.id } })}
-            className={`min-h-[44px] px-3 rounded-full text-[13px] font-medium border
-              ${on ? 'bg-white text-black border-white' : 'text-muted border-control'}`}
+            className={`min-h-[44px] px-3 rounded-ctl text-[13px] font-medium border
+              ${on ? 'sel border-transparent' : 'text-muted border-control'}`}
           >
             {on ? '✓ ' : ''}{c.chip}
           </button>
@@ -110,7 +110,7 @@ export function ExtraChips({ combined, prefs, today, className = '' }) {
           const on = chosen.includes(o.key)
           return (
             <button key={o.key} type="button" aria-pressed={on} onClick={() => toggle(o.key)}
-              className={`min-h-[44px] px-3 rounded-full text-[13px] font-medium border ${on ? 'bg-white text-black border-white' : 'text-muted border-control'}`}>
+              className={`min-h-[44px] px-3 rounded-ctl text-[13px] font-medium border ${on ? 'sel border-transparent' : 'text-muted border-control'}`}>
               {on ? '✓ ' : '+ '}{o.name}
             </button>
           )
@@ -131,7 +131,7 @@ export function ExtraChips({ combined, prefs, today, className = '' }) {
 export function RehabPhaseRow({ rehab, onNavigate }) {
   const row = phaseRow(rehab)
   return (
-    <div className="bg-surface rounded-2xl mt-3 overflow-hidden">
+    <div className="bg-surface rounded-2xl mt-3 overflow-hidden border border-edge">
       <CardRow testid="reha-phase-row" title={row.title} sub={row.sub} onClick={() => onNavigate?.('phase')}>
         {row.counter && (
           <span className={`text-sm num flex-shrink-0 ${row.hot ? 'text-primary font-medium' : 'text-muted'}`}>{row.counter}</span>
@@ -146,7 +146,7 @@ export function RehabPhaseRows({ states, onNavigate }) {
   const list = (states ?? []).filter(Boolean)
   if (!list.length) return null
   return (
-    <div className="bg-surface rounded-2xl mt-3 overflow-hidden" data-testid="reha-phase-rows">
+    <div className="bg-surface rounded-2xl mt-3 overflow-hidden border border-edge" data-testid="reha-phase-rows">
       {list.map(r => {
         const row = therapyPhaseRow(r, phaseCriteria(r))
         return (
@@ -258,10 +258,10 @@ export default function RehabTodayCard({ program, rehab, activeLog, ready, onOpe
     onOpen(mode)
   }
 
-  const secondaryBtn = 'min-h-[48px] px-5 rounded-full bg-raised text-white text-sm font-semibold flex-shrink-0 active:scale-[.98] transition-transform'
+  const secondaryBtn = 'min-h-[48px] px-5 rounded-ctl bg-raised text-white text-sm font-semibold flex-shrink-0 transition-colors'
 
   return (
-    <div className="bg-surface rounded-2xl mb-3 overflow-hidden">
+    <div className="bg-surface rounded-2xl mb-5 overflow-hidden border border-edge">
       <RehabSwitch program={program} rehab={rehab} activeLog={activeLog} ready={ready} maintenance={maintenance} onNavigate={onNavigate} embedded />
       {on && (
         <div className="border-t border-rule" data-testid="reha-today">

@@ -10,18 +10,23 @@ import { Line, Bar } from 'react-chartjs-2'
 import HistoryView from '../components/HistoryView'
 import ExerciseHistory from '../components/ExerciseHistory'
 import { calcE1RM, sessionE1RM, countPRs, latestE1RM } from '../logic/e1rm'
-import { IconStar } from '../components/Icons'
+import PageHeader from '../components/PageHeader'
+import { StatGrid, StatTile } from '../components/StatTile'
+import { chartOptions, lineStyle, LINE, BAR } from '../components/chartTheme'
+import { IconBarbell, IconChart, IconFlame, IconList, IconTrendUp, IconTrophy } from '../components/Icons'
 import { dayName } from '../logic/program'
 import { weeklyTonnage, setsByMuscleGroup } from '../logic/stats'
 
 ChartJS.register(LineElement, PointElement, LinearScale, BarElement, CategoryScale, Tooltip, Legend, Filler)
 
 const MAIN_LIFTS = [
-  { id: 'squat',       label: 'Squat',       color: '#f97316' },
-  { id: 'bench_press', label: 'Bench Press', color: '#f97316' },
-  { id: 'deadlift',    label: 'Deadlift',    color: '#f97316' },
-  { id: 'push_press',  label: 'Push Press',  color: '#f97316' },
+  { id: 'squat',       label: 'Squat' },
+  { id: 'bench_press', label: 'Bench Press' },
+  { id: 'deadlift',    label: 'Deadlift' },
+  { id: 'push_press',  label: 'Push Press' },
 ]
+
+const KG_OPTIONS = chartOptions('kg')
 
 const CHART_MODES = [
   { key: 'weight', label: 'Gewicht' },
@@ -29,7 +34,7 @@ const CHART_MODES = [
   { key: 'e1rm',   label: 'Est. 1RM' },
 ]
 
-export default function Fortschritt() {
+export default function Fortschritt({ onNavigate }) {
   const [selectedLift, setSelectedLift] = useState('squat')
   const [chartMode, setChartMode]       = useState('weight')
   const [historyFor, setHistoryFor]     = useState(null)
@@ -91,47 +96,10 @@ export default function Fortschritt() {
         datasets: [{
           label: `${lift.label} — ${modeLabel}`,
           data: liftLogs.map(l => l.value),
-          borderColor: lift.color,
-          borderWidth: 2,
-          fill: false,
-          tension: 0.25,
-          pointBackgroundColor: lift.color,
-          pointRadius: ctx => ctx.dataIndex === liftLogs.length - 1 ? 4 : 0,
-          pointHoverRadius: 5,
+          ...lineStyle,
         }]
       }
     }, [logs, exercises, selectedLift, chartMode])
-
-  const chartOptions = {
-    responsive: true,
-    maintainAspectRatio: false,
-    plugins: {
-      legend: { display: false },
-      tooltip: {
-        backgroundColor: '#252321',
-        titleColor: '#ffffff',
-        bodyColor: '#b4b4b4',
-        titleFont: { family: 'Inter', size: 12, weight: 500 },
-        bodyFont: { family: 'Inter', size: 12 },
-      }
-    },
-    scales: {
-      x: {
-        grid: { display: false },
-        border: { display: false },
-        ticks: { color: '#949494', font: { family: 'Inter', size: 12 } }
-      },
-      y: {
-        grid: { color: '#2b2b2b' },
-        border: { display: false },
-        ticks: {
-          color: '#949494',
-          font: { family: 'Inter', size: 12 },
-          callback: v => `${v} kg`
-        }
-      }
-    }
-  }
 
   const currentWeights = MAIN_LIFTS.map(lift => {
     const ex = exercises?.[lift.id]
@@ -159,12 +127,7 @@ export default function Fortschritt() {
     datasets: [{
       label: 'Körpergewicht (kg)',
       data: weightLog.map(e => e.weightKg),
-      borderColor: '#b4b4b4',
-      borderWidth: 2,
-      fill: false,
-      tension: 0.25,
-      pointBackgroundColor: '#b4b4b4',
-      pointRadius: ctx => ctx.dataIndex === weightLog.length - 1 ? 4 : 0,
+      ...lineStyle,
     }]
   } : null
 
@@ -178,13 +141,14 @@ export default function Fortschritt() {
     () => (currentWeek != null ? setsByMuscleGroup(logs ?? [], exercises ?? {}, currentWeek) : []),
     [logs, exercises, currentWeek]
   )
+  const lastTonnage = tonnage[tonnage.length - 1]
   const maxSets = weekSets[0]?.sets ?? 0
   const tonnageData = tonnage.length > 0 ? {
     labels: tonnage.map(t => `W${t.week}`),
     datasets: [{
       label: 'Volumen (kg)',
       data: tonnage.map(t => t.tonnage),
-      backgroundColor: tonnage.map((_, i) => i === tonnage.length - 1 ? '#f97316' : '#8a8784'),
+      backgroundColor: tonnage.map((_, i) => i === tonnage.length - 1 ? LINE : BAR),
       borderWidth: 0,
       borderRadius: 4,
     }]
@@ -199,47 +163,45 @@ export default function Fortschritt() {
   return (
     <div className="screen">
       <div className="screen-content">
-        <h1 className="text-white mb-4">Fortschritt</h1>
+        <PageHeader
+          active="fortschritt" onNavigate={onNavigate} title="Fortschritt"
+          summary={!logs ? 'Daten werden geladen…' : totalSessions === 0
+            ? 'Noch keine abgeschlossene Einheit.'
+            : `${totalSessions} ${totalSessions === 1 ? 'Einheit' : 'Einheiten'} abgeschlossen, ${totalPRs} ${totalPRs === 1 ? 'Rekord' : 'Rekorde'} erreicht.`}
+        />
 
-        {/* Kennzahlen */}
-        <div className="grid grid-cols-2 gap-3 mb-3">
-          <div className="card text-center mb-0">
-            <div className="label-sm">Einheiten gesamt</div>
-            <div className="value-lg">{totalSessions}</div>
-          </div>
-          <div className="card text-center mb-0">
-            <div className="label-sm">Rekorde</div>
-            <div className="value-lg flex items-center justify-center gap-1.5">
-              <IconStar size={18} /> {totalPRs}
-            </div>
-          </div>
-        </div>
+        <StatGrid>
+          <StatTile Icon={IconBarbell} value={totalSessions} label="Einheiten gesamt" />
+          <StatTile Icon={IconTrophy} value={totalPRs} label="Rekorde" />
+          <StatTile Icon={IconChart} value={lastTonnage ? (lastTonnage.tonnage / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 }) : '–'}
+            unit={lastTonnage ? 't' : null} label={lastTonnage ? `Volumen Woche ${lastTonnage.week}` : 'Volumen'} />
+          <StatTile Icon={IconFlame} value={lastWeight ? lastWeight.toLocaleString('de-DE') : '–'} unit={lastWeight ? 'kg' : null} label="Körpergewicht" />
+        </StatGrid>
 
-        {/* Historie: Kalender / Liste */}
-        <HistoryView />
-
+        {/* Ab 897 px zwei Spalten; darunter eine, mit der Historie zuerst */}
+        <div className="flex flex-col wide:grid wide:grid-cols-2 wide:gap-5 wide:items-start">
+        <div className="contents wide:block wide:min-w-0">
         {/* Aktuelle TMs */}
-        <div className="grid grid-cols-2 gap-2 mb-4">
+        <div className="grid grid-cols-2 gap-3 mb-5">
           {currentWeights.map(lift => (
             <div
               key={lift.id}
-              className={`card cursor-pointer transition-all border-2 mb-0
-                ${selectedLift === lift.id
-                  ? 'border-white'
-                  : 'border-transparent'}`}
+              role="button" tabIndex={0} aria-pressed={selectedLift === lift.id}
+              className={`card cursor-pointer transition-colors !mb-0 ${selectedLift === lift.id ? '!border-primary !bg-primary/10' : ''}`}
+              onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedLift(lift.id) } }}
               onClick={() => setSelectedLift(lift.id)}
             >
               <div className="label-sm">{lift.label}</div>
-              <div className="text-xl font-semibold text-primary num">
+              <div className="text-xl font-bold text-white num">
                 {lift.weight ?? '–'} kg
               </div>
               <div className="text-xs text-faint">TM: {lift.tm ?? '–'} kg</div>
               <div className="text-xs text-faint">1RM~ {lift.e1rm ?? '–'} kg</div>
               {lift.goalPct !== null && (
                 <div className="mt-2">
-                  <div className="h-1.5 bg-raised rounded-full overflow-hidden">
+                  <div className="bar-track">
                     <div
-                      className={`h-full rounded-full ${lift.goalPct >= 100 ? 'bg-positive' : 'bg-[#8a8784]'}`}
+                      className="bar-fill"
                       style={{ width: `${lift.goalPct}%` }}
                     />
                   </div>
@@ -254,7 +216,7 @@ export default function Fortschritt() {
 
         {/* Chart */}
         <div className="card">
-          <h2 className="font-medium text-base text-white mb-3">{chartTitle}</h2>
+          <h2 className="card-title mb-3"><IconTrendUp size={18} /> {chartTitle}</h2>
 
           {/* Modus-Toggle */}
           <div className="flex gap-5 border-b border-rule mb-3" role="tablist">
@@ -264,8 +226,8 @@ export default function Fortschritt() {
                 role="tab"
                 aria-selected={chartMode === key}
                 onClick={() => setChartMode(key)}
-                className={`py-2.5 -mb-px text-sm font-medium border-b-2 transition-colors
-                  ${chartMode === key ? 'text-white border-white' : 'text-[#bbbbbb] border-transparent'}`}
+                className={`min-h-[44px] -mb-px text-sm font-medium border-b-2 transition-colors
+                  ${chartMode === key ? 'text-primary-light border-primary' : 'text-faint border-transparent'}`}
               >
                 {label}
               </button>
@@ -274,7 +236,7 @@ export default function Fortschritt() {
 
           <div className="h-52">
             {chartData ? (
-              <Line data={chartData} options={chartOptions} />
+              <Line data={chartData} options={KG_OPTIONS} />
             ) : (
               <div className="flex items-center justify-center h-full text-faint text-sm">
                 {chartMode === 'tm'
@@ -292,57 +254,18 @@ export default function Fortschritt() {
           </button>
         </div>
 
-        {/* Trainingsvolumen pro Woche */}
-        {tonnageData && (
-          <div className="card mt-2">
-            <div className="flex justify-between items-baseline mb-3">
-              <h2 className="font-medium text-base text-white">Volumen pro Woche</h2>
-              <span className="text-xs text-faint">Gewicht × Sätze × Wdh.</span>
-            </div>
-            <div className="h-40">
-              <Bar data={tonnageData} options={chartOptions} />
-            </div>
-          </div>
-        )}
-
-        {/* Sätze je Muskelgruppe (laufende Woche) */}
-        {weekSets.length > 0 && (
-          <div className="card mt-2">
-            <div className="flex justify-between items-baseline mb-3">
-              <h2 className="font-medium text-base text-white">Sätze je Muskelgruppe</h2>
-              <span className="text-xs text-faint">Woche {currentWeek}</span>
-            </div>
-            <div className="space-y-2">
-              {weekSets.map(g => (
-                <div key={g.group}>
-                  <div className="flex justify-between text-xs mb-0.5">
-                    <span className="text-muted">{g.label}</span>
-                    <span className="text-muted font-semibold">{g.sets}</span>
-                  </div>
-                  <div className="h-1 bg-raised rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-[#8a8784] rounded-full"
-                      style={{ width: `${maxSets ? (g.sets / maxSets) * 100 : 0}%` }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
         {/* Körpergewicht */}
         {(weightChartData || lastWeight) && (
-          <div className="card mt-2">
+          <div className="card">
             <div className="flex justify-between items-baseline mb-3">
-              <h2 className="font-medium text-base text-white">Körpergewicht</h2>
+              <h2 className="card-title"><IconFlame size={18} /> Körpergewicht</h2>
               {lastWeight && (
                 <span className="text-sm font-semibold text-muted">{lastWeight} kg</span>
               )}
             </div>
             {weightChartData ? (
               <div className="h-40">
-                <Line data={weightChartData} options={chartOptions} />
+                <Line data={weightChartData} options={KG_OPTIONS} />
               </div>
             ) : (
               <div className="text-xs text-faint">
@@ -362,8 +285,8 @@ export default function Fortschritt() {
 
         {/* RIR Übersicht */}
         {logs && logs.length > 0 && exercises && (
-          <div className="card mt-2">
-            <h2 className="font-medium text-base text-white mb-3">RIR-Übersicht (letzte 5 Einheiten)</h2>
+          <div className="card">
+            <h2 className="card-title mb-3"><IconList size={18} /> RIR-Übersicht (letzte 5 Einheiten)</h2>
             <div className="space-y-2">
               {logs.slice(-5).reverse().map(log => {
                 const ex = log.exercises.find(e => e.exerciseId === selectedLift)
@@ -384,7 +307,7 @@ export default function Fortschritt() {
                       <span className={
                         rirDiff === null ? 'text-faint' :
                         rirDiff < 0 ? 'text-negative' :
-                        rirDiff === 0 ? 'text-positive' : 'text-amber-300'
+                        rirDiff === 0 ? 'text-positive' : 'text-warning'
                       }>
                         RIR {ex.rirOnLastSet ?? '–'}
                       </span>
@@ -395,6 +318,52 @@ export default function Fortschritt() {
             </div>
           </div>
         )}
+
+        </div>
+        <div className="contents wide:block wide:min-w-0">
+        <div className="order-first wide:order-none"><HistoryView /></div>
+
+        {/* Trainingsvolumen pro Woche */}
+        {tonnageData && (
+          <div className="card">
+            <div className="flex justify-between items-baseline mb-3">
+              <h2 className="card-title"><IconChart size={18} /> Volumen pro Woche</h2>
+              <span className="text-xs text-faint">Gewicht × Sätze × Wdh.</span>
+            </div>
+            <div className="h-40">
+              <Bar data={tonnageData} options={KG_OPTIONS} />
+            </div>
+          </div>
+        )}
+
+        {/* Sätze je Muskelgruppe (laufende Woche) */}
+        {weekSets.length > 0 && (
+          <div className="card">
+            <div className="flex justify-between items-baseline mb-3">
+              <h2 className="card-title"><IconBarbell size={18} /> Sätze je Muskelgruppe</h2>
+              <span className="text-xs text-faint">Woche {currentWeek}</span>
+            </div>
+            <div className="space-y-2">
+              {weekSets.map(g => (
+                <div key={g.group}>
+                  <div className="flex justify-between text-xs mb-0.5">
+                    <span className="text-muted">{g.label}</span>
+                    <span className="text-muted font-semibold">{g.sets}</span>
+                  </div>
+                  <div className="bar-track">
+                    <div
+                      className="bar-fill"
+                      style={{ width: `${maxSets ? (g.sets / maxSets) * 100 : 0}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        </div>
+        </div>
 
         {historyFor && (
           <ExerciseHistory

@@ -4,12 +4,12 @@ import { doseLabel, kgLabel, doneCount, openCount, anyDone, weightHint, EARLY_HI
 
 const sideWord = side => (side === 'left' ? 'links' : 'rechts')
 
-/** Haken-Kreis, 48 px Tippfläche. Erledigt = Orange auf Daten (Spec 14), Offen = grauer Ring. */
+/** Haken-Kreis, 48 px Tippfläche. Erledigt = Grün (Spec 14), Offen = grauer Ring. */
 export function CheckCircle({ done, label, onClick, children }) {
   return (
     <button
       type="button" role="checkbox" aria-checked={done} aria-label={label} onClick={onClick}
-      className="w-[48px] h-[48px] rounded-full flex items-center justify-center flex-shrink-0 active:scale-95 transition-transform"
+      className="w-[48px] h-[48px] rounded-full flex items-center justify-center flex-shrink-0 transition-colors"
     >
       <span className={`w-[40px] h-[40px] rounded-full flex items-center justify-center text-sm font-medium num
         ${done ? 'bg-primary text-black' : 'border-2 border-ring text-muted'}`}>
@@ -19,7 +19,7 @@ export function CheckCircle({ done, label, onClick, children }) {
   )
 }
 
-/** Gewichtsfeld der Exzentrischen Curls: große Zahl (orange = Datum), − / + in 1-kg-Schritten (je 48 px). */
+/** Gewichtsfeld der Exzentrischen Curls: große Zahl (grün = Datum), − / + in 1-kg-Schritten (je 48 px). */
 export function WeightField({ kg, startKg = 5, stepKg = 1, onStep, suggestion, onAdopt, hint }) {
   const empty = !Number.isFinite(kg)
   const differs = suggestion?.suggestedKg != null && kg !== suggestion.suggestedKg
@@ -33,9 +33,9 @@ export function WeightField({ kg, startKg = 5, stepKg = 1, onStep, suggestion, o
         </div>
         <div className="flex gap-2 flex-shrink-0">
           <button type="button" aria-label={`Gewicht ${kgLabel(stepKg)} weniger`} onClick={() => onStep(-1)}
-            className="w-[48px] h-[48px] rounded-full border border-control text-white flex items-center justify-center active:scale-95 transition-transform"><span aria-hidden="true" className="text-2xl leading-none">−</span></button>
+            className="w-[48px] h-[48px] rounded-full border border-control text-white flex items-center justify-center transition-colors"><span aria-hidden="true" className="text-2xl leading-none">−</span></button>
           <button type="button" aria-label={`Gewicht ${kgLabel(stepKg)} mehr`} onClick={() => onStep(1)}
-            className="w-[48px] h-[48px] rounded-full border border-control text-white flex items-center justify-center active:scale-95 transition-transform"><span aria-hidden="true" className="text-2xl leading-none">+</span></button>
+            className="w-[48px] h-[48px] rounded-full border border-control text-white flex items-center justify-center transition-colors"><span aria-hidden="true" className="text-2xl leading-none">+</span></button>
         </div>
       </div>
       <p className="text-[13px] text-muted mt-1.5 leading-snug">{hint ?? weightHint(suggestion)}</p>
@@ -131,7 +131,7 @@ export default function LoadBlockView({
           <p role="note" data-testid="reha-load-early" className="mt-3 bg-raised rounded-2xl px-4 py-3 text-sm text-white leading-snug">{EARLY_HINT}</p>
         )}
 
-        <ul className="bg-surface rounded-2xl mt-3 overflow-hidden">
+        <ul className="bg-surface rounded-2xl mt-3 overflow-hidden border border-edge">
           {plan.map(it => (
             <LoadRow
               key={it.id} it={it} state={stateOf(it.id)} side={side}
@@ -144,8 +144,8 @@ export default function LoadBlockView({
 
         <button
           type="button" onClick={any && !saving ? onFinish : undefined} aria-disabled={!any || saving} data-testid="reha-load-finish"
-          className={`mt-4 w-full h-14 min-h-[56px] rounded-full text-base font-semibold active:scale-[.98] transition-transform
-            ${!any ? 'bg-raised text-faint' : open === 0 ? 'bg-white text-black' : 'bg-raised text-white'}`}
+          className={`mt-4 w-full h-14 min-h-[56px] rounded-ctl text-base font-semibold transition-colors
+            ${!any ? 'bg-raised text-faint' : open === 0 ? 'btn-fill' : 'bg-raised text-white'}`}
         >
           Block abschließen{open > 0 ? ` · noch ${open} offen` : ''}
         </button>

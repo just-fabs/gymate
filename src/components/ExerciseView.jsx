@@ -57,12 +57,12 @@ function WarmupRow({ set, checked = false, onCheck, barbellWeight, dumbbell = fa
   const displayWeight = dumbbell ? set.weight / 2 : set.weight
   const hasDetail = plated || dumbbell
   return (
-    <div className={`rounded-xl transition-all bg-raised`}>
+    <div className={`rounded-xl transition-colors bg-raised`}>
       <div className="flex items-center gap-2 px-3 py-2">
         {/* Checkbox */}
         <button
           onClick={onCheck}
-          className={`w-11 h-11 -ml-1 rounded-full flex-shrink-0 flex items-center justify-center transition-all active:scale-90
+          className={`w-11 h-11 -ml-1 rounded-full flex-shrink-0 flex items-center justify-center transition-colors
             ${checked ? 'bg-primary text-black' : 'bg-active text-muted'}`}
         >
           <IconCheck size={18} />
@@ -228,7 +228,7 @@ export default function ExerciseView({
         <h2 className="text-2xl font-semibold text-white leading-tight min-w-0">{exercise.name}</h2>
         <button
           onClick={() => setShowGuide(true)}
-          className="w-9 h-9 -mr-1.5 flex items-center justify-center rounded-full text-faint active:scale-90 transition-all flex-shrink-0"
+          className="w-11 h-11 -mr-1.5 flex items-center justify-center rounded-full text-faint transition-colors flex-shrink-0"
           title="Ausführungsplan" aria-label="Ausführungsplan"
         >
           <IconInfo size={18} />
@@ -323,7 +323,7 @@ export default function ExerciseView({
 
       {/* Scheibenansicht */}
       {(plated || dumbbell) && (
-        <div className="bg-surface rounded-2xl px-4 py-3 mt-3">
+        <div className="bg-surface rounded-2xl px-4 py-3 mt-3 border border-edge">
           {dumbbell ? (
             <DumbbellView weightPerHand={weight / 2} className="!mt-0 bg-transparent" />
           ) : plateData && (
@@ -421,7 +421,7 @@ export default function ExerciseView({
                 disabled={!tappable}
                 aria-label={done ? `Satz ${n} zurücknehmen` : `Satz ${n} abhaken`}
                 aria-pressed={done}
-                className={`w-11 h-11 rounded-full flex items-center justify-center transition-transform active:scale-90 disabled:active:scale-100
+                className={`w-11 h-11 rounded-full flex items-center justify-center transition-colors
                   ${done ? 'bg-primary text-black' : 'bg-raised text-muted'} ${!tappable && !done ? 'opacity-60' : ''}`}
               >
                 <IconCheck size={20} />
@@ -433,7 +433,7 @@ export default function ExerciseView({
 
       {/* RIR / Ist-Wdh nach dem letzten Satz */}
       {showRirBlock && (
-        <div className="mt-3 bg-surface rounded-2xl p-4">
+        <div className="mt-3 bg-surface rounded-2xl p-4 border border-edge">
           <div className="flex flex-col gap-3">
             <Stepper label="Reps (Ist, letzter Satz)" value={exerciseLog.repsActual ?? repsPerSet} min={0} max={(repsPerSet ?? 0) + 15}
               onChange={v => updateField('repsActual', v)} />
@@ -491,7 +491,7 @@ export default function ExerciseView({
             </div>
           )}
 
-          <div className="bg-surface rounded-2xl p-4 flex flex-col gap-3">
+          <div className="bg-surface rounded-2xl p-4 flex flex-col gap-3 border border-edge">
             <Stepper label="Sätze erledigt" value={exerciseLog.setsCompleted} min={0} max={setGoal + 2}
               onChange={v => updateField('setsCompleted', v)} />
             {!showRirBlock && (
@@ -511,7 +511,7 @@ export default function ExerciseView({
               <select
                 value={exercise.barWeight ?? barbellWeight}
                 onChange={e => db.exercises.update(exercise.id, { barWeight: Number(e.target.value) }).then(onUpdate)}
-                className="bg-ground text-white px-2 py-1 rounded-lg text-sm outline-none"
+                className="field"
               >
                 {BAR_WEIGHTS.map(w => (
                   <option key={w} value={w}>{w} kg{w === barbellWeight ? ' (Standard)' : ''}</option>
@@ -542,7 +542,7 @@ export default function ExerciseView({
           </button>
           {showNotes && (
             <textarea
-              className="w-full bg-surface rounded-xl p-2 text-sm text-muted border border-rule resize-none outline-none focus:border-white/40"
+              className="w-full bg-surface rounded-xl p-2 text-sm text-muted border border-rule resize-none outline-none focus:border-primary"
               rows={2} placeholder="Optionale Notiz..."
               value={exerciseLog.notes || ''}
               onChange={e => updateField('notes', e.target.value)}
@@ -552,7 +552,7 @@ export default function ExerciseView({
           {!manuallyClosed && (
             <button
               onClick={handleManualClose}
-              className="w-full min-h-[44px] flex items-center justify-center gap-2 rounded-full border border-control text-sm text-white active:scale-[.98]"
+              className="w-full min-h-[44px] flex items-center justify-center gap-2 rounded-ctl border border-control text-sm text-white"
             >
               <IconStop size={13} /> Übung manuell beenden
             </button>

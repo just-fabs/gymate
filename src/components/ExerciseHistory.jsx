@@ -3,6 +3,7 @@ import { Line } from 'react-chartjs-2'
 import { sessionE1RM } from '../logic/e1rm'
 import { formatWeight } from '../logic/equipment'
 import { dayName } from '../logic/program'
+import { chartOptions, lineStyle } from './chartTheme'
 import { IconX } from './Icons'
 
 /** Alle Einträge einer Übung über die abgeschlossenen Einheiten, chronologisch. */
@@ -33,15 +34,7 @@ export function exerciseTimeline(logs, exerciseId) {
     .sort((a, b) => (a.ts || 0) - (b.ts || 0))
 }
 
-const chartOptions = {
-  responsive: true,
-  maintainAspectRatio: false,
-  plugins: { legend: { display: false } },
-  scales: {
-    x: { grid: { color: '#ffffff10' }, ticks: { color: '#64748b', font: { size: 10 } } },
-    y: { grid: { color: '#ffffff10' }, ticks: { color: '#64748b', font: { size: 10 }, callback: v => `${v} kg` } },
-  },
-}
+const KG_OPTIONS = chartOptions('kg')
 
 /**
  * Bottom-Sheet: e1RM-Verlauf und Notiz-Timeline einer beliebigen Übung.
@@ -59,32 +52,27 @@ export default function ExerciseHistory({ exercises, logs, initialId, onClose })
     datasets: [{
       label: 'Est. 1RM (kg)',
       data: withE1RM.map(r => r.e1rm),
-      borderColor: '#f97316',
-      backgroundColor: '#f9731620',
-      fill: true,
-      tension: 0.3,
-      pointBackgroundColor: '#f97316',
-      pointRadius: 4,
+      ...lineStyle,
     }]
   } : null
 
   return (
     <div className="fixed inset-0 z-[60]">
       <div className="absolute inset-0 bg-black/60" onClick={onClose} />
-      <div className="absolute bottom-0 left-0 right-0 max-w-lg mx-auto bg-surface-2 border-t border-x border-rule
+      <div className="absolute bottom-0 left-0 right-0 max-w-lg mx-auto bg-sheet border-t border-x border-rule
                       rounded-t-3xl max-h-[88vh] overflow-y-auto safe-bottom ">
-        <div className="sticky top-0 bg-surface-2 px-4 pt-3 pb-2 z-10 border-b border-rule">
+        <div className="sticky top-0 bg-sheet px-4 pt-3 pb-2 z-10 border-b border-rule">
           <div className="w-10 h-1 bg-raised rounded-full mx-auto mb-2" />
           <div className="flex justify-between items-center gap-2">
             <h3 className="text-white font-semibold text-lg truncate">Übungs-Historie</h3>
-            <button onClick={onClose} className="p-2 text-faint hover:text-white active:scale-90 transition-all">
+            <button onClick={onClose} aria-label="Schließen" className="w-11 h-11 flex items-center justify-center flex-shrink-0 text-faint hover:text-white transition-colors">
               <IconX size={16} />
             </button>
           </div>
           <select
             value={exerciseId ?? ''}
             onChange={e => setExerciseId(e.target.value)}
-            className="w-full mt-2 mb-1 bg-raised text-white px-3 py-2 rounded-xl border border-rule text-sm outline-none focus:border-white/40"
+            className="w-full mt-2 mb-1 bg-raised text-white px-3 py-2 rounded-xl border border-rule text-sm outline-none focus:border-primary"
           >
             {(exercises ?? []).map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
           </select>
@@ -98,19 +86,19 @@ export default function ExerciseHistory({ exercises, logs, initialId, onClose })
           ) : (
             <>
               <div className="flex gap-2">
-                <div className="card flex-1 text-center mb-0">
+                <div className="card flex-1 text-center !mb-0">
                   <div className="label-sm">Einheiten</div>
                   <div className="value-lg">{rows.length}</div>
                 </div>
-                <div className="card flex-1 text-center mb-0">
+                <div className="card flex-1 text-center !mb-0">
                   <div className="label-sm">Bester e1RM</div>
                   <div className="value-lg">{best ?? '–'}{best ? ' kg' : ''}</div>
                 </div>
               </div>
 
               {data ? (
-                <div className="card mb-0">
-                  <div className="h-40"><Line data={data} options={chartOptions} /></div>
+                <div className="card !mb-0">
+                  <div className="h-40"><Line data={data} options={KG_OPTIONS} /></div>
                 </div>
               ) : (
                 <div className="text-xs text-faint">
@@ -125,7 +113,7 @@ export default function ExerciseHistory({ exercises, logs, initialId, onClose })
                       <span className="text-sm text-white font-medium">
                         {r.date} · W{r.week} {dayName(r.day, r.program)}
                       </span>
-                      <span className="text-xs text-amber-300 font-semibold">
+                      <span className="text-xs text-warning font-semibold">
                         {r.e1rm ? `e1RM ${r.e1rm} kg` : ''}
                       </span>
                     </div>

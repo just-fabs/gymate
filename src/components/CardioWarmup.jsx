@@ -58,7 +58,7 @@ export default function CardioWarmup({ initialDone = false, onDone }) {
 
   if (done) {
     return (
-      <div className="card border-l-4  opacity-80 flex items-center gap-3">
+      <div className="card opacity-80 flex items-center gap-3">
         <span className="flex-shrink-0 w-9 h-9 rounded-full flex items-center justify-center bg-raised text-muted"><IconRun size={16} /></span>
         <div className="flex-1 min-w-0">
           <div className="font-semibold text-white text-sm">Cardio Warmup</div>
@@ -70,7 +70,7 @@ export default function CardioWarmup({ initialDone = false, onDone }) {
   }
 
   return (
-    <div className="card border-l-4 ">
+    <div className="card">
       <div className="flex items-start justify-between mb-3">
         <div>
           <h3 className="font-semibold text-white text-base flex items-center gap-2"><IconRun size={17} /> Cardio Warmup</h3>
@@ -78,7 +78,7 @@ export default function CardioWarmup({ initialDone = false, onDone }) {
         </div>
         <button
           onClick={skip}
-          className="min-h-[48px] text-faint hover:text-muted text-xs px-3 rounded-lg bg-raised active:scale-95 transition-all"
+          className="min-h-[48px] text-faint hover:text-muted text-xs px-3 rounded-lg bg-raised transition-colors"
         >
           Überspringen
         </button>
@@ -91,18 +91,18 @@ export default function CardioWarmup({ initialDone = false, onDone }) {
         <div className="text-xs text-faint mt-1">verbleibend</div>
       </div>
 
-      <div className="h-1.5 bg-raised rounded-full overflow-hidden mb-3">
+      <div className="bar-track mb-3">
         <div
-          className="h-full bg-white rounded-full transition-all duration-1000"
+          className="bar-fill"
           style={{ width: `${progress * 100}%` }}
         />
       </div>
 
       <button
         onClick={() => setRunning(r => !r)}
-        className={`w-full h-12 rounded-full font-semibold active:scale-[.98] transition-all
+        className={`w-full h-12 rounded-ctl font-semibold transition-colors
                     flex items-center justify-center gap-2
-          ${running ? 'bg-raised text-muted' : 'bg-white text-black'}`}
+          ${running ? 'bg-raised text-muted' : 'btn-fill'}`}
       >
         {running
           ? <><IconPause size={13} /> Pause</>

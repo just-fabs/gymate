@@ -26,7 +26,7 @@ export function MorningPollView({ onAnswer, disabled = false, title = MORNING_TI
         {MORNING_CHOICES.map(([value, label]) => (
           <button
             key={value} type="button" disabled={disabled} onClick={() => onAnswer?.(value)}
-            className="min-h-[44px] rounded-full border border-control text-white text-sm font-medium active:scale-[.98] transition-transform"
+            className="min-h-[44px] rounded-ctl border border-control text-white text-sm font-medium transition-colors"
           >{label}</button>
         ))}
       </div>
@@ -51,7 +51,7 @@ export function SuggestionBannerView({ view, onChoose, disabled = false, phaseLo
         <button
           type="button" disabled={disabled} aria-disabled={locked(view.primary.choice) || undefined}
           onClick={() => { if (!locked(view.primary.choice)) onChoose?.(view.primary.choice) }}
-          className={`min-h-[44px] px-6 rounded-full text-sm font-semibold ${locked(view.primary.choice) ? lockedBtn : 'bg-white text-black active:scale-[.98] transition-transform'}`}
+          className={`min-h-[44px] px-6 rounded-ctl text-sm font-semibold ${locked(view.primary.choice) ? lockedBtn : 'btn-fill transition-colors'}`}
         >{view.primary.label}</button>
         {view.ignore && (
           <button
@@ -79,7 +79,7 @@ export function CheckToast({ text, onUndo }) {
   if (!text) return null
   return (
     <div role="status" className="fixed left-0 right-0 bottom-[84px] z-50 px-4 max-w-lg mx-auto" data-testid="reha-check-toast">
-      <div className={`bg-raised rounded-full min-h-[48px] flex items-center justify-between gap-3 ${onUndo ? 'pl-5 pr-2' : 'px-5'}`}>
+      <div className={`bg-raised rounded-ctl min-h-[48px] flex items-center justify-between gap-3 ${onUndo ? 'pl-5 pr-2' : 'px-5'}`}>
         <span className="text-sm text-white">{text}</span>
         {onUndo && (
           <button type="button" onClick={onUndo} className="min-h-[48px] px-4 text-sm font-semibold text-white underline underline-offset-2">Rückgängig</button>
@@ -170,12 +170,12 @@ export function useRehabCheck({ program, rehab, plan = [], weightOf = null, pend
 
 /**
  * „Schmerz beim Training“ nach der GK-Einheit (Spec 13/17): Raster 0–10 (6 + 5, Tasten 56 px, keine Vorauswahl),
- * darunter die Zahl in Orange mit „n von 10 · über/unter der Grenze von 3“ (kein Rot). Über der Grenze folgt
+ * darunter die Zahl in Grün mit „n von 10 · über/unter der Grenze von 3“ (kein Rot). Über der Grenze folgt
  * „Bei welcher Übung?“ als ganze Zeilen (≥ 48 px) und „Keine bestimmte“. Ein Tipp speichert.
  */
 export function GkPainCardView({ value, limit = 3, options = [], exerciseId = null, onPick, onPickExercise, part = null, entries = null }) {
   const high = value != null && value > limit
-  const rowCls = on => `w-full min-h-[48px] px-4 rounded-xl border text-left text-base flex items-center justify-between gap-3 active:scale-[.99] transition-transform
+  const rowCls = on => `w-full min-h-[48px] px-4 rounded-xl border text-left text-base flex items-center justify-between gap-3 transition-colors
     ${on ? 'border-white text-white bg-raised' : 'border-control text-white'}`
   return (
     <section className="card" aria-label={part ? `Schmerz beim Training · ${part}` : 'Schmerz beim Training'} data-testid="reha-gk-pain">
@@ -189,8 +189,8 @@ export function GkPainCardView({ value, limit = 3, options = [], exerciseId = nu
         {Array.from({ length: 11 }, (_, i) => (
           <button
             key={i} type="button" aria-pressed={value === i} onClick={() => onPick?.(i)}
-            className={`min-h-[56px] rounded-xl border text-lg font-medium num active:scale-95 transition-transform
-              ${value === i ? 'bg-white text-black border-white' : 'border-control text-white'}`}
+            className={`min-h-[56px] rounded-xl border text-lg font-medium num transition-colors
+              ${value === i ? 'sel border-transparent' : 'border-control text-white'}`}
           >{i}</button>
         ))}
       </div>

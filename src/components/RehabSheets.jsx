@@ -43,18 +43,18 @@ export function GuideSheet({ info, onClose }) {
       <h2 className="text-xl font-semibold text-white">{info.name}</h2>
       <p className="text-xs text-faint mt-1 mb-4">Timer ist angehalten, solange das hier offen ist.</p>
       <div className="space-y-3">
-        <div className="bg-surface rounded-2xl px-4 py-3">
+        <div className="bg-surface rounded-2xl px-4 py-3 border border-edge">
           <div className="text-sm font-semibold text-white mb-1">So geht’s</div>
           <p className="text-[14px] text-muted leading-snug">{info.how ?? info.hint}</p>
         </div>
         {info.mistake && (
-          <div className="bg-surface rounded-2xl px-4 py-3">
+          <div className="bg-surface rounded-2xl px-4 py-3 border border-edge">
             <div className="text-sm font-semibold text-white mb-1">Typischer Fehler</div>
             <p className="text-[14px] text-muted leading-snug">{info.mistake}</p>
           </div>
         )}
         {info.attention && (
-          <div className="bg-surface rounded-2xl px-4 py-3">
+          <div className="bg-surface rounded-2xl px-4 py-3 border border-edge">
             <div className="text-sm font-semibold text-white mb-1">Achtung</div>
             <p className="text-[14px] text-muted leading-snug">{info.attention}</p>
           </div>
@@ -81,7 +81,7 @@ export function WarnSheet({ items = [], sections = null, onClose }) {
         <section key={sec.title ?? 'all'} className="mt-3" aria-label={sec.title ?? undefined}>
           {sec.title && <h3 className="text-sm font-semibold text-white mb-2">{sec.title}</h3>}
           <ul className="space-y-3">
-            {sec.items.map(t => <li key={t} className="bg-surface rounded-2xl px-4 py-3 text-[14px] text-white leading-snug">{t}</li>)}
+            {sec.items.map(t => <li key={t} className="bg-surface rounded-2xl px-4 py-3 text-[14px] text-white leading-snug border border-edge">{t}</li>)}
           </ul>
         </section>
       ))}

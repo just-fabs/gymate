@@ -1,15 +1,15 @@
 import React from 'react'
 import { platesToList } from '../logic/plateCalculator'
 
-// Graustufen-Rampe (hell -> dunkel nach Gewicht), keine Farbscheiben
+// Schiefer-Rampe (hell -> dunkel nach Gewicht), keine Farbscheiben
 export const PLATE_GREYS = {
-  25:   { bg: '#e8e6e3', text: '#0e0d0c' },
-  20:   { bg: '#d4d1cd', text: '#0e0d0c' },
-  15:   { bg: '#bdbab6', text: '#0e0d0c' },
-  10:   { bg: '#a8a5a0', text: '#0e0d0c' },
-  5:    { bg: '#9a9792', text: '#0e0d0c' },
-  2.5:  { bg: '#8a8783', text: '#0e0d0c' },
-  1.25: { bg: '#7a7773', text: '#0e0d0c' },
+  25:   { bg: '#e2e8f0', text: '#05070f' },
+  20:   { bg: '#cbd5e1', text: '#05070f' },
+  15:   { bg: '#b4c0d0', text: '#05070f' },
+  10:   { bg: '#a9b5c6', text: '#05070f' },
+  5:    { bg: '#97a5b8', text: '#05070f' },
+  2.5:  { bg: '#8b98ab', text: '#05070f' },
+  1.25: { bg: '#7c8aa0', text: '#05070f' },
 }
 
 function plateHeight(size) {
@@ -17,7 +17,7 @@ function plateHeight(size) {
   if (size >= 5) return 28;  if (size >= 2.5) return 22; return 18
 }
 function plateWidth(size) {
-  if (size >= 20) return 14; if (size >= 10) return 12; if (size >= 5) return 10; return 8
+  if (size >= 10) return 20; if (size >= 5) return 16; return 9
 }
 
 /**
@@ -38,13 +38,13 @@ export default function BarbellView({ plates, barbellWeight, perSide, possible, 
           return (
             <div key={`l-${i}`} className="rounded-sm flex items-center justify-center flex-shrink-0"
               style={{ backgroundColor: c.bg, color: c.text, width: plateWidth(size), height: plateHeight(size),
-                       fontSize: '11px', fontWeight: 600 }}>
-              {size}
+                       fontSize: '12px', fontWeight: 600 }}>
+              {size >= 5 ? size : ''}
             </div>
           )
         })}
         <div className="rounded-sm flex-shrink-0 flex items-center justify-center"
-          style={{ width: 40, height: 14, fontSize: '11px', backgroundColor: '#4a4744', color: '#e8e6e3' }}>
+          style={{ width: 48, height: 18, fontSize: '12px', backgroundColor: '#334155', color: '#f1f5f9' }}>
           {barbellWeight}kg
         </div>
         {plateList.map((size, i) => {
@@ -52,8 +52,8 @@ export default function BarbellView({ plates, barbellWeight, perSide, possible, 
           return (
             <div key={`r-${i}`} className="rounded-sm flex items-center justify-center flex-shrink-0"
               style={{ backgroundColor: c.bg, color: c.text, width: plateWidth(size), height: plateHeight(size),
-                       fontSize: '11px', fontWeight: 600 }}>
-              {size}
+                       fontSize: '12px', fontWeight: 600 }}>
+              {size >= 5 ? size : ''}
             </div>
           )
         })}
@@ -64,7 +64,7 @@ export default function BarbellView({ plates, barbellWeight, perSide, possible, 
             const c = PLATE_GREYS[size]
             return (
               <span key={size} className="text-xs px-1.5 py-0.5 rounded-full font-semibold"
-                style={{ backgroundColor: c.bg + '25', color: c.bg === '#e2e8f0' ? '#94a3b8' : c.bg,
+                style={{ backgroundColor: c.bg + '25', color: c.bg,
                          border: `1px solid ${c.bg}40` }}>
                 {count}× {size}
               </span>

@@ -2,6 +2,16 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Inter liegt in der App (offline, passt zur CSP in netlify.toml). Eine variable Datei für alle Schnitte;
+   der Zeichenvorrat „latin“ deckt Deutsch ab, andere Zeichen fallen auf die Systemschrift zurück. */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2');
+}
+
 @layer base {
   html, body, #root { height: 100%; }
   html { font-size: 16px; color-scheme: dark; background-color: #05070f; }

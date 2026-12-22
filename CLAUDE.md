@@ -109,6 +109,7 @@ Always dark, near-black background with a faint green shimmer (`body::before` in
 - **Classes in `src/index.css`:** `.card`, `.card-title` (17 px + green icon), `.btn-primary` (gradient + glow, one per view), `.btn-fill` (confirm, tinted, no glow), `.btn-secondary`, `.btn-danger`, `.sel` (selected option), `.field` (inputs), `.pill` + `.pill-ok/-warn/-bad`, `.bar-track`/`.bar-fill`, `.stepper-btn`, `.label-sm`, `.value-lg`, `.num` (tabular digits).
 - **Glow only** on logo, active tab, `.btn-primary`. No drop shadows.
 - **Sizes:** font sizes are fixed px (`text-xs` 13, `text-sm` 14, `text-base` 15, `text-lg` 17), nothing below 12 px. Tap targets ≥ 44 px. Radii: card 16, tile 14, inner card 12, buttons/fields 10 (`rounded-ctl`).
+- **Font:** Inter is bundled (`@fontsource-variable/inter`, `@font-face` in `src/index.css`). Never load fonts or styles from other hosts — the CSP in `netlify.toml` blocks them.
 - **Motion:** only `transition-colors` (.15s) and bar fill (.4s); off under `prefers-reduced-motion`.
 - **Layout:** breakpoint `wide` (≥ 897 px) = two columns, max 1232 px, tabs on top via `PageHeader.jsx`; below that one column, 2×2 tiles (`StatTile.jsx`) and `BottomNav`. `Dashboard` renders its start button twice (header on `wide`, below the summary on mobile), one always hidden. Focus screens (Workout, RehabPhase, LoadBlock) stay 640 px wide without tabs.
 - Charts share `components/chartTheme.js`.

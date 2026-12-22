@@ -21,13 +21,13 @@ const count = (html, re) => (html.match(re) ?? []).length
 
 describe('B1 Falz: kompakte Zeilen (gemessen: scripts/reha-falz.mjs)', () => {
   const card = src('components/RehabTodayCard.jsx')
-  it('Kurzblock-Zeile 56 px, Belastungsblock-Zeile 48 px (compact), Abstand zwischen Karten 12 px', () => {
+  it('Kurzblock-Zeile 56 px, Belastungsblock-Zeile 48 px (compact), Start-Knopf direkt unter dem Kopf', () => {
     expect(card).toMatch(/data-testid="reha-short-row"/)
     expect(card).toMatch(/className="px-4 py-1 flex items-center gap-3 min-h-\[56px\]" data-testid="reha-short-row"/)
     expect(card).toMatch(/compact \? 'py-1 min-h-\[48px\]' : 'py-2 min-h-\[56px\]'/)
     expect(card).toMatch(/title=\{info\.load\.title\} sub=\{.*\} compact/)
-    expect(card).toMatch(/bg-surface rounded-2xl mb-3 overflow-hidden/)
-    expect(src('screens/Dashboard.jsx')).toMatch(/rehabOn \? 'mb-3' : 'mb-5'/)
+    expect(card).toMatch(/bg-surface rounded-2xl mb-5 overflow-hidden/)
+    expect(src('screens/Dashboard.jsx')).toMatch(/<div className="wide:hidden mb-5">\{startButton\}/)
   })
 })
 
@@ -219,7 +219,7 @@ describe('ux Kann 9/10: Y/T/W-Dosierung, Überspringen', () => {
     expect(html).toContain('2 × 12 · leicht, Neutralgriff, ohne Schwung')
   })
   it('beide „Überspringen“ (Erhaltungsblock, Cardio Warmup) haben dieselbe 48-px-Pille', () => {
-    const pill = 'min-h-[48px] text-faint hover:text-muted text-xs px-3 rounded-lg bg-raised active:scale-95 transition-all'
+    const pill = 'min-h-[48px] text-faint hover:text-muted text-xs px-3 rounded-lg bg-raised transition-colors'
     expect(src('components/MaintenanceBlock.jsx')).toContain(pill)
     expect(src('components/CardioWarmup.jsx')).toContain(pill)
   })

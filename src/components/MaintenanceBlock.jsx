@@ -52,7 +52,7 @@ export default function MaintenanceBlock({ rehab, def, logs = [], initial = 'ope
 
   if (outcome !== 'open') {
     return (
-      <div className="card border-l-4 opacity-80 flex items-center gap-3" data-testid="reha-maint-done">
+      <div className="card opacity-80 flex items-center gap-3" data-testid="reha-maint-done">
         <span className="flex-shrink-0 w-9 h-9 rounded-full flex items-center justify-center bg-raised text-muted"><IconRun size={16} /></span>
         <div className="flex-1 min-w-0">
           <div className="font-semibold text-white text-sm">Erhaltungsblock</div>
@@ -67,13 +67,13 @@ export default function MaintenanceBlock({ rehab, def, logs = [], initial = 'ope
   const any = items.some(i => i.doneSets > 0)
   const stateOf = id => items.find(i => i.id === id)
   return (
-    <div className="card border-l-4" data-testid="reha-maint">
+    <div className="card " data-testid="reha-maint">
       <div className="flex items-start justify-between gap-2 mb-1">
         <div>
           <h3 className="font-semibold text-white text-base flex items-center gap-2"><IconRun size={17} /> Erhaltungsblock</h3>
           <span className="text-xs text-muted num">{plan.length} Übungen vor dem Training · {done} von {plan.length} erledigt</span>
         </div>
-        <button type="button" onClick={skip} className="min-h-[48px] text-faint hover:text-muted text-xs px-3 rounded-lg bg-raised active:scale-95 transition-all">
+        <button type="button" onClick={skip} className="min-h-[48px] text-faint hover:text-muted text-xs px-3 rounded-lg bg-raised transition-colors">
           Überspringen
         </button>
       </div>
@@ -106,7 +106,7 @@ export default function MaintenanceBlock({ rehab, def, logs = [], initial = 'ope
       {error && <p className="text-[13px] text-negative mt-2" role="alert">{error}</p>}
       <button
         type="button" onClick={any ? finish : undefined} aria-disabled={!any} data-testid="reha-maint-finish"
-        className={`mt-3 w-full h-[48px] rounded-full font-semibold active:scale-[.98] transition-all ${any ? 'bg-white text-black' : 'bg-raised text-faint'}`}
+        className={`mt-3 w-full h-[48px] rounded-ctl font-semibold transition-colors ${any ? 'btn-fill' : 'bg-raised text-faint'}`}
       >
         Fertig
       </button>

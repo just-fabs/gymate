@@ -19,7 +19,10 @@ import RehabAdjustedSheet from '../components/RehabAdjustedSheet'
 import { MorningPollView, SuggestionBannerView, CheckToast, useRehabCheck } from '../components/RehabCheck'
 import AutoFinishNotices from '../components/AutoFinishNotices'
 import { isStaleEmpty, restartEmptyLog } from '../logic/autoFinish'
-import { IconAlert, IconChevronDown, IconChevronUp, IconChevronRight, IconDownload, IconLock } from '../components/Icons'
+import PageHeader from '../components/PageHeader'
+import { StatGrid, StatTile } from '../components/StatTile'
+import { countPRs } from '../logic/e1rm'
+import { IconAlert, IconBarbell, IconCalendar, IconChevronDown, IconChevronUp, IconChevronRight, IconClock, IconDownload, IconList, IconLock, IconTrophy } from '../components/Icons'
 
 const MUSCLE_GROUP_LABELS = {
   triceps: 'Trizeps',
@@ -51,6 +54,14 @@ function formatLastDate(date) {
   if (!m) return null
   const d = new Date(+m[1], +m[2] - 1, +m[3])
   return `${WD[d.getDay()]} ${m[3]}.${m[2]}.`
+}
+
+/** Trainingspause in Tagen → Status (Wort + Farbe). Deload-Grenze = PAUSE_DELOAD_DAYS. */
+function restStatus(days) {
+  if (days == null) return { tone: 'neutral', word: 'noch kein Training' }
+  if (days <= 7) return { tone: 'ok', word: 'im Rhythmus' }
+  if (days <= PAUSE_DELOAD_DAYS) return { tone: 'warn', word: 'längere Pause' }
+  return { tone: 'bad', word: 'lange Pause' }
 }
 
 export default function Dashboard({ onNavigate }) {
@@ -237,6 +248,25 @@ export default function Dashboard({ onNavigate }) {
   }
 
   const lastDateLabel = formatLastDate(recentLogs?.[0]?.date)
+  // Kalendertage, damit die Zahl zum Datum im Satz passt (nicht volle 24-h-Blöcke)
+  const restDays = lastTs ? Math.round((new Date().setHours(0, 0, 0, 0) - new Date(lastTs).setHours(0, 0, 0, 0)) / 86400000) : null
+  const rest = restStatus(restDays)
+  const totalPRs = useMemo(
+    () => (recentLogs && allExercises ? countPRs(recentLogs, Object.fromEntries(allExercises.map(e => [e.id, e]))) : null),
+    [recentLogs, allExercises]
+  )
+  const dayLabel = dayName(day, activeLog?.program ?? program)
+  // Ein Satz zur Lage; die Einzelheiten stehen in den Karten darunter
+  const summary = !planReady
+    ? 'Plan wird geladen…'
+    : activeLog
+      ? <><span className="text-white font-semibold">{dayLabel}</span> läuft: {workoutPreview.length} Übungen, du kannst fortsetzen.</>
+      : <>Heute steht <span className="text-white font-semibold">{dayLabel}</span> mit {workoutPreview.length} Übungen an{lastDateLabel ? `, letztes Training war ${lastDateLabel}` : ''}</>
+  const startButton = (
+    <button className="btn-primary" onClick={handleStartWorkout} disabled={starting || !planReady}>
+      {starting ? 'Training wird gestartet...' : activeLog ? 'Training fortsetzen' : 'Training starten'}
+    </button>
+  )
   // Gesperrte Übungen des Tages (Basisplan ohne Reha, die jetzt fehlen und nicht ersetzt sind) + ersatzlos pausierte
   const baseSlots = allExercises && program && day ? getDaySlots(allExercises, day, program, null) : []
   const lockedSlots = rehabOn ? lockedForDay(baseSlots, slots, rehab, Date.now(), pausedSlotIds(rehab, day)) : []
@@ -250,7 +280,14 @@ export default function Dashboard({ onNavigate }) {
   return (
     <div className="screen">
       <div className="screen-content">
-        {/* Reha-Schalter + Kurzblock „Reha heute“: eine Karte, erstes Element der Startseite (E1, B3) */}
+        <PageHeader active="dashboard" onNavigate={onNavigate} summary={summary} action={startButton} />
+
+        <div className="wide:hidden mb-5">{startButton}</div>
+        {startError && (
+          <div className="card text-sm text-negative" role="alert">{startError}</div>
+        )}
+
+        {/* Reha-Schalter + Kurzblock „Reha heute“: eine Karte, direkt unter dem Start-Knopf (E1, B3) */}
         <RehabTodayCard
           program={program}
           rehab={rehab}
@@ -259,22 +296,6 @@ export default function Dashboard({ onNavigate }) {
           onOpen={mode => onNavigate('rehab', { mode })}
           onNavigate={onNavigate}
         />
-
-        {/* Header */}
-        <div className={rehabOn ? 'mb-3' : 'mb-5'}>
-          <h1 className="text-white num">
-            {!planReady
-              ? '…'
-              : rehabOn
-                ? `Reha · ${dayName(day, activeLog?.program ?? program)}`
-                : `Woche ${week} · ${dayName(day, activeLog?.program ?? program)}`}
-          </h1>
-          <p className="text-muted text-sm mt-1">
-            {rehabOn
-              ? weekSubline(week, rehabActives)
-              : <>{PROGRAM_LABELS[program]}{lastDateLabel ? ` · Letztes Training ${lastDateLabel}` : ''}</>}
-          </p>
-        </div>
 
         {/* Reha: Rückstufungs-Banner oder Morgenabfrage (UX 05/06, nie zusammen) */}
         {rehabCheck.showBanner && (
@@ -288,27 +309,27 @@ export default function Dashboard({ onNavigate }) {
 
         {/* Pausen-Deload: Vorschlag nach langer Trainingspause */}
         {showPauseDeloadPrompt && (
-          <div className="card mb-4">
+          <div className="card">
             <div className="flex items-start gap-3">
-              <span className="text-sky-300 flex-shrink-0 mt-0.5"><IconAlert size={20} /></span>
+              <span className="text-warning flex-shrink-0 mt-0.5"><IconAlert size={20} /></span>
               <div className="flex-1">
-                <div className="text-sky-300 font-medium text-sm mb-1">
+                <div className="text-warning font-medium text-sm mb-1">
                   {daysSince(lastTs)} Tage Pause erkannt
                 </div>
-                <div className="text-xs text-muted mb-3">
+                <div className="text-sm text-muted mb-3">
                   Nach mehr als {PAUSE_DELOAD_DAYS} Tagen ohne Training empfiehlt sich eine Deload-Woche
                   mit −10 % Gewicht. Dein Training Max bleibt gespeichert, danach geht es automatisch
                   wieder bei 100 % weiter.
                 </div>
                 <div className="flex gap-2">
                   <button
-                    className="flex-1 h-[44px] rounded-full bg-white text-black text-sm font-semibold active:scale-[.98] transition-transform"
+                    className="flex-1 h-[44px] rounded-ctl btn-fill text-sm font-semibold transition-colors"
                     onClick={handleStartPauseDeload}
                   >
                     Deload-Woche starten
                   </button>
                   <button
-                    className="h-[44px] px-4 rounded-full text-muted text-sm font-medium active:scale-[.98] transition-transform"
+                    className="h-[44px] px-4 rounded-ctl text-muted text-sm font-medium transition-colors"
                     onClick={handleDeclinePauseDeload}
                   >
                     Nein danke
@@ -321,7 +342,7 @@ export default function Dashboard({ onNavigate }) {
 
         {/* Laufende Deload-Woche (automatisch nach Pause ODER manuell gewählt) */}
         {pauseDeload && (
-          <div className="card mb-4 text-xs text-muted">
+          <div className="card text-xs text-muted">
             {pauseDeload.manual ? 'Wiedereinstiegs-Deload aktiv' : 'Deload-Woche aktiv'} — noch {pauseDeload.remainingSessions} Einheit
             {pauseDeload.remainingSessions === 1 ? '' : 'en'} mit
             {' '}−{Math.round((1 - pauseDeload.factor) * 100)} % Gewicht. Training Max ist eingefroren.
@@ -330,12 +351,12 @@ export default function Dashboard({ onNavigate }) {
 
         {/* Deload-Banner */}
         {!showPauseDeloadPrompt && deloadSuggestions?.length > 0 && (
-          <div className="card mb-4">
+          <div className="card">
             <div className="flex items-start gap-3">
-              <span className="text-amber-300 flex-shrink-0 mt-0.5"><IconAlert size={20} /></span>
+              <span className="text-warning flex-shrink-0 mt-0.5"><IconAlert size={20} /></span>
               <div className="flex-1">
-                <div className="text-amber-300 font-medium text-sm mb-1">Deload empfohlen</div>
-                <div className="text-xs text-muted mb-3">
+                <div className="text-warning font-medium text-sm mb-1">Deload empfohlen</div>
+                <div className="text-sm text-muted mb-3">
                   <span className="font-medium text-muted">
                     {deloadSuggestions.map(s => s.exerciseName).join(', ')}
                   </span>
@@ -343,13 +364,13 @@ export default function Dashboard({ onNavigate }) {
                 </div>
                 <div className="flex gap-2">
                   <button
-                    className="flex-1 h-[44px] rounded-full bg-white text-black text-sm font-semibold active:scale-[.98] transition-transform"
+                    className="flex-1 h-[44px] rounded-ctl btn-fill text-sm font-semibold transition-colors"
                     onClick={handleConfirmDeload}
                   >
                     Deload durchführen (−10%)
                   </button>
                   <button
-                    className="h-[44px] px-4 rounded-full text-muted text-sm font-medium active:scale-[.98] transition-transform"
+                    className="h-[44px] px-4 rounded-ctl text-muted text-sm font-medium transition-colors"
                     onClick={handleIgnoreDeload}
                   >
                     Ignorieren
@@ -362,7 +383,7 @@ export default function Dashboard({ onNavigate }) {
 
         {/* Backup-Hinweis */}
         {showBackupBanner && (
-          <div className="card mb-4">
+          <div className="card">
             <div className="flex items-center gap-3">
               <span className="text-muted flex-shrink-0"><IconDownload size={18} /></span>
               <div className="flex-1 text-xs text-muted">
@@ -373,7 +394,7 @@ export default function Dashboard({ onNavigate }) {
               </div>
               <button
                 onClick={() => exportBackup()}
-                className="h-[44px] px-4 rounded-full bg-white text-black text-xs font-semibold active:scale-[.98] transition-transform flex-shrink-0"
+                className="h-[44px] px-4 rounded-ctl btn-fill text-xs font-semibold transition-colors flex-shrink-0"
               >
                 Jetzt sichern
               </button>
@@ -381,19 +402,27 @@ export default function Dashboard({ onNavigate }) {
           </div>
         )}
 
-        {/* Aktuelle Einheit */}
-        <div>
-          {!planReady && (
-            <div className="mb-4 text-xs text-faint">Plan wird geladen…</div>
-          )}
+        <StatGrid>
+          <StatTile Icon={IconCalendar} value={week ?? '–'} label="Aktuelle Woche" />
+          <StatTile Icon={IconClock} value={restDays ?? '–'} unit={restDays == null ? null : restDays === 1 ? 'Tag' : 'Tage'} label={`Pause · ${rest.word}`} tone={rest.tone} />
+          <StatTile Icon={IconBarbell} value={recentLogs?.length ?? '–'} label="Einheiten gesamt" />
+          <StatTile Icon={IconTrophy} value={totalPRs ?? '–'} label="Rekorde" />
+        </StatGrid>
 
+        <div className="wide:grid wide:grid-cols-2 wide:gap-5 wide:items-start">
+        {/* Aktuelle Einheit */}
+        <div className="mb-5">
           {workoutPreview.length > 0 && (
             <div className="card !mb-0 !py-1">
-              <div className="flex justify-between items-baseline pt-3 pb-1.5">
-                <h2 className="text-base font-medium text-white">Heute, {workoutPreview.length} Übungen</h2>
+              <div className="flex justify-between items-center gap-3 pt-3 pb-2">
+                <div className="min-w-0">
+                  <h2 className="card-title num"><IconBarbell size={18} /> {rehabOn ? `Reha · ${dayLabel}` : `Woche ${week} · ${dayLabel}`}</h2>
+                  <p className="text-xs text-faint mt-0.5">{rehabOn ? weekSubline(week, rehabActives) : PROGRAM_LABELS[program]}</p>
+                </div>
+                {activeLog && <span className="pill pill-ok flex-shrink-0">Läuft</span>}
               </div>
               {workoutPreview.map(e => (
-                <div key={e.id} className="flex justify-between items-center min-h-[48px] border-t border-rule first-of-type:border-t-0">
+                <div key={e.id} className="flex justify-between items-center min-h-[48px] border-t border-rule">
                   <div className="min-w-0 pr-3">
                     <div className="text-sm font-medium text-white truncate">{e.name}</div>
                     <div className="text-xs text-faint mt-0.5 num">
@@ -405,7 +434,7 @@ export default function Dashboard({ onNavigate }) {
                       })()}
                     </div>
                   </div>
-                  <span className={`text-base font-medium num whitespace-nowrap ${e.exercise?.type === 'main' ? 'text-primary' : 'text-white'}`}>
+                  <span className={`text-base font-semibold num whitespace-nowrap ${e.exercise?.type === 'main' ? 'text-primary' : 'text-white'}`}>
                     {formatWeight(e.exercise, e.weight)}
                   </span>
                 </div>
@@ -423,32 +452,13 @@ export default function Dashboard({ onNavigate }) {
             </div>
           )}
 
-          {activeLog && (
-            <div className="mt-3 text-xs text-muted bg-surface rounded-2xl px-4 py-3">
-              Aktive Einheit erkannt. Beim Starten wird diese Einheit fortgesetzt.
-            </div>
-          )}
-
-          <button className="btn-primary mt-4"
-            onClick={handleStartWorkout} disabled={starting || !planReady}>
-            {starting
-              ? 'Training wird gestartet...'
-              : <>{activeLog ? 'Training fortsetzen' : 'Training starten'}</>}
-          </button>
-
-          {startError && (
-            <div className="mt-3 text-xs text-negative bg-surface rounded-2xl px-4 py-3">
-              {startError}
-            </div>
-          )}
-
-          {/* Wochenpunkte + Serie ab Phase 2 unter dem Start-Knopf (Falz, C3) */}
+          {/* Wochenpunkte + Serie ab Phase 2 unter dem Plan (C3) */}
           {planReady && rehabOn && rehabActives.some(r => (r.phase ?? 1) >= 2) && rehabActives.some(r => dailyBlockDef(r)) && <RehabWeekRow rehab={rehabActives[0]} />}
 
-          {/* Phase + Kriterien: eigene Zeile unter dem Start-Knopf (UX B3, Falz) */}
+          {/* Phase + Kriterien: eigene Zeile unter dem Plan (UX B3) */}
           {planReady && rehabOn && <RehabPhaseRows states={rehabActives} onNavigate={onNavigate} />}
 
-          {/* Schmerzregel als Fußzeile unter dem Start-Knopf (UX B3: hält den Knopf über dem Falz) */}
+          {/* Schmerzregel als Fußzeile unter dem Plan (UX B3) */}
           {rehabOn && !rehabCheck.showBanner && !rehabCheck.showPoll && (
             <p className="text-[13px] text-muted mt-3 leading-snug">
               Schmerzregel: beim Üben höchstens{' '}
@@ -484,12 +494,12 @@ export default function Dashboard({ onNavigate }) {
                 const candidates = getSwapCandidates(slot, allExercises, rehab, program)
                 const selected = selections[slot.id] ?? slot.id
                 return (
-                  <div key={slot.id} className="bg-surface rounded-2xl px-4 py-3">
+                  <div key={slot.id} className="bg-surface rounded-2xl px-4 py-3 border border-edge">
                     <div className="text-xs text-faint mb-1">{slotGroupLabel(slot)}</div>
                     <select
                       value={selected}
                       onChange={e => handleSelectionChange(slot.id, e.target.value)}
-                      className="w-full bg-raised text-white px-3 py-2 rounded-xl text-sm outline-none"
+                      className="field w-full"
                     >
                       {candidates.map(option => {
                         const chosenElsewhere = Object.entries(selections).some(
@@ -513,13 +523,11 @@ export default function Dashboard({ onNavigate }) {
 
         {/* Letzte Einheiten */}
         {recentLogs && recentLogs.length > 0 && (
-          <div className="mt-5">
-            <h2 className="text-base font-medium text-white mb-2">
-              Letzte Einheiten
-            </h2>
-            <div className="card !py-1">
+          <div className="card !py-1">
+            <h2 className="card-title pt-3 pb-2"><IconList size={18} /> Letzte Einheiten</h2>
+            <div>
               {recentLogs.slice(0, 3).map(log => (
-                <div key={log.id} className="flex justify-between items-center min-h-[52px] border-t border-rule first:border-t-0">
+                <div key={log.id} className="flex justify-between items-center min-h-[52px] border-t border-rule">
                   <div>
                     <div className="text-sm font-medium text-white">
                       Woche {log.week} · {dayName(log.day, log.program ?? 'sbs')}
@@ -534,17 +542,6 @@ export default function Dashboard({ onNavigate }) {
             </div>
           </div>
         )}
-
-        {/* Stats */}
-        <div className="grid grid-cols-2 bg-surface rounded-2xl mt-3">
-          <div className="px-4 py-3">
-            <div className="text-xs text-faint">Aktuelle Woche</div>
-            <div className="text-base font-medium num mt-0.5">{week ?? '–'}</div>
-          </div>
-          <div className="px-4 py-3 border-l border-rule">
-            <div className="text-xs text-faint">Einheiten gesamt</div>
-            <div className="text-base font-medium num mt-0.5">{recentLogs?.length ?? '–'}</div>
-          </div>
         </div>
       </div>
       {showAdjusted && rehabOn && (

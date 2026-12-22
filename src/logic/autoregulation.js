@@ -213,8 +213,8 @@ export function previewTMChange(exercise, exLog) {
     pct,
     label: exercise.type === 'accessory'
       ? (delta > 0
-        ? { text: `+${delta} kg`, color: 'text-green-400' }
-        : { text: '±0 kg (Ziel-RIR erreicht)', color: 'text-slate-400' })
+        ? { text: `+${delta} kg`, color: 'text-positive' }
+        : { text: '±0 kg (Ziel-RIR erreicht)', color: 'text-muted' })
       : getAdjustmentLabel(pct),
   }
 }
@@ -601,10 +601,10 @@ export async function applyDeload(exerciseIds) {
  * Beschreibung der TM-Anpassung für die UI.
  */
 export function getAdjustmentLabel(adjustment) {
-  if (adjustment <= -0.05) return { text: '−5% (zu schwer)', color: 'text-red-400' }
-  if (adjustment <= -0.02) return { text: '−2% (etwas schwer)', color: 'text-orange-400' }
-  if (adjustment === 0) return { text: '±0% (perfekt)', color: 'text-slate-400' }
-  if (adjustment <= 0.01) return { text: '+1% (leicht)', color: 'text-green-400' }
-  if (adjustment <= 0.02) return { text: '+2% (einfach)', color: 'text-green-400' }
-  return { text: '+3% (sehr einfach)', color: 'text-emerald-400' }
+  if (adjustment <= -0.05) return { text: '−5% (zu schwer)', color: 'text-negative' }
+  if (adjustment <= -0.02) return { text: '−2% (etwas schwer)', color: 'text-warning' }
+  if (adjustment === 0) return { text: '±0% (perfekt)', color: 'text-muted' }
+  if (adjustment <= 0.01) return { text: '+1% (leicht)', color: 'text-positive' }
+  if (adjustment <= 0.02) return { text: '+2% (einfach)', color: 'text-positive' }
+  return { text: '+3% (sehr einfach)', color: 'text-positive' }
 }

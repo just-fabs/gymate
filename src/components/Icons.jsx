@@ -1,6 +1,6 @@
 import React from 'react'
 
-function Svg({ size = 16, className = '', filled = false, strokeWidth = 2, children }) {
+function Svg({ size = 16, className = '', filled = false, strokeWidth = 1.8, children }) {
   return (
     <svg
       width={size} height={size} viewBox="0 0 24 24"

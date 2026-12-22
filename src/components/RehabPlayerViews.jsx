@@ -7,8 +7,8 @@ import { doseLabel, setSubline } from '../logic/rehabBlock'
 
 export const fmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 
-const ghostBtn = 'h-16 min-h-[64px] shrink-0 rounded-full border border-control text-white text-[13px] font-medium flex flex-col items-center justify-center gap-0.5 active:scale-[.98] transition-transform'
-const whiteBtn = 'h-16 min-h-[64px] shrink-0 rounded-full bg-white text-black text-base font-semibold flex items-center justify-center gap-2 active:scale-[.98] transition-transform'
+const ghostBtn = 'h-16 min-h-[64px] shrink-0 rounded-ctl border border-control text-white text-[13px] font-medium flex flex-col items-center justify-center gap-0.5 transition-colors'
+const whiteBtn = 'h-16 min-h-[64px] shrink-0 rounded-ctl btn-fill text-base font-semibold flex items-center justify-center gap-2 transition-colors'
 
 // ─── Bausteine ─────────────────────────────────────────────────────────────
 
@@ -19,7 +19,7 @@ export function Segments({ plan, state }) {
       {plan.map((ex, i) => {
         const done = state.skipped[i] || state.segs.every((s, k) => !(s.ex === i && s.kind === 'work') || state.done[k])
         const cur = state.segs[state.idx].ex === i
-        return <span key={ex.key} className={`h-1 flex-1 rounded-full ${done ? 'bg-white' : cur ? 'bg-[#8f8c88]' : 'bg-control'}`} />
+        return <span key={ex.key} className={`h-1 flex-1 rounded-full ${done ? 'bg-primary' : cur ? 'bg-primary/50' : 'bg-control'}`} />
       })}
     </div>
   )
@@ -45,7 +45,7 @@ export function SetDots({ total, current, done }) {
 function Bar({ value }) {
   return (
     <div className="w-3/4 h-1.5 rounded-full bg-control overflow-hidden" role="presentation">
-      <div className="h-full bg-white rounded-full" style={{ width: `${Math.round((value ?? 0) * 100)}%` }} />
+      <div className="h-full bg-primary rounded-full" style={{ width: `${Math.round((value ?? 0) * 100)}%` }} />
     </div>
   )
 }
@@ -59,7 +59,7 @@ function Stepper({ ex, onHold }) {
         disabled={ex.holdS <= lo} onClick={() => set(-5)}>−</button>
       <div className="text-center min-w-[72px]" role="group" aria-label="Haltezeit">
         <div className="text-2xl font-semibold num leading-none">{ex.holdS} s</div>
-        <div className="text-[11px] text-faint mt-1">Haltezeit</div>
+        <div className="text-[12px] text-faint mt-1">Haltezeit</div>
       </div>
       <button type="button" aria-label="5 Sekunden mehr" className="w-[44px] h-[44px] rounded-full bg-active text-xl font-medium flex items-center justify-center disabled:opacity-30"
         disabled={ex.holdS >= hi} onClick={() => set(5)}>+</button>
@@ -71,7 +71,7 @@ function Stepper({ ex, onHold }) {
 
 function Label({ children }) { return <div className="text-sm text-muted mb-1">{children}</div> }
 const Big = ({ size = 128, dim, children }) => (
-  <div role="timer" aria-live="off" className={`font-semibold num leading-none tracking-tight ${dim ? 'text-[#8f8c88]' : 'text-white'}`}
+  <div role="timer" aria-live="off" className={`font-semibold num leading-none tracking-tight ${dim ? 'text-hint' : 'text-white'}`}
     style={{ fontSize: size }}>{children}</div>
 )
 
@@ -120,7 +120,7 @@ export function Surface({ v, state, flash, msg, reduced, onHold, onExtend, onTem
         </div>
         <RepDots total={v.repsTotal} current={v.manual ? v.repsDone : v.rep} />
         <button type="button" onClick={e => { e.stopPropagation(); onTempo() }}
-          className="mt-4 min-h-[44px] px-4 rounded-full border border-control text-[13px] text-white">
+          className="mt-4 min-h-[44px] px-4 rounded-ctl border border-control text-[13px] text-white">
           {ex.tempoS ? `Takt ${ex.tempoS} s · ändern` : 'Selbst zählen · ändern'}
         </button>
       </>
@@ -143,12 +143,12 @@ export function Surface({ v, state, flash, msg, reduced, onHold, onExtend, onTem
           <div className="mt-5 flex flex-col items-center gap-4">
             {!(ex.holdRange && ex.holdRange[0] >= ex.holdRange[1]) && <Stepper ex={ex} onHold={onHold} />}
             <button type="button" onClick={e => { e.stopPropagation(); onExtend() }}
-              className="min-h-[44px] px-5 rounded-full border border-control text-sm font-medium text-white">+15 s Zeit</button>
+              className="min-h-[44px] px-5 rounded-ctl border border-control text-sm font-medium text-white">+15 s Zeit</button>
           </div>
         )}
         {ex.mode !== 'hold' && !dim && (
           <button type="button" onClick={e => { e.stopPropagation(); onExtend() }}
-            className="mt-5 min-h-[44px] px-5 rounded-full border border-control text-sm font-medium text-white">+15 s Zeit</button>
+            className="mt-5 min-h-[44px] px-5 rounded-ctl border border-control text-sm font-medium text-white">+15 s Zeit</button>
         )}
         {prevName && <div className="text-xs text-faint mt-5">Davor: {prevName} ✓</div>}
       </>
@@ -181,7 +181,7 @@ export function Surface({ v, state, flash, msg, reduced, onHold, onExtend, onTem
       {!paused && showTapHint && seg.kind !== 'switch' && !(v.manual) && (
         <div className="absolute bottom-3 text-xs text-faint">Tipp irgendwo hier: Pause</div>
       )}
-      {flash && !reduced && <div className="absolute inset-0 bg-white/90 pointer-events-none" aria-hidden="true" />}
+      {flash && !reduced && <div className="absolute inset-0 bg-primary/80 pointer-events-none" aria-hidden="true" />}
       {msg && (
         <div className={`absolute top-3 text-sm font-semibold ${flash && !reduced ? 'text-black' : 'text-white'}`} role="status">Satz geschafft</div>
       )}
@@ -193,7 +193,7 @@ function RepDots({ total, current }) {
   return (
     <div className="flex gap-1.5 mt-4" role="img" aria-label={`${current} von ${total}`}>
       {Array.from({ length: total }, (_, i) => (
-        <span key={i} className={`w-2.5 h-2.5 rounded-full ${i < current ? 'bg-white' : 'bg-control'}`} />
+        <span key={i} className={`w-2.5 h-2.5 rounded-full ${i < current ? 'bg-primary' : 'bg-control'}`} />
       ))}
     </div>
   )
@@ -265,7 +265,7 @@ export function RunView({
         </div>
       )}
       {soundOff && (
-        <button type="button" onClick={onEnableSound} className="self-start min-h-[44px] px-3 rounded-full bg-raised text-[13px] text-white">
+        <button type="button" onClick={onEnableSound} className="self-start min-h-[44px] px-3 rounded-ctl bg-raised text-[13px] text-white">
           Ton aus. Tippe, um ihn zu starten
         </button>
       )}
@@ -317,7 +317,7 @@ export function ReadyView({ plan, durationText, seriesCount, phase, chips, wakeM
               <h2 className="text-sm font-semibold text-white">{therapyNames.head(g)}</h2>
               <span className="text-xs text-muted num whitespace-nowrap">ca. {Math.max(1, Math.round(g.totalS / 60))} Min</span>
             </div>
-            <div className="bg-surface rounded-2xl px-4 py-1">
+            <div className="bg-surface rounded-2xl px-4 py-1 border border-edge">
               {g.items.map(e => (
                 <div key={e.key} className="flex justify-between items-center min-h-[48px] border-t border-rule first:border-t-0 gap-3 py-1">
                   <span className="min-w-0">
@@ -333,7 +333,7 @@ export function ReadyView({ plan, durationText, seriesCount, phase, chips, wakeM
         ))
       ) : (
         <>
-          <div className="bg-surface rounded-2xl px-4 py-1">
+          <div className="bg-surface rounded-2xl px-4 py-1 border border-edge">
             {plan.map(e => (
               <div key={e.key} className="flex justify-between items-center min-h-[48px] border-t border-rule first:border-t-0 gap-3">
                 <span className="text-sm font-medium text-white">{e.name}</span>
@@ -349,7 +349,7 @@ export function ReadyView({ plan, durationText, seriesCount, phase, chips, wakeM
       {aside.length > 0 && (
         <section aria-label="Nebenbei" data-testid="reha-aside">
           <h2 className="text-sm font-semibold text-white mb-1.5">Nebenbei</h2>
-          <div className="bg-surface rounded-2xl px-4 py-1">
+          <div className="bg-surface rounded-2xl px-4 py-1 border border-edge">
             {aside.map(a => {
               const on = !!ticked[a.id]
               return (
@@ -359,7 +359,7 @@ export function ReadyView({ plan, durationText, seriesCount, phase, chips, wakeM
                     <span className="block text-sm font-medium text-white">{a.label}{a.group ? ` · ${a.group}` : ''}</span>
                     <span className="block text-xs text-faint">{a.dose}</span>
                   </span>
-                  <span aria-hidden="true" className={`w-6 h-6 rounded-full flex-shrink-0 flex items-center justify-center ${on ? 'bg-white text-black' : 'border-2 border-control'}`}>{on && <IconCheck size={14} strokeWidth={3} />}</span>
+                  <span aria-hidden="true" className={`w-6 h-6 rounded-full flex-shrink-0 flex items-center justify-center ${on ? 'sel' : 'border-2 border-control'}`}>{on && <IconCheck size={14} strokeWidth={3} />}</span>
                 </button>
               )
             })}
@@ -371,7 +371,7 @@ export function ReadyView({ plan, durationText, seriesCount, phase, chips, wakeM
         Handy gut sichtbar hinstellen. {wakeSupported ? 'Der Bildschirm bleibt an, ' : ''}Ton und Vibration sagen dir, wann es weitergeht. Die Sätze laufen von selbst.
       </p>
       {wakeMissing && (
-        <p className="text-[13px] text-muted leading-snug bg-surface rounded-2xl px-4 py-3">
+        <p className="text-[13px] text-muted leading-snug bg-surface rounded-2xl px-4 py-3 border border-edge">
           Dein Gerät hält den Bildschirm nicht von selbst an. Stelle die Anzeigedauer in den Handy-Einstellungen länger.
         </p>
       )}
@@ -400,8 +400,8 @@ export function PainView({ title, summary, error, onPick, onWarn, current = null
       <div className="grid grid-cols-6 gap-2 mt-2 shrink-0" role="group" aria-label="Schmerz von 0 bis 10">
         {Array.from({ length: 11 }, (_, i) => (
           <button key={i} type="button" onClick={() => onPick(i)} aria-pressed={current === i}
-            className={`h-14 min-h-[56px] rounded-2xl border text-xl font-medium num active:scale-95 transition-transform
-              ${current === i ? 'bg-white text-black border-white' : 'border-control text-white'}`}>{i}</button>
+            className={`h-14 min-h-[56px] rounded-2xl border text-xl font-medium num transition-colors
+              ${current === i ? 'sel border-transparent' : 'border-control text-white'}`}>{i}</button>
         ))}
       </div>
       {error && <p className="text-[13px] text-negative" role="alert">{error}</p>}
@@ -432,8 +432,8 @@ export function PainMultiView({ groups, values, onChange, onDone, onWarn, error,
             <div className="grid grid-cols-6 gap-2" role="group" aria-label={`Schmerz von 0 bis 10, ${g.title}`}>
               {Array.from({ length: 11 }, (_, i) => (
                 <button key={i} type="button" onClick={() => onChange(g.key, i)} aria-pressed={v === i}
-                  className={`h-12 min-h-[48px] rounded-2xl border text-lg font-medium num active:scale-95 transition-transform
-                    ${v === i ? 'bg-white text-black border-white' : 'border-control text-white'}`}>{i}</button>
+                  className={`h-12 min-h-[48px] rounded-2xl border text-lg font-medium num transition-colors
+                    ${v === i ? 'sel border-transparent' : 'border-control text-white'}`}>{i}</button>
               ))}
             </div>
             {v != null && (
@@ -472,7 +472,7 @@ export function ResultView({
         </div>
       </div>
 
-      <div className="bg-surface rounded-2xl px-4 py-3 flex items-center justify-between">
+      <div className="bg-surface rounded-2xl px-4 py-3 flex items-center justify-between border border-edge">
         <div>
           <div className="text-xs text-faint">Schmerz beim Üben</div>
           {Number.isFinite(pain) ? (
@@ -481,7 +481,7 @@ export function ResultView({
           ) : <div className="text-sm text-muted mt-1">Nicht angegeben</div>}
         </div>
         {undoLeft > 0 && (
-          <button type="button" onClick={onChangePain} className="min-h-[44px] px-4 rounded-full bg-raised text-sm font-semibold text-white">Ändern · {undoLeft} s</button>
+          <button type="button" onClick={onChangePain} className="min-h-[44px] px-4 rounded-ctl bg-raised text-sm font-semibold text-white">Ändern · {undoLeft} s</button>
         )}
       </div>
 
@@ -496,20 +496,20 @@ export function ResultView({
       )}
 
       {suggestion && (
-        <div className="bg-surface rounded-2xl px-4 py-3" data-testid="reha-suggestion">
+        <div className="bg-surface rounded-2xl px-4 py-3 border border-edge" data-testid="reha-suggestion">
           <div className="text-sm font-semibold text-white">Rotation auf {suggestion.to} s steigern?</div>
           <p className="text-[13px] text-muted mt-1 leading-snug">
             {suggestion.days} Tage in Folge mit komplettem Kern und Schmerz höchstens 3. Jetzt {suggestion.from} s, vorgeschlagen {suggestion.to} s
             (höchstens 30 s).
           </p>
           <div className="flex gap-2 mt-3">
-            <button type="button" onClick={onApplySuggestion} className="flex-1 h-[44px] rounded-full bg-raised text-white text-sm font-semibold">Übernehmen</button>
-            <button type="button" onClick={onDeclineSuggestion} className="h-[44px] px-4 rounded-full text-muted text-sm font-medium">Nicht jetzt</button>
+            <button type="button" onClick={onApplySuggestion} className="flex-1 h-[44px] rounded-ctl bg-raised text-white text-sm font-semibold">Übernehmen</button>
+            <button type="button" onClick={onDeclineSuggestion} className="h-[44px] px-4 rounded-ctl text-muted text-sm font-medium">Nicht jetzt</button>
           </div>
         </div>
       )}
 
-      <div className="bg-surface rounded-2xl px-4 py-3 flex items-end justify-between gap-3">
+      <div className="bg-surface rounded-2xl px-4 py-3 flex items-end justify-between gap-3 border border-edge">
         <WeekDots dots={dots} />
         <SeriesBlock count={count} showZero={showZero} />
       </div>

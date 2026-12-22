@@ -101,9 +101,17 @@ Warm-up checkboxes live only in Workout.jsx state (never persisted, never in sta
 
 Accessories: TM increases +2.5 kg (RIR 2+ over target) or +1.25 kg (RIR 1 over) and never decreases.
 
-### UI Conventions
+### UI Conventions (Design „Lifeboard“)
 
-CSS utility classes defined in `src/index.css` (used everywhere): `.screen`, `.screen-content`, `.card`, `.btn-primary`, `.btn-secondary`, `.stepper-btn`, `.label-sm`, `.value-lg`, `.badge-main`, `.badge-variation`, `.badge-accessory`. Tailwind custom colors: `primary`, `primary-dark`, `surface-2`, `surface-3`.
+Always dark, near-black background with a faint green shimmer (`body::before` in `src/index.css`), thin borders instead of filled areas, one accent (emerald). Tokens live in `tailwind.config.js` — never hard-code hex values in components (exceptions: `chartTheme.js`, `BarbellView`, `AnatomyFigure`, `MovementLoop`).
+
+- **Colors carry meaning:** `primary`/`positive` green = ok, `warning` amber = attention, `negative` rose = problem. Status is never color-only — always add a word or number. `muted`/`faint`/`hint` = text levels; `rule` (divider) < `edge` (card border) < `control` (buttons, inputs). `surface`, `inner`, `raised` are translucent — overlays, menus and toasts must use the opaque `bg-sheet`.
+- **Classes in `src/index.css`:** `.card`, `.card-title` (17 px + green icon), `.btn-primary` (gradient + glow, one per view), `.btn-fill` (confirm, tinted, no glow), `.btn-secondary`, `.btn-danger`, `.sel` (selected option), `.field` (inputs), `.pill` + `.pill-ok/-warn/-bad`, `.bar-track`/`.bar-fill`, `.stepper-btn`, `.label-sm`, `.value-lg`, `.num` (tabular digits).
+- **Glow only** on logo, active tab, `.btn-primary`. No drop shadows.
+- **Sizes:** font sizes are fixed px (`text-xs` 13, `text-sm` 14, `text-base` 15, `text-lg` 17), nothing below 12 px. Tap targets ≥ 44 px. Radii: card 16, tile 14, inner card 12, buttons/fields 10 (`rounded-ctl`).
+- **Motion:** only `transition-colors` (.15s) and bar fill (.4s); off under `prefers-reduced-motion`.
+- **Layout:** breakpoint `wide` (≥ 897 px) = two columns, max 1232 px, tabs on top via `PageHeader.jsx`; below that one column, 2×2 tiles (`StatTile.jsx`) and `BottomNav`. `Dashboard` renders its start button twice (header on `wide`, below the summary on mobile), one always hidden. Focus screens (Workout, RehabPhase, LoadBlock) stay 640 px wide without tabs.
+- Charts share `components/chartTheme.js`.
 
 ### PWA Setup
 

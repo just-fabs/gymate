@@ -7,6 +7,7 @@ import { PLATE_GREYS } from "../components/BarbellView"
 import { calcBMR } from '../logic/calories'
 import { exportBackup, daysSince, getLocalBackup, restoreLocalBackup, resetProgress as resetProgressData, parseBackup, applyImport, EMPTY_BODY_DATA } from '../logic/backup'
 import { IconCheck, IconAlert, IconDownload, IconUpload, IconLock } from '../components/Icons'
+import PageHeader from '../components/PageHeader'
 import ProgramSwitch from '../components/ProgramSwitch'
 import { primeAudio, beep } from '../logic/pause'
 import { allowedFrequencies, normalizeSchedule } from '../logic/program'
@@ -45,8 +46,7 @@ function TMInput({ exercise, onUpdate, frozen = false }) {
           onBlur={save}
           disabled={frozen}
           aria-label={frozen ? `${exercise.name}: TM eingefroren während Reha` : undefined}
-          className="w-20 bg-surface-2 text-white text-right px-2 py-1 rounded-lg
-                     border border-rule text-sm outline-none focus:border-white/40
+          className="field num text-right w-24
                      disabled:opacity-40"
           step="2.5"
           min="0"
@@ -54,6 +54,19 @@ function TMInput({ exercise, onUpdate, frozen = false }) {
         <span className="text-faint text-sm">kg</span>
       </div>
     </div>
+  )
+}
+
+/** Schalter: Stellung zusätzlich als Wort, nicht nur über Farbe. */
+function Toggle({ on, onClick, label }) {
+  return (
+    <button type="button" role="switch" aria-checked={!!on} aria-label={label} onClick={onClick}
+      className="min-h-[44px] pl-3 flex items-center gap-2 flex-shrink-0 text-xs text-faint">
+      <span aria-hidden="true">{on ? 'An' : 'Aus'}</span>
+      <span aria-hidden="true" className={`block w-12 h-7 rounded-full p-1 transition-colors ${on ? 'bg-primary' : 'bg-control'}`}>
+        <span className={`block w-5 h-5 rounded-full ${on ? 'ml-5 bg-ground' : 'bg-muted'}`} />
+      </span>
+    </button>
   )
 }
 
@@ -88,7 +101,7 @@ function PlateRow({ size, count, onChange }) {
   )
 }
 
-export default function Einstellungen() {
+export default function Einstellungen({ onNavigate }) {
   const [program, setProgram]             = useState('sbs')
   const [frequency, setFrequency]         = useState(3)
   const [barbellWeight, setBarbellWeight] = useState(20)
@@ -326,18 +339,19 @@ export default function Einstellungen() {
   return (
     <div className="screen">
       <div className="screen-content">
-        <div className="flex justify-between items-center mb-4">
-          <h1 className="text-white">Einstellungen</h1>
-          {saved && (
-            <span className="text-positive text-sm animate-pulse flex items-center gap-1">
-              <IconCheck size={13} /> Gespeichert
-            </span>
-          )}
-        </div>
+        <PageHeader active="einstellungen" onNavigate={onNavigate} title="Einstellungen"
+          summary="Änderungen werden sofort gespeichert." />
+        {saved && (
+          <div role="status" className="fixed z-[70] top-4 right-4 bg-sheet border border-primary/50 rounded-ctl min-h-[44px] px-4 text-primary-light text-sm flex items-center gap-2">
+            <IconCheck size={18} /> Gespeichert
+          </div>
+        )}
+
+        <div className="wide:columns-2 wide:gap-5">
 
         {/* Trainingsprogramm */}
-        <div className="card mb-3">
-          <h2 className="text-base font-medium text-white mb-3">Trainingsprogramm</h2>
+        <div className="card break-inside-avoid">
+          <h2 className="card-title mb-3">Trainingsprogramm</h2>
           <ProgramSwitch program={program} onChange={saveProgram} disabled={!!activeLog || !!rehabActive} />
           {rehabActive && !activeLog && (
             <div className="text-xs text-faint mt-1 text-center">
@@ -352,16 +366,16 @@ export default function Einstellungen() {
         </div>
 
         {/* Trainingsfrequenz */}
-        <div className="card mb-3">
-          <h2 className="text-base font-medium text-white mb-3">Trainingsfrequenz</h2>
+        <div className="card break-inside-avoid">
+          <h2 className="card-title mb-3">Trainingsfrequenz</h2>
           <div className="grid grid-cols-4 gap-2">
             {frequencyOptions.map(f => (
               <button
                 key={f}
                 onClick={() => saveFrequency(f)}
-                className={`py-2 rounded-xl font-semibold text-sm transition-all
+                className={`min-h-[44px] rounded-ctl font-semibold text-sm transition-colors
                   ${frequency === f
-                    ? 'bg-white text-black'
+                    ? 'sel'
                     : 'bg-raised text-muted'}`}
               >
                 {f}×
@@ -381,8 +395,8 @@ export default function Einstellungen() {
         </div>
 
         {/* Körperdaten */}
-        <div className="card mb-3">
-          <h2 className="text-base font-medium text-white mb-1">Körperdaten</h2>
+        <div className="card break-inside-avoid">
+          <h2 className="card-title mb-1">Körperdaten</h2>
           <p className="text-xs text-faint mb-3">
             Grundlage für die Kalorienschätzung nach jeder Einheit (Grundumsatz nach Mifflin-St-Jeor).
           </p>
@@ -401,8 +415,7 @@ export default function Einstellungen() {
                     value={bodyData[key] ?? ''}
                     onChange={e => updateBodyField(key, e.target.value)}
                     onBlur={() => saveBodyData()}
-                    className="w-20 bg-surface-2 text-white text-right px-2 py-1 rounded-lg
-                               border border-rule text-sm outline-none focus:border-white/40"
+                    className="field num text-right w-24"
                     step={step}
                     min="0"
                   />
@@ -421,8 +434,8 @@ export default function Einstellungen() {
                   <button
                     key={value}
                     onClick={() => saveSex(value)}
-                    className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all
-                      ${bodyData.sex === value ? 'bg-white text-black' : 'text-muted'}`}
+                    className={`px-3 min-h-[44px] rounded-ctl text-xs font-semibold transition-colors
+                      ${bodyData.sex === value ? 'sel' : 'text-muted'}`}
                   >
                     {label}
                   </button>
@@ -439,8 +452,8 @@ export default function Einstellungen() {
         </div>
 
         {/* ─── Hantelscheibenrechner ─── */}
-        <div className="card mb-3">
-          <h2 className="text-base font-medium text-white mb-1">Hantelscheibenrechner</h2>
+        <div className="card break-inside-avoid">
+          <h2 className="card-title mb-1">Hantelscheibenrechner</h2>
           <p className="text-xs text-faint mb-3">
             Anzahl in Schritten von 2 (je Seite eine). Stangengewicht gilt für alle Übungen.
           </p>
@@ -453,8 +466,7 @@ export default function Einstellungen() {
                 type="number"
                 value={barbellWeight}
                 onChange={e => saveBarbellWeight(e.target.value)}
-                className="w-16 bg-surface-2 text-white text-right px-2 py-1 rounded-lg
-                           border border-rule text-sm outline-none focus:border-white/40"
+                className="field num text-right w-20"
                 step="1"
                 min="0"
               />
@@ -476,8 +488,8 @@ export default function Einstellungen() {
         </div>
 
         {/* Pausentimer */}
-        <div className="card mb-3">
-          <h2 className="text-base font-medium text-white mb-3">Pausentimer</h2>
+        <div className="card break-inside-avoid">
+          <h2 className="card-title mb-3">Pausentimer</h2>
 
           {/* Toggle */}
           <div className="flex items-center justify-between mb-3">
@@ -485,15 +497,7 @@ export default function Einstellungen() {
               <div className="text-sm text-white">Automatisch starten</div>
               <div className="text-xs text-faint">Startet nach jedem Arbeitssatz</div>
             </div>
-            <button
-              onClick={togglePauseEnabled}
-              className={`w-12 h-6 rounded-full transition-all relative flex-shrink-0
-                ${pauseEnabled ? 'bg-white' : 'bg-active'}`}
-            >
-              <div className={`absolute top-1 w-4 h-4 rounded-full transition-all
-                ${pauseEnabled ? 'left-7 bg-black' : 'left-1 bg-muted'}`}
-              />
-            </button>
+            <Toggle on={pauseEnabled} onClick={togglePauseEnabled} label="Pausentimer automatisch starten" />
           </div>
 
           {/* Ton-Toggle */}
@@ -502,15 +506,7 @@ export default function Einstellungen() {
               <div className="text-sm text-white">Ton bei Pausenende</div>
               <div className="text-xs text-faint">Zusätzlich zur Vibration (Handy nicht stumm)</div>
             </div>
-            <button
-              onClick={togglePauseSound}
-              className={`w-12 h-6 rounded-full transition-all relative flex-shrink-0
-                ${pauseSound ? 'bg-white' : 'bg-active'}`}
-            >
-              <div className={`absolute top-1 w-4 h-4 rounded-full transition-all
-                ${pauseSound ? 'left-7 bg-black' : 'left-1 bg-muted'}`}
-              />
-            </button>
+            <Toggle on={pauseSound} onClick={togglePauseSound} label="Ton bei Pausenende" />
           </div>
 
           {/* Zeiten */}
@@ -531,8 +527,7 @@ export default function Einstellungen() {
                     value={pauseDurations[key]}
                     onChange={e => updatePauseDuration(key, e.target.value)}
                     onBlur={() => savePauseDurations()}
-                    className="w-16 bg-surface-2 text-white text-right px-2 py-1 rounded-lg
-                               border border-rule text-sm outline-none focus:border-white/40"
+                    className="field num text-right w-20"
                     step="15"
                     min="0"
                   />
@@ -546,7 +541,7 @@ export default function Einstellungen() {
             <span>Die Preset-Buttons im Training zeigen immer drei verschiedene Zeiten.</span>
             <button
               onClick={() => savePauseDurations(DEFAULT_PAUSE_DURATIONS)}
-              className="px-3 py-1.5 rounded-lg bg-raised text-muted text-xs font-semibold active:scale-95 transition-all flex-shrink-0"
+              className="px-3 min-h-[44px] rounded-ctl bg-raised text-muted text-xs font-semibold transition-colors flex-shrink-0"
             >
               Standardwerte
             </button>
@@ -554,8 +549,8 @@ export default function Einstellungen() {
         </div>
 
         {/* Kraftziele */}
-        <div className="card mb-3">
-          <h2 className="text-base font-medium text-white mb-1">Kraftziele</h2>
+        <div className="card break-inside-avoid">
+          <h2 className="card-title mb-1">Kraftziele</h2>
           <p className="text-xs text-faint mb-3">
             Ziel-e1RM pro Haupthebung. Der Fortschritt-Tab zeigt dir, wie nah du dran bist.
           </p>
@@ -570,8 +565,7 @@ export default function Einstellungen() {
                     onChange={e => updateLiftGoal(ex.id, e.target.value)}
                     onBlur={saveLiftGoals}
                     placeholder="–"
-                    className="w-20 bg-surface-2 text-white text-right px-2 py-1 rounded-lg
-                               border border-rule text-sm outline-none focus:border-white/40"
+                    className="field num text-right w-24"
                     step="2.5"
                     min="0"
                   />
@@ -583,8 +577,8 @@ export default function Einstellungen() {
         </div>
 
         {/* Training Maxes – Haupthebungen */}
-        <div className="card mb-3">
-          <h2 className="text-base font-medium text-white mb-3">Training Maxes — Haupthebungen</h2>
+        <div className="card break-inside-avoid">
+          <h2 className="card-title mb-3">Training Maxes — Haupthebungen</h2>
           <div className="space-y-2">
             {mainExercises.map(ex => (
               <TMInput key={`${ex.id}:${ex.trainingMax}`} frozen={isTmFrozen(rehabState, ex.id)} exercise={ex} onUpdate={() => setTick(t => t + 1)} />
@@ -593,8 +587,8 @@ export default function Einstellungen() {
         </div>
 
         {/* Training Maxes – Sonstige */}
-        <div className="card mb-3">
-          <h2 className="text-base font-medium text-white mb-3">Training Maxes — Hilfsübungen</h2>
+        <div className="card break-inside-avoid">
+          <h2 className="card-title mb-3">Training Maxes — Hilfsübungen</h2>
           <div className="space-y-2">
             {otherExercises.map(ex => (
               <TMInput key={`${ex.id}:${ex.trainingMax}`} frozen={isTmFrozen(rehabState, ex.id)} exercise={ex} onUpdate={() => setTick(t => t + 1)} />
@@ -603,8 +597,8 @@ export default function Einstellungen() {
         </div>
 
         {/* Datensicherung */}
-        <div className="card mb-3">
-          <h2 className="text-base font-medium text-white mb-1">Datensicherung</h2>
+        <div className="card break-inside-avoid">
+          <h2 className="card-title mb-1">Datensicherung</h2>
           <p className="text-xs text-faint mb-3">
             {daysSince(lastBackupAt) === null
               ? 'Noch kein Backup exportiert.'
@@ -627,19 +621,11 @@ export default function Einstellungen() {
               <div className="text-sm text-white">Lokaler Sicherungsstand</div>
               <div className="text-xs text-faint">Speichert nach jeder Einheit einen Stand im Browser — kein Download, ersetzt nicht den Export</div>
             </div>
-            <button
-              onClick={toggleAutoBackup}
-              className={`w-12 h-6 rounded-full transition-all relative flex-shrink-0
-                ${autoBackup ? 'bg-white' : 'bg-active'}`}
-            >
-              <div className={`absolute top-1 w-4 h-4 rounded-full transition-all
-                ${autoBackup ? 'left-7 bg-black' : 'left-1 bg-muted'}`}
-              />
-            </button>
+            <Toggle on={autoBackup} onClick={toggleAutoBackup} label="Lokaler Sicherungsstand" />
           </div>
 
           <div className="space-y-2">
-            <button className="btn-primary flex items-center justify-center gap-2" onClick={handleExport}>
+            <button className="btn-fill rounded-ctl min-h-[44px] text-sm font-semibold flex items-center justify-center gap-2 w-full" onClick={handleExport}>
               <IconDownload size={15} /> Backup exportieren (JSON)
             </button>
             <button className="btn-secondary text-center cursor-pointer py-3 flex items-center justify-center gap-2 w-full" onClick={handleRestoreLocal}>
@@ -655,16 +641,17 @@ export default function Einstellungen() {
         </div>
 
         {/* Danger Zone */}
-        <div className="card mb-3">
-          <h2 className="text-base font-medium text-white mb-3">Gefahrenzone</h2>
+        <div className="card break-inside-avoid">
+          <h2 className="card-title mb-3">Gefahrenzone</h2>
           <button
-            className="w-full h-11 text-negative font-medium text-sm active:opacity-70 transition-opacity"
+            className="w-full h-11 btn-danger rounded-ctl font-medium text-sm"
             onClick={resetProgress}
           >
             Fortschritt zurücksetzen
           </button>
         </div>
 
+        </div>
         <div className="text-center text-faint text-xs py-4">
           Gymate · Version {APP_VERSION.replace(/\.0$/, '')} · Fabian Schmidt · 2026
         </div>

@@ -11,7 +11,7 @@ export default function RehabAdjustedSheet({ view, onClose }) {
       {view.locked.length > 0 && (
         <section aria-label="Gesperrt" className="mb-4">
           <h3 className="text-sm font-semibold text-white mb-1">Gesperrt</h3>
-          <ul className="bg-surface rounded-2xl overflow-hidden">
+          <ul className="bg-surface rounded-2xl overflow-hidden border border-edge">
             {view.locked.map(l => (
               <li key={l.id} className="min-h-[56px] px-4 py-2 flex items-center gap-3 border-t first:border-t-0 border-rule">
                 <span className="text-muted flex-shrink-0"><IconLock size={16} /></span>
@@ -27,7 +27,7 @@ export default function RehabAdjustedSheet({ view, onClose }) {
       {view.adjusted.length > 0 && (
         <section aria-label="Angepasst" className="mb-4">
           <h3 className="text-sm font-semibold text-white mb-1">Angepasst</h3>
-          <ul className="bg-surface rounded-2xl overflow-hidden">
+          <ul className="bg-surface rounded-2xl overflow-hidden border border-edge">
             {view.adjusted.map(a => (
               <li key={a.id} className="min-h-[56px] px-4 py-2 border-t first:border-t-0 border-rule">
                 <span className="block text-[15px] font-medium text-white leading-tight">{a.name}{a.instead && <span className="text-muted font-normal"> · statt {a.instead}</span>}</span>
@@ -47,7 +47,7 @@ export default function RehabAdjustedSheet({ view, onClose }) {
           </ul>
         </section>
       )}
-      <button type="button" onClick={onClose} className="w-full min-h-[48px] rounded-full border border-control text-white text-sm font-semibold">Schließen</button>
+      <button type="button" onClick={onClose} className="w-full min-h-[48px] rounded-ctl border border-control text-white text-sm font-semibold">Schließen</button>
     </Sheet>
   )
 }

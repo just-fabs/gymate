@@ -21,14 +21,14 @@ export default function ExerciseGuide({ exercise, guide, onClose }) {
   return (
     <div className="fixed inset-0 z-[60]">
       <div className="absolute inset-0 bg-black/60" onClick={onClose} />
-      <div className="absolute bottom-0 left-0 right-0 max-w-lg mx-auto bg-surface-2 border-t border-x border-rule
+      <div className="absolute bottom-0 left-0 right-0 max-w-lg mx-auto bg-sheet border-t border-x border-rule
                       rounded-t-3xl max-h-[88vh] overflow-y-auto safe-bottom ">
         {/* Kopf */}
-        <div className="sticky top-0 bg-surface-2 px-4 pt-3 pb-2 z-10 border-b border-rule">
+        <div className="sticky top-0 bg-sheet px-4 pt-3 pb-2 z-10 border-b border-rule">
           <div className="w-10 h-1 bg-raised rounded-full mx-auto mb-2" />
           <div className="flex justify-between items-center">
             <h3 className="text-white font-semibold text-lg">{exercise.name}</h3>
-            <button onClick={onClose} className="p-2 text-faint hover:text-white active:scale-90 transition-all">
+            <button onClick={onClose} aria-label="Schließen" className="w-11 h-11 flex items-center justify-center flex-shrink-0 text-faint hover:text-white transition-colors">
               <IconX size={16} />
             </button>
           </div>
@@ -45,13 +45,13 @@ export default function ExerciseGuide({ exercise, guide, onClose }) {
               <div className="flex flex-wrap gap-x-4 gap-y-1 justify-center mt-2 text-xs">
                 {primary.length > 0 && (
                   <span className="flex items-center gap-1.5 text-muted">
-                    <span className="w-2.5 h-2.5 rounded-sm bg-red-400 inline-block" />
+                    <span className="w-2.5 h-2.5 rounded-sm bg-primary inline-block" />
                     {primary.map(m => MUSCLE_LABELS[m] ?? m).join(', ')}
                   </span>
                 )}
                 {secondary.length > 0 && (
                   <span className="flex items-center gap-1.5 text-faint">
-                    <span className="w-2.5 h-2.5 rounded-sm bg-amber-400 inline-block" />
+                    <span className="w-2.5 h-2.5 rounded-sm bg-teal/50 inline-block" />
                     {secondary.map(m => MUSCLE_LABELS[m] ?? m).join(', ')}
                   </span>
                 )}
@@ -113,7 +113,7 @@ export default function ExerciseGuide({ exercise, guide, onClose }) {
               <SectionLabel>Wichtig für die Haltung</SectionLabel>
               <div className="space-y-1.5">
                 {guide.tips.map((tip, i) => (
-                  <div key={i} className="flex gap-2 text-sm text-amber-300">
+                  <div key={i} className="flex gap-2 text-sm text-warning">
                     <span className="flex-shrink-0">▸</span>{tip}
                   </div>
                 ))}
@@ -141,9 +141,9 @@ export default function ExerciseGuide({ exercise, guide, onClose }) {
                 <button
                   onClick={() => setVideoLoaded(true)}
                   className="w-full rounded-2xl bg-raised border border-rule py-6 flex flex-col items-center gap-2
-                             active:scale-[0.98] transition-transform"
+                             transition-colors"
                 >
-                  <span className="w-12 h-12 rounded-full bg-white flex items-center justify-center text-black">
+                  <span className="w-12 h-12 rounded-full bg-primary flex items-center justify-center text-black">
                     <IconPlay size={18} />
                   </span>
                   <span className="text-sm text-muted font-medium">Video laden</span>

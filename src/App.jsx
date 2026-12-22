@@ -27,10 +27,10 @@ function PatternDebug() {
     ['crunch', {}], ['legraise', {}],
   ]
   return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, padding: 12, background: '#0B1220', overflow: 'auto', height: '100%' }}>
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, padding: 12, background: '#05070f', overflow: 'auto', height: '100%' }}>
       {patterns.map(([p, extra], i) => (
-        <div key={i} data-pattern={`${p}${extra.barFront ? '-front' : ''}`} style={{ background: '#151D30', borderRadius: 8, padding: 4 }}>
-          <div style={{ color: '#64748B', fontSize: 10, textAlign: 'center' }}>{p}{extra.barFront ? ' (front)' : ''}</div>
+        <div key={i} data-pattern={`${p}${extra.barFront ? '-front' : ''}`} style={{ background: '#0a111d', borderRadius: 8, padding: 4 }}>
+          <div style={{ color: '#64748B', fontSize: 12, textAlign: 'center' }}>{p}{extra.barFront ? ' (front)' : ''}</div>
           <div style={{ display: 'flex' }}>
             <MovementLoop pattern={p} {...extra} frozen={0} width={120} />
             <MovementLoop pattern={p} {...extra} frozen={1} width={120} />
@@ -39,6 +39,11 @@ function PatternDebug() {
       ))}
     </div>
   )
+}
+
+/** Ansichten mit einer einzigen Aufgabe bleiben auch am großen Bildschirm schmal. */
+function Focus({ children }) {
+  return <div className="h-full wide:max-w-[640px] wide:mx-auto">{children}</div>
 }
 
 export default function App() {
@@ -120,8 +125,8 @@ export default function App() {
     return (
       <div className="flex items-center justify-center h-full">
         <div className="text-center">
-          <div className="text-primary mb-3 animate-bounce flex justify-center"><IconBarbell size={40} /></div>
-          <div className="text-slate-400">Lade Gymate...</div>
+          <div className="text-primary mb-3 flex justify-center"><IconBarbell size={40} /></div>
+          <div className="text-muted">Lade Gymate...</div>
         </div>
       </div>
     )
@@ -131,11 +136,11 @@ export default function App() {
     return (
       <div className="flex items-center justify-center h-full">
         <div className="text-center px-8">
-          <div className="text-red-400 mb-3 flex justify-center"><IconBarbell size={40} /></div>
+          <div className="text-negative mb-3 flex justify-center"><IconBarbell size={40} /></div>
           <h2 className="text-lg font-bold text-white mb-2">Start fehlgeschlagen</h2>
-          <p className="text-slate-400 text-sm mb-1">Deine gespeicherten Daten sind unangetastet.</p>
-          <p className="text-slate-600 text-xs mb-4">{String(initError?.message ?? initError)}</p>
-          <p className="text-slate-400 text-xs mb-3">
+          <p className="text-muted text-sm mb-1">Deine gespeicherten Daten sind unangetastet.</p>
+          <p className="text-faint text-xs mb-4">{String(initError?.message ?? initError)}</p>
+          <p className="text-muted text-xs mb-3">
             Du kannst deine Daten trotzdem als JSON-Datei sichern — sie bleiben auf deinem Gerät.
           </p>
           <button
@@ -150,14 +155,14 @@ export default function App() {
   }
 
   return (
-    <div className="flex flex-col h-full max-w-lg mx-auto relative">
+    <div className="flex flex-col h-full max-w-lg wide:max-w-[1232px] mx-auto relative">
       <main className="flex-1 overflow-hidden">
         {screen === 'dashboard'     && <Dashboard onNavigate={navigate} />}
-        {screen === 'workout'       && <Workout onNavigate={navigate} />}
-        {screen === 'fortschritt'   && <Fortschritt />}
-        {screen === 'einstellungen' && <Einstellungen />}
-        {screen === 'phase'         && <RehabPhase protocol={phaseProtocol} onBack={() => setScreen('dashboard')} />}
-        {screen === 'loadblock'     && <LoadBlock protocol={phaseProtocol} onBack={() => setScreen('dashboard')} />}
+        {screen === 'workout'       && <Focus><Workout onNavigate={navigate} /></Focus>}
+        {screen === 'fortschritt'   && <Fortschritt onNavigate={navigate} />}
+        {screen === 'einstellungen' && <Einstellungen onNavigate={navigate} />}
+        {screen === 'phase'         && <Focus><RehabPhase protocol={phaseProtocol} onBack={() => setScreen('dashboard')} /></Focus>}
+        {screen === 'loadblock'     && <Focus><LoadBlock protocol={phaseProtocol} onBack={() => setScreen('dashboard')} /></Focus>}
       </main>
 
       {screen === 'rehab'

@@ -5,7 +5,7 @@ import { collectPRs, strengthGainPct, latestE1RM, weeklyE1RMGain } from '../logi
 import { calcWorkoutCalories } from '../logic/calories'
 import { autoBackup, localDate } from '../logic/backup'
 import { activeDurationMs } from '../logic/stats'
-import { IconTrophy, IconStar, IconTrendUp, IconFlame, IconCheck } from './Icons'
+import { IconTrophy, IconTrendUp, IconFlame, IconCheck } from './Icons'
 import { rehabInEffect, getRehabView } from '../logic/rehab'
 import { buildPlan, durationLabel } from '../logic/rehabBlock'
 import { cardState } from '../logic/rehabStore'
@@ -126,7 +126,7 @@ export default function WorkoutSummary({ logId, onDone, onStartRehab }) {
     <div className="screen">
       <div className="screen-content">
         <div className="text-center pt-6 pb-4">
-          <div className="w-14 h-14 rounded-full bg-primary mx-auto flex items-center justify-center text-black">
+          <div className="w-14 h-14 rounded-2xl border border-primary/50 bg-primary/10 mx-auto flex items-center justify-center text-primary">
             <IconTrophy size={28} />
           </div>
           <h2 className="text-2xl font-semibold text-white mt-3">Stark, Fabian.</h2>
@@ -156,7 +156,7 @@ export default function WorkoutSummary({ logId, onDone, onStartRehab }) {
             </div>
             <div className="flex gap-2 mt-3">
               <button
-                className="flex-1 h-11 rounded-full bg-white text-black text-sm font-semibold active:scale-[.98] transition-transform"
+                className="flex-1 h-11 rounded-ctl btn-fill text-sm font-semibold transition-colors"
                 disabled={finishing}
                 onClick={() => { primeAudio(); handleDone(onStartRehab) }}
               >Jetzt starten</button>
@@ -178,7 +178,7 @@ export default function WorkoutSummary({ logId, onDone, onStartRehab }) {
           const pr = prs[exLog.exerciseId]
           return (
             <div key={exLog.exerciseId}
-                 className={`card flex justify-between items-center ${pr ? 'border' : ''}`}>
+                 className={`card flex justify-between items-center ${pr ? '!border-primary/50' : ''}`}>
               <div>
                 <div className="text-sm text-white font-semibold">{ex.name}</div>
                 <div className="text-xs text-faint">
@@ -188,13 +188,13 @@ export default function WorkoutSummary({ logId, onDone, onStartRehab }) {
               </div>
               <div className="flex items-center gap-2">
                 {pr && (
-                  <span className="flex items-center gap-1 text-xs font-semibold text-amber-300 bg-raised px-2 py-1 rounded-full">
-                    <IconStar size={11} /> Rekord
+                  <span className="pill pill-ok">
+                    Rekord
                   </span>
                 )}
                 {pct !== null && (
-                  <span className={`text-sm font-semibold ${
-                    pct > 0 ? 'text-positive' : pct < 0 ? 'text-muted' : 'text-muted'
+                  <span className={`text-sm font-semibold num whitespace-nowrap ${
+                    pct > 0 ? 'text-positive' : pct < 0 ? 'text-warning' : 'text-muted'
                   }`}>
                     {pct > 0 ? '+' : ''}{pct} %
                   </span>
@@ -211,7 +211,7 @@ export default function WorkoutSummary({ logId, onDone, onStartRehab }) {
         )}
 
         {gain !== null && gain > 0 && (
-          <div className="card bg-raised border border-primary/30 text-center">
+          <div className="card !border-primary/50 text-center">
             <span className="text-sm text-muted inline-flex items-center gap-2">
               <IconTrendUp size={16} /> {gain} % stärker seit deiner ersten Einheit
             </span>
@@ -227,9 +227,9 @@ export default function WorkoutSummary({ logId, onDone, onStartRehab }) {
                 {g.pct} %
               </span>
             </div>
-            <div className="h-2 bg-raised rounded-full overflow-hidden">
+            <div className="bar-track">
               <div
-                className={`h-full rounded-full transition-all ${g.pct >= 100 ? "bg-positive" : "bg-[#8a8784]"}`}
+                className="bar-fill"
                 style={{ width: `${g.pct}%` }}
               />
             </div>
@@ -252,21 +252,20 @@ export default function WorkoutSummary({ logId, onDone, onStartRehab }) {
                 value={weightInput}
                 onChange={e => setWeightInput(e.target.value)}
                 placeholder={bodyData?.weightKg ? String(bodyData.weightKg) : 'kg'}
-                className="flex-1 bg-raised text-white text-center px-3 py-2 rounded-xl
-                           border border-rule outline-none focus:border-white/40"
+                className="field flex-1 min-w-0 text-center"
                 step="0.1"
                 min="0"
               />
               <span className="text-faint text-sm">kg</span>
               <button
                 onClick={saveWeight}
-                className="px-4 py-2 rounded-xl bg-white text-black text-sm font-semibold active:scale-95 transition-all flex items-center gap-1.5"
+                className="px-4 min-h-[44px] rounded-ctl btn-fill text-sm font-semibold transition-colors flex items-center gap-1.5"
               >
                 <IconCheck size={13} /> Speichern
               </button>
               <button
                 onClick={() => setWeightDone(true)}
-                className="px-3 py-2 rounded-xl bg-raised text-muted text-sm active:scale-95 transition-all"
+                className="px-3 min-h-[44px] rounded-ctl bg-raised text-muted text-sm transition-colors"
               >
                 Später
               </button>

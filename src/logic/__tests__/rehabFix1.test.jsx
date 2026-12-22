@@ -330,7 +330,7 @@ describe('RT-44: Tippflächen ≥ 44 px auch bei der kleinen Schrift (html 14 px
   })
   it('.btn-primary: Mindesthöhe 48 px; Navigation mindestens 48 px; „Schließen“ im Bereit-Screen 48 × 48', () => {
     expect(src('index.css')).toMatch(/\.btn-primary \{[^}]*min-h-\[48px\]/)
-    expect(src('components/BottomNav.jsx')).toMatch(/min-h-\[48px\] min-w-\[48px\]/)
+    expect(src('components/BottomNav.jsx')).toMatch(/flex-auto min-h-\[52px\]/)
     expect(src('components/RehabPlayerViews.jsx')).toMatch(/aria-label="Schließen" onClick=\{onClose\} className="w-\[48px\] h-\[48px\]/)
   })
 })

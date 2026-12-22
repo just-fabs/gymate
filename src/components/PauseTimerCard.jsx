@@ -31,7 +31,7 @@ export default function PauseTimerCard({
           <button
             key={s}
             onClick={() => onStart(s)}
-            className="h-11 px-4 rounded-full bg-raised text-white text-sm font-medium num active:scale-90 transition-all"
+            className="h-11 px-4 rounded-ctl bg-raised text-white text-sm font-medium num transition-colors"
           >
             {clock(s)}
           </button>
@@ -41,19 +41,19 @@ export default function PauseTimerCard({
   }
 
   const pct = pauseTotal ? Math.max(0, Math.min(100, (pauseRemaining / pauseTotal) * 100)) : 0
-  const pill = 'h-11 px-4 rounded-full bg-[#3a3735] text-white text-sm font-medium active:scale-95 transition-transform'
+  const pill = 'h-11 px-4 rounded-ctl bg-active text-white text-sm font-medium transition-colors'
   return (
     <div className="bg-raised rounded-2xl px-4 py-3.5 mt-3" role="timer" aria-label="Pausentimer">
       <div className="flex justify-between items-baseline">
         {finished ? (
-          <span className="text-2xl font-semibold text-positive animate-pulse">Los!</span>
+          <span className="text-2xl font-semibold text-positive">Los!</span>
         ) : (
           <b className="text-2xl font-semibold text-white num">{clock(pauseRemaining)}</b>
         )}
         <span className="text-sm text-muted num">{finished ? 'Pause vorbei' : `Pause, ${clock(pauseTotal)}`}</span>
       </div>
-      <div className="h-1.5 bg-[#3a3735] rounded-full overflow-hidden mt-2.5">
-        <div className="h-full bg-white rounded-full transition-all duration-1000" style={{ width: `${pct}%` }} />
+      <div className="bar-track mt-2.5">
+        <div className="bar-fill" style={{ width: `${pct}%` }} />
       </div>
       <div className="flex gap-2 mt-3">
         <button className={pill} onClick={() => onAdjust(-15)} disabled={finished}>−15 s</button>

@@ -98,13 +98,13 @@ export default function LogNachtragen({ onClose }) {
   return (
     <div className="fixed inset-0 z-[60]">
       <div className="absolute inset-0 bg-black/60" onClick={onClose} />
-      <div className="absolute bottom-0 left-0 right-0 max-w-lg mx-auto bg-surface-2 border-t border-x border-rule
+      <div className="absolute bottom-0 left-0 right-0 max-w-lg mx-auto bg-sheet border-t border-x border-rule
                       rounded-t-3xl max-h-[88vh] overflow-y-auto safe-bottom ">
-        <div className="sticky top-0 bg-surface-2 px-4 pt-3 pb-2 z-10 border-b border-rule">
+        <div className="sticky top-0 bg-sheet px-4 pt-3 pb-2 z-10 border-b border-rule">
           <div className="w-10 h-1 bg-raised rounded-full mx-auto mb-2" />
           <div className="flex justify-between items-center">
             <h3 className="text-white font-semibold text-lg">Einheit nachtragen</h3>
-            <button onClick={onClose} className="p-2 text-faint hover:text-white active:scale-90 transition-all">
+            <button onClick={onClose} aria-label="Schließen" className="w-11 h-11 flex items-center justify-center flex-shrink-0 text-faint hover:text-white transition-colors">
               <IconX size={16} />
             </button>
           </div>
@@ -139,8 +139,8 @@ export default function LogNachtragen({ onClose }) {
               <button
                 key={i}
                 onClick={() => setDay(i + 1)}
-                className={`flex-1 py-1.5 rounded-lg text-xs font-semibold transition-all
-                  ${day === i + 1 ? 'bg-white text-black' : 'text-muted'}`}
+                className={`flex-1 min-h-[44px] rounded-ctl text-xs font-semibold transition-colors
+                  ${day === i + 1 ? 'sel' : 'text-muted'}`}
               >
                 {dayName(i + 1, program)}
               </button>
@@ -166,7 +166,7 @@ export default function LogNachtragen({ onClose }) {
                       onChange={e => updateRow(row.exerciseId, {
                         weight: (Number(e.target.value) || 0) * (dumbbell ? 2 : 1)
                       })}
-                      className="w-full bg-surface-2 text-white text-sm px-2 py-1 rounded-lg border border-rule outline-none focus:border-white/40"
+                      className="field w-full !px-2"
                     />
                   </label>
                   <label>
@@ -175,7 +175,7 @@ export default function LogNachtragen({ onClose }) {
                       type="number" min="0" max={row.setGoal + 2}
                       value={row.setsCompleted ?? ''}
                       onChange={e => updateRow(row.exerciseId, { setsCompleted: Number(e.target.value) })}
-                      className="w-full bg-surface-2 text-white text-sm px-2 py-1 rounded-lg border border-rule outline-none focus:border-white/40"
+                      className="field w-full !px-2"
                     />
                   </label>
                   <label>
@@ -184,7 +184,7 @@ export default function LogNachtragen({ onClose }) {
                       type="number" min="0" max="10"
                       value={row.rirOnLastSet ?? ''}
                       onChange={e => updateRow(row.exerciseId, { rirOnLastSet: Number(e.target.value) })}
-                      className="w-full bg-surface-2 text-white text-sm px-2 py-1 rounded-lg border border-rule outline-none focus:border-white/40"
+                      className="field w-full !px-2"
                     />
                   </label>
                 </div>

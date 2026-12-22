@@ -49,7 +49,7 @@ describe('C4 Morgenabfrage', () => {
     expect(html).toContain('Schulter heute Morgen?')
     expect(html).toContain('Im Vergleich zu vor dem Training.')
     for (const l of ['Besser', 'Gleich', 'Schlechter']) expect(html).toContain(`>${l}<`)
-    expect(html).not.toMatch(/aria-pressed|bg-white/)
+    expect(html).not.toMatch(/aria-pressed|btn-fill|\bsel\b/)
     expect((html.match(/<button/g) ?? []).length).toBe(3)
   })
 

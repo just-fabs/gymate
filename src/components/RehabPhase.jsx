@@ -15,7 +15,7 @@ import {
   PHASE_INFO, phaseNameOf, phaseHeader, phaseActions, criteriaHeading, undoToast, switchPhase, undoSwitch, endRehab, UNDO_MS,
 } from '../logic/rehabPhaseUi'
 
-/** Haken-Kreis 44 px: offen = leerer Ring, erledigt = orange gefüllt mit schwarzem Haken (UX Komponenten). */
+/** Haken-Kreis 44 px: offen = leerer Ring, erledigt = grün gefüllt mit dunklem Haken (UX Komponenten). */
 export function CheckCircle({ checked }) {
   return checked ? (
     <span className="w-11 h-11 rounded-full bg-primary text-black flex items-center justify-center flex-shrink-0" aria-hidden="true">
@@ -32,12 +32,12 @@ function PhaseBar({ phase, rehab }) {
     <div className="mt-5">
       <div className="flex gap-2" aria-hidden="true">
         {nums.map(n => (
-          <span key={n} className={`h-[7px] flex-1 rounded-full ${n === phase ? 'bg-white' : n < phase ? 'bg-muted' : 'bg-control'}`} />
+          <span key={n} className={`h-[7px] flex-1 rounded-full ${n === phase ? 'bg-primary' : n < phase ? 'bg-primary/50' : 'bg-control'}`} />
         ))}
       </div>
       <div className="flex gap-2 mt-2">
         {nums.map(n => (
-          <span key={n} className={`flex-1 text-[11px] leading-tight ${n === phase ? 'text-white font-semibold' : n < phase ? 'text-muted' : 'text-faint'}`}>
+          <span key={n} className={`flex-1 text-[12px] leading-tight ${n === phase ? 'text-white font-semibold' : n < phase ? 'text-muted' : 'text-faint'}`}>
             {n} · {phaseNameOf(rehab, n)}
           </span>
         ))}
@@ -84,7 +84,7 @@ export function PhaseView({
         </ul>
 
         {list.length > 0 && (
-          <div className="bg-surface rounded-2xl mt-5 overflow-hidden" role="group" aria-label={criteriaHeading(rehab)}>
+          <div className="bg-surface rounded-2xl mt-5 overflow-hidden border border-edge" role="group" aria-label={criteriaHeading(rehab)}>
             <h2 className="text-base font-semibold text-white px-4 pt-4 pb-1">{criteriaHeading(rehab)}</h2>
             {list.map((c, i) => (
               <button
@@ -101,12 +101,12 @@ export function PhaseView({
         )}
 
         {reductions.length > 0 && (
-          <div className="bg-surface rounded-2xl mt-4 overflow-hidden" role="group" aria-label="Aktive Rückstufungen" data-testid="reha-reductions">
+          <div className="bg-surface rounded-2xl mt-4 overflow-hidden border border-edge" role="group" aria-label="Aktive Rückstufungen" data-testid="reha-reductions">
             <h2 className="text-base font-semibold text-white px-4 pt-4 pb-1">Leichter bis auf Weiteres</h2>
             {reductions.map(r => (
               <div key={r.id} className="min-h-[56px] px-4 py-2 flex items-center justify-between gap-3 border-t border-rule first:border-t-0">
                 <span className="text-[15px] text-white leading-snug">{r.name} · Last −{r.pct} %</span>
-                <button type="button" onClick={() => onClearReduction?.(r.id)} className="min-h-[48px] px-5 rounded-full border border-control text-white text-sm font-semibold flex-shrink-0 active:scale-[.98] transition-transform" data-testid="reha-reduction-clear">Aufheben</button>
+                <button type="button" onClick={() => onClearReduction?.(r.id)} className="min-h-[48px] px-5 rounded-ctl border border-control text-white text-sm font-semibold flex-shrink-0 transition-colors" data-testid="reha-reduction-clear">Aufheben</button>
               </div>
             ))}
           </div>
@@ -116,14 +116,14 @@ export function PhaseView({
           <button
             type="button" aria-disabled={forward.locked || locked}
             onClick={() => { if (!forward.locked && !locked) onForward?.(forward.to) }}
-            className={`mt-4 w-full min-h-[56px] rounded-full text-base font-semibold px-4 text-center
-              ${forward.locked || locked ? lockedBtn : 'bg-white text-black active:scale-[.98] transition-transform'}`}
+            className={`mt-4 w-full min-h-[56px] rounded-ctl text-base font-semibold px-4 text-center
+              ${forward.locked || locked ? lockedBtn : 'btn-fill transition-colors'}`}
           >
             {forward.label}
           </button>
         ) : (
           <button type="button" aria-disabled={forward.locked || locked} onClick={() => { if (!forward.locked && !locked) onEnd?.() }}
-            className={`mt-4 w-full min-h-[56px] rounded-full text-base font-semibold px-4 ${forward.locked || locked ? lockedBtn : 'bg-white text-black active:scale-[.98] transition-transform'}`}>
+            className={`mt-4 w-full min-h-[56px] rounded-ctl text-base font-semibold px-4 ${forward.locked || locked ? lockedBtn : 'btn-fill transition-colors'}`}>
             {forward.label}
           </button>
         )}
@@ -140,7 +140,7 @@ export function PhaseView({
 
         {/* Betroffene Seite: eigene Zeile, ganze Fläche antippbar (UX Soll 3); nur Therapien mit Seite */}
         {sideOpt.options.length > 0 && (
-        <div className="bg-surface rounded-2xl mt-4 overflow-hidden" data-testid="reha-side-card">
+        <div className="bg-surface rounded-2xl mt-4 overflow-hidden border border-edge" data-testid="reha-side-card">
           <button
             type="button" aria-expanded={sideOpen} aria-disabled={locked} onClick={() => { if (!locked) onToggleSide?.() }} data-testid="reha-side-row"
             className="w-full min-h-[56px] px-4 flex items-center justify-between gap-3 text-left active:bg-raised"
@@ -157,7 +157,7 @@ export function PhaseView({
                 <button
                   key={val} type="button" aria-pressed={(rehab.side ?? 'right') === val}
                   onClick={() => onSetSide?.(val)}
-                  className={`flex-1 min-h-[48px] rounded-full text-sm font-semibold ${(rehab.side ?? 'right') === val ? 'bg-white text-black' : 'border border-control text-muted'}`}
+                  className={`flex-1 min-h-[48px] rounded-ctl text-sm font-semibold ${(rehab.side ?? 'right') === val ? 'sel' : 'border border-control text-muted'}`}
                 >
                   {lab}
                 </button>
@@ -186,7 +186,7 @@ export function PhaseView({
 
       {toast && (
         <div role="status" className="fixed left-0 right-0 bottom-[84px] z-50 px-4 max-w-lg mx-auto">
-          <div className="bg-raised rounded-full min-h-[48px] pl-5 pr-2 flex items-center justify-between gap-3">
+          <div className="bg-sheet border border-control rounded-ctl min-h-[48px] pl-5 pr-2 flex items-center justify-between gap-3">
             <span className="text-sm text-white">{toast.text}</span>
             <button type="button" onClick={onUndo} className="min-h-[48px] px-4 text-sm font-semibold text-white underline underline-offset-2">Rückgängig</button>
           </div>

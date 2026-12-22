@@ -181,7 +181,7 @@ export function maintenanceRow(rehab, maintenance) {
   }
 }
 
-/** Phasen-Zeile: „Phase 2 · Aufbauen“ / „Kriterien für Phase 3“ / „1 von 2“ (Zähler orange ab > 0). */
+/** Phasen-Zeile: „Phase 2 · Aufbauen“ / „Kriterien für Phase 3“ / „1 von 2“ (Zähler grün ab > 0). */
 export function phaseRow(rehab) {
   const phase = rehab?.phase ?? 1
   const list = phaseCriteria(rehab)

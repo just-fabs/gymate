@@ -134,7 +134,7 @@ function LoadBlockScreen({ rehab, logs, onBack }) {
           </div>
         </div>
 
-        <div className="bg-surface rounded-2xl px-4 py-3 flex items-center justify-between">
+        <div className="bg-surface rounded-2xl px-4 py-3 flex items-center justify-between border border-edge">
           <div>
             <div className="text-xs text-faint">Schmerz beim Üben</div>
             <div className="mt-0.5"><span className="text-[40px] leading-none font-semibold text-primary num">{pain}</span>
@@ -142,7 +142,7 @@ function LoadBlockScreen({ rehab, logs, onBack }) {
           </div>
           {undoLeft > 0 && (
             <button type="button" onClick={() => { setChanging(true); setError(null); setStage('pain') }}
-              className="min-h-[48px] px-4 rounded-full bg-raised text-sm font-semibold text-white">Ändern · {undoLeft} s</button>
+              className="min-h-[48px] px-4 rounded-ctl bg-raised text-sm font-semibold text-white">Ändern · {undoLeft} s</button>
           )}
         </div>
 
@@ -156,12 +156,12 @@ function LoadBlockScreen({ rehab, logs, onBack }) {
           </div>
         )}
 
-        <div className="bg-surface rounded-2xl px-4 py-3">
+        <div className="bg-surface rounded-2xl px-4 py-3 border border-edge">
           <div className="text-xs text-faint">Nächster Belastungsblock</div>
           <div className="text-base text-white mt-0.5 num">fällig ab {dateTimeLabel(nextAt)}</div>
         </div>
 
-        <button type="button" onClick={onBack} className="h-16 min-h-[64px] rounded-full bg-white text-black text-base font-semibold active:scale-[.98] transition-transform">Fertig</button>
+        <button type="button" onClick={onBack} className="h-16 min-h-[64px] rounded-ctl btn-fill text-base font-semibold transition-colors">Fertig</button>
         <div className="flex justify-between">
           {/* R2-5: nur ein Bedienelement zum Ändern — erst die Pille „Ändern · n s“, danach der Textknopf */}
           {undoLeft > 0 ? <span /> : <button type="button" onClick={() => { setChanging(true); setError(null); setStage('pain') }} className="min-h-[48px] text-sm font-medium text-muted">Schmerzwert ändern</button>}

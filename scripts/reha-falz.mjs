@@ -25,7 +25,7 @@ for (const width of widths) {
       await b.eval(`new Promise(r => { const q = indexedDB.deleteDatabase('SBSLinearProgression'); q.onsuccess = q.onerror = q.onblocked = () => r() })`)
       await boot(b, rehabSeed(s))
       const r = await b.eval(`(() => {
-        const btn = [...document.querySelectorAll('button')].find(e => /^\\s*Training (starten|fortsetzen)/.test(e.innerText))
+        const btn = [...document.querySelectorAll('button')].find(e => e.offsetParent && /^\\s*Training (starten|fortsetzen)/.test(e.innerText))
         if (!btn) return null
         const q = btn.getBoundingClientRect()
         const banner = !!document.querySelector('[data-testid=reha-banner],[data-testid=reha-morning]')

@@ -72,10 +72,10 @@ describe('Auswahl und Schalter (RT-1 bis RT-8)', () => {
     expect(offSubline({})).toBe('Aus · Therapie wählen')
   })
 
-  it('RT-5: Marken unterscheiden sich in der Form: aktiv Haken (weiß), pausiert Strich, leer, gesperrt Ring in control', () => {
+  it('RT-5: Marken unterscheiden sich in der Form: aktiv Haken (grün), pausiert Strich, leer, gesperrt Ring in control', () => {
     const map = { lower_back: st('lower_back'), neck: { ...st('neck'), active: false } }
     const h = html(<TherapyList map={map} hasOpenSession={false} onPick={noop} onOpenPhase={noop} onClose={noop} />)
-    expect(h).toMatch(/data-testid="reha-row-lower_back"[^]*?bg-white text-black[^]*?<svg/) // Haken
+    expect(h).toMatch(/data-testid="reha-row-lower_back"[^]*?rounded-full sel [^]*?<svg/) // Haken
     expect(h).toMatch(/data-testid="reha-row-neck"[^]*?w-2\.5 h-0\.5 bg-muted/) // Ring mit Strich
     const two = html(<TherapyList map={MAP2} hasOpenSession={false} onPick={noop} onOpenPhase={noop} onClose={noop} />)
     expect(two).toMatch(/data-testid="reha-row-neck"[^]*?border-control[^]*?text-faint/) // gesperrt: Ring control, Name faint
@@ -235,7 +235,7 @@ describe('Aktivieren, Wechseln, Beenden (RT-9 bis RT-19)', () => {
     expect(h2).not.toContain('Erhaltungsblock weiter')
   })
 
-  it('RT-19: Phase 4, letzte Woche, Kriterium abgehakt → weißer Knopf „Therapie abschließen“ statt „Weiter zu …“', () => {
+  it('RT-19: Phase 4, letzte Woche, Kriterium abgehakt → betonter Knopf „Therapie abschließen“ statt „Weiter zu …“', () => {
     const base = st('lower_back', { phase: 4, phaseStartedAt: T0 - 66 * 86400000 })
     const crit = REHAB_PROTOCOLS.lower_back.phaseCriteria[4][0].id
     const done = { ...base, criteria: { [crit]: true } }
@@ -243,7 +243,7 @@ describe('Aktivieren, Wechseln, Beenden (RT-9 bis RT-19)', () => {
     const a = phaseActions({ ...done })
     expect(a.forward.label).toBe('Therapie abschließen')
     const h = html(<PhaseView rehab={done} now={T0} others={[]} />)
-    expect(h).toMatch(/bg-white text-black[^>]*>Therapie abschließen/)
+    expect(h).toMatch(/btn-fill[^>]*>Therapie abschließen/)
     expect(h).not.toContain('Weiter zu Phase 5')
     // Gegenprobe: Kriterium offen → gesperrt
     expect(phaseActions(base).forward.locked).toBe(true)
@@ -339,7 +339,7 @@ describe('Plan (RT-24 bis RT-30)', () => {
     const h = html(<RehabAdjustedSheet view={v} onClose={noop} />)
     expect(h).toContain('Gesperrt')
     expect(h).toMatch(/Schließen/)
-    expect(h).not.toMatch(/btn-primary|bg-white/)
+    expect(h).not.toMatch(/btn-primary|btn-fill/)
     // Zeile antippbar ≥ 48 px
     expect(src('screens/Dashboard.jsx')).toMatch(/data-testid="reha-locked-row"[^]*?min-h-\[48px\]/)
   })
@@ -465,7 +465,7 @@ describe('Offene Einheit, Schmerz (RT-39 bis RT-42)', () => {
     expect(h).toContain(OPEN_SESSION_LINE)
     expect(therapyRows(MAP1, { hasOpenSession: true }).filter(r => r.kind !== 'active').every(r => r.locked === 'session')).toBe(true)
     const ready = { ...MAP1.lower_back, criteria: { [REHAB_PROTOCOLS.lower_back.phaseCriteria[2][0].id]: true } } // alle Haken → „Weiter“ wäre sonst frei
-    expect(html(<PhaseView rehab={ready} others={[]} now={T0} />)).toMatch(/bg-white text-black[^>]*>Weiter zu Phase 3/)
+    expect(html(<PhaseView rehab={ready} others={[]} now={T0} />)).toMatch(/btn-fill[^>]*>Weiter zu Phase 3/)
     const p = html(<PhaseView rehab={ready} locked others={[]} now={T0} />)
     expect(p).toContain(OPEN_SESSION_LINE)
     expect(p).toMatch(/aria-disabled="true"[^>]*>Weiter zu Phase 3/)
